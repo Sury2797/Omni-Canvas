@@ -11,7 +11,7 @@ const command = page.getByLabel("Command", { exact: true });
 const shot = async (name) => {
   await page.waitForTimeout(420);
   await page.screenshot({
-    path: "../qa/evidence/redesign-" + name + ".png",
+    path: (process.env.AIR_EVIDENCE_DIR||"../qa/evidence/")+"redesign-" + name + ".png",
     timeout: 60000,
   });
 };
@@ -20,6 +20,7 @@ const theme = () => page.locator("main").getAttribute("data-theme");
 page.setDefaultTimeout(30000);
 try {
   await page.goto(url, { waitUntil: "networkidle", timeout: 90000 });
+  if (await page.locator(".air-gate").count()) await button("Continue With Guest").click();
   await command.waitFor();
   await shot("home");
   assert.equal(await theme(), "dark");
@@ -43,12 +44,14 @@ try {
   await page.keyboard.press("Escape");
   await search.waitFor({ state: "hidden" });
   await page.keyboard.press("/");
+  assert.equal(await search.count(),0);
+  await button("Browse tools").click();
   await page.waitForFunction(() =>
     document.activeElement?.classList.contains("drawer-search"),
   );
   await page.keyboard.press("Control+k");
   assert.ok(await active(search));
-  await search.fill("/cal");
+  await search.fill("cal");
   await search.press("Enter");
   const card = page.getByRole("article");
   await card.waitFor();
@@ -56,10 +59,12 @@ try {
   const size = () => card.evaluate((el) => [el.style.width, el.style.height]);
   const initial = await size();
   await button("Settings").click();
+  await page.waitForFunction(()=>document.activeElement?.closest(".drawer"));
   await page.keyboard.press("Delete");
   await page.keyboard.press("Control+z");
   await page.keyboard.press("Escape");
   assert.equal(await card.count(), 1);
+  await page.waitForFunction(()=>document.activeElement?.getAttribute("aria-label")==="Settings");
   assert.ok(await active(button("Settings")));
   await page.keyboard.press("Delete");
   await button("Confirm remove").waitFor();
