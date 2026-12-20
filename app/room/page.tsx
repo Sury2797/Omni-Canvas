@@ -1,4 +1,5 @@
 "use client";
+import {product} from "../../lib/air";
 import { useEffect, useState } from "react";
 import Room from "../../components/Room";
 import css from "../../components/Room.module.css";
@@ -22,7 +23,7 @@ export default function RoomPage() {
     <main className={css.standalone}>
       <div className={css.sheet}>
         <h1>
-          OMNI <span>Listening room</span>
+          {product} <span>Listening room</span>
         </h1>
         {session && (
           <Room
