@@ -47,7 +47,7 @@ const edits = [
   ],
   [
     "const parseToken = (draft: string): Token | null => {\n  const m = /(^|\\s)([@/])([\\w-]*)$/.exec(draft);",
-    "const parseToken = (draft: string): Token | null => {\n  const m = /(^|\\s)([@/])([\\p{L}\\p{M}\\p{N}_-]*)$/u.exec(draft);"
+    "const parseToken = (draft: string): Token | null => {\n  const m = /(^|\\s)(@)([\\p{L}\\p{M}\\p{N}_-]*)$/u.exec(draft);"
   ]
 ];
 export function promptBar(source) {
