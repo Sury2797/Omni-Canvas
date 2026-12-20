@@ -1,4 +1,5 @@
 "use client";
+import {product} from "../lib/air";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowDown,
@@ -280,9 +281,9 @@ function PublicRoom({ view, send }: { view: RoomView; send: Send }) {
                 !view.online ? "failed" : view.playing ? "running" : "pending"
               }
               size={13}
-              color="#c8e6df"
-              doneColor="#a2cc16"
-              errorColor="#e57640"
+              color="var(--muted)"
+              doneColor="var(--ok)"
+              errorColor="var(--bad)"
               strike={false}
             />
           ) : null}
@@ -377,7 +378,7 @@ function LinkCard({
   const canvas = useRef<HTMLCanvasElement>(null);
   const [feedback, note] = useState("");
   const embed =
-    '<iframe title="OMNI ' +
+    '<iframe title="'+product+' ' +
     scope +
     '" src="' +
     url +
@@ -653,19 +654,19 @@ function Requests({
                 borderRadius: 999,
                 border:
                   r.status === "waiting"
-                    ? "1px solid color-mix(in srgb, #e59a2d 45%, var(--line))"
+                    ? "1px solid color-mix(in srgb, var(--warn) 45%, var(--line))"
                     : r.status === "approved"
                       ? "1px solid color-mix(in srgb, var(--accent) 45%, var(--line))"
                       : "1px solid var(--line)",
                 background:
                   r.status === "waiting"
-                    ? "color-mix(in srgb, #e59a2d 12%, transparent)"
+                    ? "color-mix(in srgb, var(--warn) 12%, transparent)"
                     : r.status === "approved"
                       ? "color-mix(in srgb, var(--accent) 12%, transparent)"
                       : "var(--soft)",
                 color:
                   r.status === "waiting"
-                    ? "#e59a2d"
+                    ? "var(--warn)"
                     : r.status === "approved"
                       ? "var(--accent)"
                       : "var(--muted)",
@@ -1211,8 +1212,8 @@ function Player({
               <StatusMark
                 status={playing ? "running" : ready ? "done" : "pending"}
                 size={12}
-                color="#dcebe7"
-                doneColor="#a2cc16"
+                color="var(--muted)"
+                doneColor="var(--ok)"
                 strike={false}
               />
             ) : null}
@@ -1558,7 +1559,7 @@ function Host({
                     padding: "0 6px",
                     borderRadius: 999,
                     background: "var(--accent)",
-                    color: "#0b1114",
+                    color: "var(--on-action)",
                     fontWeight: 650,
                     fontVariantNumeric: "tabular-nums",
                   }}
