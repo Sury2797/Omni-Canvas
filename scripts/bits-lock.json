@@ -1,0 +1,3000 @@
+{
+  "revision": "14b5503e0fe85fa507300b71ca108facbaeb1932",
+  "checked": "2026-12-20T08:16:46.267Z",
+  "rows": [
+    {
+      "id": "ASCIIText",
+      "category": "Text Animations",
+      "variant": "TS-TW",
+      "sha256": "1fe909d791c1dbd4050765f6fcd96b951bbacf063ff1043b90097b5f1a6ba16e",
+      "dependencies": [],
+      "files": [
+        "ASCIIText/ASCIIText.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "BlurText",
+      "category": "Text Animations",
+      "variant": "TS-TW",
+      "sha256": "70370970e000a9669be64880a3b0260f81edd4e5d001b95d91ee128753b9cb01",
+      "dependencies": [
+        "motion@^12.23.12"
+      ],
+      "files": [
+        "BlurText/BlurText.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "CircularText",
+      "category": "Text Animations",
+      "variant": "TS-TW",
+      "sha256": "010b8b2fd36ad18fc7563e0e514a4619c233adad9fc4fd424c49f22bc59d3290",
+      "dependencies": [
+        "motion@^12.23.12"
+      ],
+      "files": [
+        "CircularText/CircularText.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "CountUp",
+      "category": "Text Animations",
+      "variant": "TS-TW",
+      "sha256": "858f518575be4086ebbcc662a23bc24edec70ca7f968e8497edc09b37e72fe7a",
+      "dependencies": [
+        "motion@^12.23.12"
+      ],
+      "files": [
+        "CountUp/CountUp.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "CurvedLoop",
+      "category": "Text Animations",
+      "variant": "TS-TW",
+      "sha256": "bf19f3c8a605817f0c507be1124ebe2935c135771d7beb184f60d5da3d875eb5",
+      "dependencies": [],
+      "files": [
+        "CurvedLoop/CurvedLoop.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "DecryptedText",
+      "category": "Text Animations",
+      "variant": "TS-TW",
+      "sha256": "0c8509bc006739482367c4a36015b940b7b23f34de343f31c3002412bb2942c1",
+      "dependencies": [
+        "motion@^12.23.12"
+      ],
+      "files": [
+        "DecryptedText/DecryptedText.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "DepthText",
+      "category": "Text Animations",
+      "variant": "TS-TW",
+      "sha256": "5df549a5a2199315b5c6d20b6732c6f51e2fd9c1b7e24df684fd449b8d6472a5",
+      "dependencies": [],
+      "files": [
+        "DepthText/DepthText.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "EchoText",
+      "category": "Text Animations",
+      "variant": "TS-TW",
+      "sha256": "877b39937bf899813a7bb4f8b2a35ea0c490e3eafa74a34c40d889055d9473e7",
+      "dependencies": [],
+      "files": [
+        "EchoText/EchoText.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "FallingText",
+      "category": "Text Animations",
+      "variant": "TS-TW",
+      "sha256": "dbbd20cb8454a98453c651288188a96488176b710a148d10947369e5c1fa81ea",
+      "dependencies": [
+        "matter-js@^0.20.0"
+      ],
+      "files": [
+        "FallingText/FallingText.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "FoldText",
+      "category": "Text Animations",
+      "variant": "TS-TW",
+      "sha256": "11aa1e0963ce94e0488e670d9194c8e7fced6ae67c35af2f39621c7692c4ac2b",
+      "dependencies": [
+        "gsap@^3.13.0"
+      ],
+      "files": [
+        "FoldText/FoldText.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "FuzzyText",
+      "category": "Text Animations",
+      "variant": "TS-TW",
+      "sha256": "954aa9973466b6c33362139f9b95bd7ecf77a60f8b3f2c8048cb5a6a4482d540",
+      "dependencies": [],
+      "files": [
+        "FuzzyText/FuzzyText.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "GlitchText",
+      "category": "Text Animations",
+      "variant": "TS-TW",
+      "sha256": "b0e22b6fb33d51a35f707961d7c5675b50b58df5eda88ec9f65f7e71dc9551d6",
+      "dependencies": [],
+      "files": [
+        "GlitchText/GlitchText.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "GradientText",
+      "category": "Text Animations",
+      "variant": "TS-TW",
+      "sha256": "ba127f6a678ca4183792f894c8dc7008e269ef9375e434bfa6961ecb96e3f90e",
+      "dependencies": [],
+      "files": [
+        "GradientText/GradientText.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "MaskedHeading",
+      "category": "Text Animations",
+      "variant": "TS-TW",
+      "sha256": "a960bebd7e56456b9a9e30b431de285a28782b2c1f7829ab8d7cf36f4150d8b4",
+      "dependencies": [
+        "gsap@^3.13.0"
+      ],
+      "files": [
+        "MaskedHeading/MaskedHeading.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "ParticleText",
+      "category": "Text Animations",
+      "variant": "TS-TW",
+      "sha256": "edc910d78e7ac1d1c7d4b5d71a0035f59660cd90ac125430d05eea91d66ba1ea",
+      "dependencies": [],
+      "files": [
+        "ParticleText/ParticleText.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "RotatingText",
+      "category": "Text Animations",
+      "variant": "TS-TW",
+      "sha256": "af2e622b008a1c8f48b4f73e24cb14ccfabd5d414aecb044f155a4e0b584916e",
+      "dependencies": [
+        "motion@^12.23.12"
+      ],
+      "files": [
+        "RotatingText/RotatingText.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "ScrambledText",
+      "category": "Text Animations",
+      "variant": "TS-TW",
+      "sha256": "e6edf06d6fa1d66dffc8c7267129d20d9b3c8d15cafbae39c22a8937f7c256c8",
+      "dependencies": [
+        "gsap@^3.13.0"
+      ],
+      "files": [
+        "ScrambledText/ScrambledText.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "ScrollFloat",
+      "category": "Text Animations",
+      "variant": "TS-TW",
+      "sha256": "991289d0de97ad8fd4c0abc681f080db5b395428668d0be8dc59eb2d7d536ae4",
+      "dependencies": [
+        "gsap@^3.13.0"
+      ],
+      "files": [
+        "ScrollFloat/ScrollFloat.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "ScrollReveal",
+      "category": "Text Animations",
+      "variant": "TS-TW",
+      "sha256": "d5d3e8152c421834cc0a77cb285e9740fd6aa34ca2b02a4e023117574a5f94fd",
+      "dependencies": [
+        "gsap@^3.13.0"
+      ],
+      "files": [
+        "ScrollReveal/ScrollReveal.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "ScrollVelocity",
+      "category": "Text Animations",
+      "variant": "TS-TW",
+      "sha256": "023a81dcdc00dfce5b19b3192b247e9de9b60459bcc4262042edb1943524aa5d",
+      "dependencies": [
+        "motion@^12.23.12"
+      ],
+      "files": [
+        "ScrollVelocity/ScrollVelocity.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "ShinyText",
+      "category": "Text Animations",
+      "variant": "TS-TW",
+      "sha256": "56d7446f87f653a92c1d23863d9327cfc4f054b561684e322a1eefe7f6873c4c",
+      "dependencies": [],
+      "files": [
+        "ShinyText/ShinyText.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "Shuffle",
+      "category": "Text Animations",
+      "variant": "TS-TW",
+      "sha256": "3aed9c5ebc5ae913865e9fa344b294a1876485421627731f5ac8417e2a375145",
+      "dependencies": [
+        "gsap@^3.13.0",
+        "@gsap/react@^2.1.2"
+      ],
+      "files": [
+        "Shuffle/Shuffle.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "SplitFlapText",
+      "category": "Text Animations",
+      "variant": "TS-TW",
+      "sha256": "6b0318b5cf3d9ec9b8a9a9a7a31e121d44c862313f80c80bcc557920a5305fb4",
+      "dependencies": [],
+      "files": [
+        "SplitFlapText/SplitFlapText.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "SplitText",
+      "category": "Text Animations",
+      "variant": "TS-TW",
+      "sha256": "5b0ca47678f1bd2a38800ab9f9adeaf569e15cac20a8b42e24e4e70b82510a68",
+      "dependencies": [
+        "gsap@^3.13.0",
+        "@gsap/react@^2.1.2"
+      ],
+      "files": [
+        "SplitText/SplitText.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "StrokeText",
+      "category": "Text Animations",
+      "variant": "TS-TW",
+      "sha256": "e16ad13a4543fa0cefb8f39ad90f747b019a28eeb3ead512f6f6be5d84a23f14",
+      "dependencies": [
+        "gsap@^3.13.0"
+      ],
+      "files": [
+        "StrokeText/StrokeText.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "TechText",
+      "category": "Text Animations",
+      "variant": "TS-TW",
+      "sha256": "d25f82c0255e2319dd5b664cf39a92bade4997df15c8fba6c2cb2439cfed01b0",
+      "dependencies": [],
+      "files": [
+        "TechText/TechText.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "TextCursor",
+      "category": "Text Animations",
+      "variant": "TS-TW",
+      "sha256": "de243f12ebda169885a015109fe7d1b0de7d2275bc36c112bddbdc3288ba434a",
+      "dependencies": [],
+      "files": [
+        "TextCursor/TextCursor.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "TextLoop",
+      "category": "Text Animations",
+      "variant": "TS-TW",
+      "sha256": "a1119e2276210587b3e800012e968060d36d3b7e15ad9f33b7f9580d33eb5ae9",
+      "dependencies": [
+        "gsap@^3.13.0"
+      ],
+      "files": [
+        "TextLoop/TextLoop.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "TextPressure",
+      "category": "Text Animations",
+      "variant": "TS-TW",
+      "sha256": "6d353105f10726c18a6921e934fd57a6554e2427a56bb657975fe4c833d3fe69",
+      "dependencies": [],
+      "files": [
+        "TextPressure/TextPressure.tsx"
+      ],
+      "flags": [
+        "https://",
+        "https://"
+      ]
+    },
+    {
+      "id": "TextType",
+      "category": "Text Animations",
+      "variant": "TS-TW",
+      "sha256": "9fb0d512d4e837fa49352c4ed8b3aff5c1dc8257f924a5b3eb0c39ac87c997c9",
+      "dependencies": [
+        "gsap@^3.13.0"
+      ],
+      "files": [
+        "TextType/TextType.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "TrueFocus",
+      "category": "Text Animations",
+      "variant": "TS-TW",
+      "sha256": "a54b459f330208775c803ff409884cb4c8f8e581bbf5dc140dd40203f375685a",
+      "dependencies": [
+        "motion@^12.23.12"
+      ],
+      "files": [
+        "TrueFocus/TrueFocus.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "VariableProximity",
+      "category": "Text Animations",
+      "variant": "TS-TW",
+      "sha256": "ccbc71aabe9045bb916d198d96d670837418cadacd497971776ce7178782600f",
+      "dependencies": [],
+      "files": [
+        "VariableProximity/VariableProximity.tsx"
+      ],
+      "flags": [
+        "https://"
+      ]
+    },
+    {
+      "id": "WarpText",
+      "category": "Text Animations",
+      "variant": "TS-TW",
+      "sha256": "4c0cc35a3c45c9a5ba92f5fe935f32ed214e86efbe1aee4109bc0af7327a946c",
+      "dependencies": [
+        "ogl@^1.0.11"
+      ],
+      "files": [
+        "WarpText/WarpText.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "AnimatedContent",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "f869827d6c921e4610a4d1191777f92e2de7ef0d65bed9f74c474074f363b23f",
+      "dependencies": [
+        "gsap@^3.13.0"
+      ],
+      "files": [
+        "AnimatedContent/AnimatedContent.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "BlobCursor",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "eeaf6fa500dd1e961dc4d9c9b548dc5082e33a6bf44d5bd064850d3c2d7229ee",
+      "dependencies": [
+        "three@^0.180.0"
+      ],
+      "files": [
+        "BlobCursor/BlobCursor.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "ClickSpark",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "87bbb4e58d1a57822d2f83a7b33a75d167399e2470827ee7c43b57bec0565785",
+      "dependencies": [],
+      "files": [
+        "ClickSpark/ClickSpark.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "Crosshair",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "5ca81a5296f918bee2a76b321f68a39dd9e3094ac7a986ad96b47bad75eb3c39",
+      "dependencies": [],
+      "files": [
+        "Crosshair/Crosshair.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "CrystalizedBall",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "9b10696cfac94289eb98ac2f63762ed5c77b72fd360da8cda1b545074bc67d38",
+      "dependencies": [
+        "ogl@^1.0.11"
+      ],
+      "files": [
+        "CrystalizedBall/CrystalizedBall.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "Cubes",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "f43135f73228c79768bcd7686012fcb1b9fff12db188de1732ca8978590cfea4",
+      "dependencies": [],
+      "files": [
+        "Cubes/Cubes.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "CursorGrid",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "b23bcf57820e6425ad92a03c0bb4fb7355fd85d729ad5e533e753d00683ce64a",
+      "dependencies": [],
+      "files": [
+        "CursorGrid/CursorGrid.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "DitherVeil",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "a5b859233d4628353374faec24a7d4f388f0c3e8fc03cc4f275da2840a6ca4e9",
+      "dependencies": [
+        "ogl@^1.0.11"
+      ],
+      "files": [
+        "DitherVeil/DitherVeil.tsx"
+      ],
+      "flags": [
+        "https://"
+      ]
+    },
+    {
+      "id": "ElasticMesh",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "9b200f0b6a971363819b0044758d2768f4786c5a83ff458d59c8f355d153ba5d",
+      "dependencies": [],
+      "files": [
+        "ElasticMesh/ElasticMesh.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "ElectricBorder",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "f789899c33354dbbd69c7e95a90a2884fe727b76cefca982c147ebce58d3d826",
+      "dependencies": [],
+      "files": [
+        "ElectricBorder/ElectricBorder.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "ElectricLogo",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "b299b914557074135501b7a6dedec5222a9309e129cddbaf2b633f5fc870a5cc",
+      "dependencies": [
+        "ogl@^1.0.11"
+      ],
+      "files": [
+        "ElectricLogo/ElectricLogo.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "FadeContent",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "5355f984124d80e60f82b86496603a78b311965b109cfe9b36e0667646a8aed4",
+      "dependencies": [
+        "gsap@^3.13.0"
+      ],
+      "files": [
+        "FadeContent/FadeContent.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "GhostCursor",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "89ef761dc36602620c8dc08e991356e15c52178a515cb58da3f9f4a8f6daf239",
+      "dependencies": [],
+      "files": [
+        "GhostCursor/GhostCursor.tsx"
+      ],
+      "flags": [
+        "fetch(",
+        "fetch("
+      ]
+    },
+    {
+      "id": "GlareHover",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "7eac57f3b4e6ca58bbf254df8fc20a6e02cacf9cba48aaa0a13d61c5cac4f12d",
+      "dependencies": [],
+      "files": [
+        "GlareHover/GlareHover.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "GlowCursor",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "2651f423567949ce8076f91780ae204d057188f55c325a429cf88fa187103d91",
+      "dependencies": [],
+      "files": [
+        "GlowCursor/GlowCursor.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "GradualBlur",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "334d777a41fb55f6025215861abe0b224e5963dc09ee7901a7666f6bf9e0dc5a",
+      "dependencies": [],
+      "files": [
+        "GradualBlur/GradualBlur.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "HalftoneReveal",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "bc1703bd83661dde434d5b113c300aa9a82ffc36a39a0e486c270022c5ed24b5",
+      "dependencies": [],
+      "files": [
+        "HalftoneReveal/HalftoneReveal.tsx"
+      ],
+      "flags": [
+        "https://"
+      ]
+    },
+    {
+      "id": "ImageTrail",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "4e0c37e0796d2b941fcb5a64253d0fc05db511fbc56b70c5ed5206f3cf635269",
+      "dependencies": [
+        "gsap@^3.13.0"
+      ],
+      "files": [
+        "ImageTrail/ImageTrail.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "LaserFlow",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "f43aeeabe07565f6a0febeaa58e82709cb1dd2be32071d8addac90ad3c7de5a7",
+      "dependencies": [],
+      "files": [
+        "LaserFlow/LaserFlow.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "LogoLoop",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "3408c7d872e7aaea8591c407252d8eaecbd6ae8fa695ae846a9e987bf327be54",
+      "dependencies": [],
+      "files": [
+        "LogoLoop/LogoLoop.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "Magnet",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "eae97a9a0c61ee30e68731e5afcf526a27df2f334902ac12ce99d72646de2bad",
+      "dependencies": [],
+      "files": [
+        "Magnet/Magnet.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "MetaBalls",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "8da948cfce28c494ba0c2bf3c8bc974f58f25b0b603bcb488a272e790bb366a1",
+      "dependencies": [],
+      "files": [
+        "MetaBalls/MetaBalls.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "MetallicPaint",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "ea83ceb998e8937a522fdda30da6132c429ffbac30f01f1f2eeead1f95f31c01",
+      "dependencies": [],
+      "files": [
+        "MetallicPaint/MetallicPaint.tsx"
+      ],
+      "flags": [
+        "fetch("
+      ]
+    },
+    {
+      "id": "NeonLogo",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "0fc6d2608284508715af1250e0a6b58339b87dfb4a45ae1e04c85f95c09daa02",
+      "dependencies": [],
+      "files": [
+        "NeonLogo/NeonLogo.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "Noise",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "c2c1d2298ff3161ff84233becfdf1682c6ed18f4db62036ebe6bf7419357b6bb",
+      "dependencies": [],
+      "files": [
+        "Noise/Noise.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "OrbitImages",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "e0fe04a10b766b398fc4057559dd9009c108730f73b134d7994e9335c4a71f0d",
+      "dependencies": [],
+      "files": [
+        "OrbitImages/OrbitImages.tsx"
+      ],
+      "flags": [
+        "https://"
+      ]
+    },
+    {
+      "id": "PixelSwap",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "240644ade88c310e7f2fe82ad2292cf12b99b7862e5adbfe0daa9d138202e955",
+      "dependencies": [],
+      "files": [
+        "PixelSwap/PixelSwap.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "PixelTrail",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "752401ed02b76a0063cdb205769804515007558035b8dae38d8ddd6a91af14f9",
+      "dependencies": [],
+      "files": [
+        "PixelTrail/PixelTrail.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "PixelTransition",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "c44c1e5ebfdc30161cd5dd91ee95cace764a423fb6f127631d2e4ed350d58b3e",
+      "dependencies": [],
+      "files": [
+        "PixelTransition/PixelTransition.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "Ribbons",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "79661352598f6c89784b020b62e44f267a9a82f72e75b52587daa55c2b443ac7",
+      "dependencies": [],
+      "files": [
+        "Ribbons/Ribbons.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "RippleDistortion",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "3bf244cce0358fd65c0d8ea3d0c11a577ff359a081e6c2b83697abcf365e1423",
+      "dependencies": [
+        "ogl@^1.0.11"
+      ],
+      "files": [
+        "RippleDistortion/RippleDistortion.tsx"
+      ],
+      "flags": [
+        "https://"
+      ]
+    },
+    {
+      "id": "ScrollExpand",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "19f476a4c5067e506d2c43fcdc5fbbc45c03aff6d3e825a0160dffcec400c66d",
+      "dependencies": [],
+      "files": [
+        "ScrollExpand/ScrollExpand.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "ShapeBlur",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "bb82058f5e054449b732610706f91427a8c9b382b99ba31b8d7128ee28a9a6b8",
+      "dependencies": [],
+      "files": [
+        "ShapeBlur/ShapeBlur.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "SplashCursor",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "8dc7125ada24ba7759b7c698f2760429ebc5a363d931dfa573c6ec513d848871",
+      "dependencies": [],
+      "files": [
+        "SplashCursor/SplashCursor.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "StarBorder",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "375a221127ae2188647422bde96f24118836422c436539164a9a3a7969174449",
+      "dependencies": [],
+      "files": [
+        "StarBorder/StarBorder.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "StickerPeel",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "6f4a4184a3e4805f679fb58a63a0a9a4ba970b9962dd806ea5c0982a8201ab1e",
+      "dependencies": [],
+      "files": [
+        "StickerPeel/StickerPeel.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "Strands",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "81a1f9d08cc9333dd7f206c83c16f74a86e5bb18d3cb8cf3e883380b7dd93228",
+      "dependencies": [],
+      "files": [
+        "Strands/Strands.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "SwarmCursor",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "c93fce07d72335626cf219d271b63bc17de9c4651014bead527cea104ad8bcd3",
+      "dependencies": [],
+      "files": [
+        "SwarmCursor/SwarmCursor.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "TargetCursor",
+      "category": "Animations",
+      "variant": "TS-TW",
+      "sha256": "904ee790cd67348bb8be7e05ceaff4746fbd3ef8f9e2c549f5042d4425040593",
+      "dependencies": [
+        "react-dom@^19.0.0"
+      ],
+      "files": [
+        "TargetCursor/TargetCursor.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "AccordionGallery",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "19ec4f83bcffef1ae6c9536c2bf5e09b8c847734a2cea502a024652284a14374",
+      "dependencies": [
+        "gsap@^3.13.0"
+      ],
+      "files": [
+        "AccordionGallery/AccordionGallery.tsx"
+      ],
+      "flags": [
+        "https://",
+        "https://",
+        "https://",
+        "https://",
+        "https://"
+      ]
+    },
+    {
+      "id": "AnimatedList",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "c9fff360a7782777d1b7b0ab33935d32cc6030c14f6d4097bea9751e29004d62",
+      "dependencies": [
+        "@hugeicons/react@^1.1.10",
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "AnimatedList/AnimatedList.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "BorderGlow",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "e7d5bdea8b97698fe34e3a0986f3c6c274b5edcd4290eb3270d3a8a0923e14bd",
+      "dependencies": [],
+      "files": [
+        "BorderGlow/BorderGlow.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "BounceCards",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "335d3fc359eb64f91ada3f5bfddc223efb46d4580bcdb030b04e3be920032ff7",
+      "dependencies": [],
+      "files": [
+        "BounceCards/BounceCards.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "BubbleMenu",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "01f3445e23e294fbcb0d84edae87187055a02a9e65bee933ad2d0ab8bbd288ae",
+      "dependencies": [
+        "gsap@^3.13.0"
+      ],
+      "files": [
+        "BubbleMenu/BubbleMenu.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "CardNav",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "20c3607941d726f75d5416d33e2704be7909765fc19b517dd080053284e75334",
+      "dependencies": [
+        "@hugeicons/react@^1.1.10",
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "CardNav/CardNav.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "CardSwap",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "f010f67e4794b9604996ec6d3466d45e76993c58cb97cb5b3ede98b002513e8c",
+      "dependencies": [
+        "@hugeicons/react@^1.1.10",
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "CardSwap/CardSwap.tsx"
+      ],
+      "flags": [
+        "https://",
+        "https://",
+        "https://",
+        "https://"
+      ]
+    },
+    {
+      "id": "Carousel",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "21e787e7af0e3dd0704e0c10ce0257b14c61ed045c975c64036be2eb92970603",
+      "dependencies": [
+        "@hugeicons/react@^1.1.10",
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "Carousel/Carousel.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "ChromaGrid",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "bcab3a59dc65ce51032826fff4d79d2168fc15c069d2436efbfbbcab7fd90285",
+      "dependencies": [],
+      "files": [
+        "ChromaGrid/ChromaGrid.tsx"
+      ],
+      "flags": [
+        "https://",
+        "https://",
+        "https://",
+        "https://",
+        "https://",
+        "https://"
+      ]
+    },
+    {
+      "id": "CircularCarousel",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "cf948c5b33c9c3006a967bffd300c79b8fc079914be9ca41b9ad9121f1c992ef",
+      "dependencies": [],
+      "files": [
+        "CircularCarousel/CircularCarousel.tsx"
+      ],
+      "flags": [
+        "https://"
+      ]
+    },
+    {
+      "id": "CircularGallery",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "eb1e3e0046c74491913a13bb7c1eb104287b8926ebfb1404e66fa89ecf8128eb",
+      "dependencies": [],
+      "files": [
+        "CircularGallery/CircularGallery.tsx"
+      ],
+      "flags": [
+        "https://",
+        "https://",
+        "https://",
+        "https://",
+        "https://",
+        "https://",
+        "https://",
+        "https://",
+        "https://",
+        "https://",
+        "https://",
+        "https://",
+        "https://",
+        "fetch("
+      ]
+    },
+    {
+      "id": "Counter",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "034f94589aee738b1eeb5f45065d296158ccaa9113da877bdde8caf7b0f336c7",
+      "dependencies": [],
+      "files": [
+        "Counter/Counter.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "CurvedInput",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "617a0a05c77602f9f83777e80cecc263f9d702aae68f7df7c2661deab93b44d1",
+      "dependencies": [],
+      "files": [
+        "CurvedInput/CurvedInput.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "DecayCard",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "d011142cba3dbaecf7b15373581e1469cc2b7f65127306db17968464c52ec75f",
+      "dependencies": [],
+      "files": [
+        "DecayCard/DecayCard.tsx"
+      ],
+      "flags": [
+        "https://"
+      ]
+    },
+    {
+      "id": "DepthCarousel",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "473367d2d5f70a08f0370a54d7031b2f5779810ed3a0b810c8e87c58bdf61c61",
+      "dependencies": [
+        "gsap@^3.13.0"
+      ],
+      "files": [
+        "DepthCarousel/DepthCarousel.tsx"
+      ],
+      "flags": [
+        "https://",
+        "https://",
+        "https://",
+        "https://",
+        "https://",
+        "https://"
+      ]
+    },
+    {
+      "id": "Dock",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "36febef67012c6c263e21935aa9550394baabdb09fe35887c22bebcca7f81c0e",
+      "dependencies": [
+        "react-dom@^19.0.0"
+      ],
+      "files": [
+        "Dock/Dock.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "DomeGallery",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "4cf679656bd0969a2037cfcab1e25a187d5deb1a473adef3829603a20ccf7dd9",
+      "dependencies": [
+        "@use-gesture/react@^10.2.27"
+      ],
+      "files": [
+        "DomeGallery/DomeGallery.tsx"
+      ],
+      "flags": [
+        "https://",
+        "https://",
+        "https://",
+        "https://",
+        "https://",
+        "https://",
+        "https://",
+        "dangerouslySetInnerHTML"
+      ]
+    },
+    {
+      "id": "DriftWall",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "e4873e456a33379fc22118a765233dbea7cd1804eaae1b91dc440df23a2e97a3",
+      "dependencies": [],
+      "files": [
+        "DriftWall/DriftWall.tsx"
+      ],
+      "flags": [
+        "https://"
+      ]
+    },
+    {
+      "id": "ElasticSlider",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "2ee6d870000bf0a865e0a171ffcc24f26bf3be6cd1cda4439171d9e4050fee93",
+      "dependencies": [
+        "@hugeicons/react@^1.1.10",
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "ElasticSlider/ElasticSlider.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "FlexCarousel",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "baf1e588038e3494c0656c5fa8363423fe47a5e1176aaefa3b229e59423fb490",
+      "dependencies": [
+        "ogl@^1.0.11"
+      ],
+      "files": [
+        "FlexCarousel/FlexCarousel.tsx"
+      ],
+      "flags": [
+        "https://"
+      ]
+    },
+    {
+      "id": "FlowingMenu",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "aac0d4030ed06aeda74bfde93a00ad4ad1640e803463128a380c619a49b5f52c",
+      "dependencies": [
+        "@hugeicons/react@^1.1.10",
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "FlowingMenu/FlowingMenu.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "FluidGlass",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "32d9fbaf10de0cfde36b21868c4748b4c1aca78d703898f9873c5c8337cbc10b",
+      "dependencies": [],
+      "files": [
+        "FluidGlass/FluidGlass.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "FlyingPosters",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "de7d5dbc013cafbfc64fcd7317da601dcdb25a746e93641a1bda70caba853eae",
+      "dependencies": [],
+      "files": [
+        "FlyingPosters/FlyingPosters.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "Folder",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "3a1f42197503bb48e556b8eb69da71f15ea33c36ccd251378c4d2d6262c13e9f",
+      "dependencies": [],
+      "files": [
+        "Folder/Folder.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "GlassIcons",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "6b5c81d39bf4aafd46c2bac80606aad5034e9aa6f21b3220b8bc1e700e4e6903",
+      "dependencies": [],
+      "files": [
+        "GlassIcons/GlassIcons.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "GlassSurface",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "48b4aac9fbc515485d927f54ecece05d2ab174b687fe6111b7df599e2de186e0",
+      "dependencies": [],
+      "files": [
+        "GlassSurface/GlassSurface.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "GooeyNav",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "0ae31f9a6780431e141b081a557b07e3a7e05e49bbb1fad9efe6f8c9e90f9720",
+      "dependencies": [],
+      "files": [
+        "GooeyNav/GooeyNav.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "HoloCard",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "12dbed07a268118b24c0ae90199b34246b4c501c23f0c58e6f56693e0f3c7d66",
+      "dependencies": [],
+      "files": [
+        "HoloCard/HoloCard.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "InfiniteMenu",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "f5cb2ade86cf84425b5070c89ae885fa4356f577fe1af64bf4caf73c15fa0109",
+      "dependencies": [],
+      "files": [
+        "InfiniteMenu/InfiniteMenu.tsx"
+      ],
+      "flags": [
+        "window.open"
+      ]
+    },
+    {
+      "id": "InfiniteSpiral",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "818bcb9a612db1fce058bf5c683eb7489d0c3338270a99b1f1f530b71e89c2ab",
+      "dependencies": [],
+      "files": [
+        "InfiniteSpiral/InfiniteSpiral.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "Lanyard",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "7515a11179d89480a77f098ae72fd0ad1728be23dc3361af1bb160d6a9b4fb01",
+      "dependencies": [
+        "three@^0.180.0"
+      ],
+      "files": [
+        "Lanyard/Lanyard.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "LineSidebar",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "47d1c043538df3e83225dd3c1c0d12a61fc8f10f4f6059f1399dd1c62db42132",
+      "dependencies": [],
+      "files": [
+        "LineSidebar/LineSidebar.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "LiquidDrag",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "cc3a3d98be42efd5e3efb04d6dbdd1233590b5ad237e017927df8b776d689dc1",
+      "dependencies": [],
+      "files": [
+        "LiquidDrag/LiquidDrag.tsx"
+      ],
+      "flags": [
+        "https://",
+        "https://",
+        "https://",
+        "https://"
+      ]
+    },
+    {
+      "id": "MagicBento",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "b19783daf8869f7a34f9069d98d0406aee7b26851951252d01be27ad464e4970",
+      "dependencies": [
+        "@hugeicons/react@^1.1.10",
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "MagicBento/MagicBento.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "Masonry",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "9dbfe27c64a123e28793464b4d68024708a47e25806968229c98223fba3be862",
+      "dependencies": [
+        "react-dom@^19.0.0",
+        "@hugeicons/react@^1.1.10",
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "Masonry/Masonry.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "ModelViewer",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "0a5e6fa73ad17e08bcfd07d57e02bdcfd3fa80a8f7d4b55eff31c2e112d81763",
+      "dependencies": [
+        "@react-three/fiber@^9.3.0",
+        "@react-three/drei@^10.7.4",
+        "three@^0.180.0"
+      ],
+      "files": [
+        "ModelViewer/ModelViewer.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "MorphSlider",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "38de1d1ea379a50cd414efe95b9d447ec62db639d85049810ad3d9750a43b8b0",
+      "dependencies": [
+        "ogl@^1.0.11",
+        "gsap@^3.13.0"
+      ],
+      "files": [
+        "MorphSlider/MorphSlider.tsx"
+      ],
+      "flags": [
+        "https://",
+        "https://",
+        "https://",
+        "https://"
+      ]
+    },
+    {
+      "id": "OptionWheel",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "3ed3a46ca32da3d28d3e50b2a652d8a725f6b66f294ee1d88d1d50c48182c1e2",
+      "dependencies": [],
+      "files": [
+        "OptionWheel/OptionWheel.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "PillNav",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "73df3a17f4d4ffcdd0fe41aac7b68894cb8263780e5e02f2acb293947ca15c27",
+      "dependencies": [],
+      "files": [
+        "PillNav/PillNav.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "PixelCard",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "619e67fc3edcc1e95435ed9db911097b5ba4c9ba951ff6b05c2f04bbf1896a7b",
+      "dependencies": [],
+      "files": [
+        "PixelCard/PixelCard.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "ProfileCard",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "31ceb34de86699e25199b8fb7d6a7f2f93bbc2a012118376e415781c1b6a978d",
+      "dependencies": [
+        "@hugeicons/react@^1.1.10",
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "ProfileCard/ProfileCard.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "ReflectiveCard",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "264e92626fd6d3d5710be530163edebb20b098c932230b114d0d55c67a71f4de",
+      "dependencies": [
+        "@hugeicons/react@^1.1.10",
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "ReflectiveCard/ReflectiveCard.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "ScrollStack",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "f39839efeb76ca6f6e49be31dab9e518d2023d22dcc3c9fc73f54d6a53a725a7",
+      "dependencies": [],
+      "files": [
+        "ScrollStack/ScrollStack.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "SpecularButton",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "a490cc82fbc13753c28f2738953f4ac7973bc850ef5be8715ca16cb393aed95a",
+      "dependencies": [],
+      "files": [
+        "SpecularButton/SpecularButton.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "SpotlightCard",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "ef2fd151095297f09701f6abfcb9797bb7433f76c680260bffe38e5d37578684",
+      "dependencies": [],
+      "files": [
+        "SpotlightCard/SpotlightCard.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "Stack",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "675e92870e40f9f55f22312f2b15d5c328fda6662092d7705751b8977db63971",
+      "dependencies": [
+        "motion@^12.23.12"
+      ],
+      "files": [
+        "Stack/Stack.tsx"
+      ],
+      "flags": [
+        "https://",
+        "https://",
+        "https://",
+        "https://"
+      ]
+    },
+    {
+      "id": "StaggeredMenu",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "d15c1cbdb8d365a6b3ceacca0e89b929fd2cf63d953a7de9a5e081f9a41da4ff",
+      "dependencies": [
+        "gsap@^3.13.0"
+      ],
+      "files": [
+        "StaggeredMenu/StaggeredMenu.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "Stepper",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "7af7707d374bfd9ef1a74729ea77788f23c8e9b53dac3daafe4faabf1d7874f4",
+      "dependencies": [
+        "@hugeicons/react@^1.1.10",
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "Stepper/Stepper.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "TiltedCard",
+      "category": "Components",
+      "variant": "TS-TW",
+      "sha256": "6cd13a7db75b326d45206b1eb62cc77ae1c248947fd633117cbb02085110544d",
+      "dependencies": [],
+      "files": [
+        "TiltedCard/TiltedCard.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "ActivityRibbon",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "2c9d05c2b8932ea9c35236eeafdb29885722acb8eea4914c87664697d3b418af",
+      "dependencies": [],
+      "files": [
+        "ActivityRibbon/ActivityRibbon.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "AgentGate",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "6a3db853d00ed9e0ee62c9b7e7b0015aab5ae31e0889407447d539a5326886d4",
+      "dependencies": [
+        "motion@^12.23.12",
+        "@hugeicons/react@^1.1.10",
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "AgentGate/AgentGate.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "AgentRelay",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "a0cd1fa3284e950132b077a395d9990ae4ccc9c437751edf44ec8a1621b823b7",
+      "dependencies": [],
+      "files": [
+        "AgentRelay/AgentRelay.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "BellToggle",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "e9b70d37bd895d7748abf63daec92be3eb6e8ea157a450bf3d776f167b53d2f9",
+      "dependencies": [
+        "motion@^12.23.12",
+        "@hugeicons/react@^1.1.10",
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "BellToggle/BellToggle.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "BranchedMenu",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "ba9bb6622cb79af1c78507ab33c06ffdcd83851ccf8cc62edd1bae74ab8e1d1d",
+      "dependencies": [
+        "@hugeicons/react@^1.1.10",
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "BranchedMenu/BranchedMenu.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "CallChip",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "bac2d34b75043c4b88fd266d36b12cfbfecd3c5b60733ad2f5148777dc205d67",
+      "dependencies": [
+        "@hugeicons/react@^1.1.10",
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "CallChip/CallChip.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "ChapterRail",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "dd9d35dfbf3270149463a47f6ef66f2bbfe8260beb1cdb352de307bf9e6cd9ac",
+      "dependencies": [
+        "motion@^12.23.12"
+      ],
+      "files": [
+        "ChapterRail/ChapterRail.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "CodeSlots",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "37dffe4f8fde525740ee1546ee974dd804814e9feaf9ff3819c982c7907bb208",
+      "dependencies": [
+        "motion@^12.23.12",
+        "@hugeicons/react@^1.1.10",
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "CodeSlots/CodeSlots.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "CometDial",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "afa65214a85bc412a0967292da68ec1c8b0ccdf3b7a0aca0e9c8ede5e2a06504",
+      "dependencies": [
+        "motion@^12.23.12"
+      ],
+      "files": [
+        "CometDial/CometDial.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "ContextMeter",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "695dc814d31c0612abb444a0bf1937c2011b2e3a81554b99bee2d9eb78c3a674",
+      "dependencies": [
+        "motion@^12.23.12",
+        "@hugeicons/react@^1.1.10",
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "ContextMeter/ContextMeter.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "DodgeField",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "63f745dcfcc4a5115e2dcded6cedea97515dc2356f54dfffc4731b062c7544e8",
+      "dependencies": [
+        "motion@^12.23.12"
+      ],
+      "files": [
+        "DodgeField/DodgeField.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "FlipCard",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "657fd5cacb07a4b6032954ce56f3e427099c00e3a850558392e7cb9dae0fa844",
+      "dependencies": [
+        "motion@^12.23.12"
+      ],
+      "files": [
+        "FlipCard/FlipCard.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "FocusLens",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "59b82c57615ef8cca85f6cbc3410001f70e1901fff608b60f511eeef295da843",
+      "dependencies": [],
+      "files": [
+        "FocusLens/FocusLens.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "FolderFloat",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "e11eb68ca30447c87114c80736837453de6eaf4836e54630c9eb7b6572b0f900",
+      "dependencies": [
+        "matter-js@^0.20.0"
+      ],
+      "files": [
+        "FolderFloat/FolderFloat.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "FoldSend",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "6dc0242849d195dbfe92377db42219e3d1795338e4ab24de6ae5ef89a0b23312",
+      "dependencies": [
+        "motion@^12.23.12"
+      ],
+      "files": [
+        "FoldSend/FoldSend.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "FuseButton",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "78949a2627369eae2505e0a0a7bfa7989b6fcedffbd718176098e5349478568c",
+      "dependencies": [
+        "@hugeicons/react@^1.1.10",
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "FuseButton/FuseButton.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "GhostComplete",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "985ac276d4f3306d69ee660a7faf87689b6fc757c13175e935e94d24471b2a1a",
+      "dependencies": [
+        "motion@^12.23.12",
+        "@hugeicons/react@^1.1.10",
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "GhostComplete/GhostComplete.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "GlideSelect",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "65c242d7edf9ea4062bfde90f05ff03514e5bffbd3ddab966ca94523733f2f1e",
+      "dependencies": [
+        "@hugeicons/react@^1.1.10",
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "GlideSelect/GlideSelect.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "HoldButton",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "7f26cfdaaaf3dc33e45d04d0d0f0613ccb12ce8f14ed344cfb63e1301fee9390",
+      "dependencies": [],
+      "files": [
+        "HoldButton/HoldButton.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "JellyRadio",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "9f2c4267caed30069882df9e07e716611a6f94166709b75632c97cca09d069fc",
+      "dependencies": [
+        "motion@^12.23.12"
+      ],
+      "files": [
+        "JellyRadio/JellyRadio.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "KeyReveal",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "b8e58e5a84ead04e123b2291278d3100bc30e4b2358f9f7aec81aea98d11863d",
+      "dependencies": [
+        "motion@^12.23.12",
+        "@hugeicons/react@^1.1.10",
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "KeyReveal/KeyReveal.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "LatticeLoader",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "34c7f5df734e1b571d18db90a5f7e660aee173efaa62167e5dd5170eee40117d",
+      "dependencies": [],
+      "files": [
+        "LatticeLoader/LatticeLoader.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "MentionDeck",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "828a1509d26e20c4c01b0d52247ca9a609172f1efcb7e1a342ef87f03e3cad5b",
+      "dependencies": [
+        "motion@^12.23.12",
+        "@hugeicons/react@^1.1.10",
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "MentionDeck/MentionDeck.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "PaperCrumple",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "3858fe211b77a52941033b1e953fb8998fb39fc3c77fae87ed67af89240de1d2",
+      "dependencies": [
+        "three@^0.180.0"
+      ],
+      "files": [
+        "PaperCrumple/PaperCrumple.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "PeekRating",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "3d773d5c8ce8109593166b159b048ab2124281cd3c2f04e2e9223e899b1de802",
+      "dependencies": [
+        "@hugeicons/react@^1.1.10",
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "PeekRating/PeekRating.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "PinCluster",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "edc460edb769134b8143e94b2239b89f372a88484b92b1e0cca70d1033128880",
+      "dependencies": [
+        "motion@^12.23.12",
+        "@hugeicons/react@^1.1.10",
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "PinCluster/PinCluster.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "PromptBar",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "39032d7e95cd164ad0cd1babd106cec7a5871695fde06ed88d8e9034662a5d9a",
+      "dependencies": [
+        "motion@^12.23.12",
+        "@hugeicons/react@^1.1.10",
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "PromptBar/PromptBar.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "PulseHeart",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "848b4af02ac72d5ef3bd89d7e51c2a301bb50f47a6d8f94775fde4669cf7c152",
+      "dependencies": [
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "PulseHeart/PulseHeart.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "RefineFrame",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "c39697a85ad11e3507d79aa67ea676f9c0584a7b975ac82f476a280e672aabde",
+      "dependencies": [
+        "@hugeicons/react@^1.1.10",
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "RefineFrame/RefineFrame.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "RewriteDiff",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "415f60809b4a9dead0a0f7c97bd826dcc34f960caeb83b03784e813c7a17d5a5",
+      "dependencies": [
+        "motion@^12.23.12",
+        "@hugeicons/react@^1.1.10",
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "RewriteDiff/RewriteDiff.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "RubberSegment",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "c31d114ea15375b43f0452d31f60ef38935a907a4461f4297630182275db0335",
+      "dependencies": [
+        "motion@^12.23.12"
+      ],
+      "files": [
+        "RubberSegment/RubberSegment.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "ScrubField",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "03a21a03336aa3bb8815da5fbc734d3ac2d00f42fe1bdeffef3e6824918442e8",
+      "dependencies": [
+        "motion@^12.23.12"
+      ],
+      "files": [
+        "ScrubField/ScrubField.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "Shredder",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "edc30463ee8edc3be4efabadb662aa3b10b312fd1e6b417cb00f7b1a45bab185",
+      "dependencies": [
+        "react-dom@^19.0.0"
+      ],
+      "files": [
+        "Shredder/Shredder.tsx"
+      ],
+      "flags": [
+        "fetch("
+      ]
+    },
+    {
+      "id": "SignalOrb",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "376b137726c06359c18620c9ba13bcd5d76c40e95732e42084179abc58721a58",
+      "dependencies": [],
+      "files": [
+        "SignalOrb/SignalOrb.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "SlideCommit",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "8e6d5d6fc14950e3bb04463cec336664007298e28045cec7c7f84374184b700f",
+      "dependencies": [
+        "motion@^12.23.12",
+        "@hugeicons/react@^1.1.10",
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "SlideCommit/SlideCommit.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "SlingButton",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "3e89d4a5ce4eac56f1083b39bf5390694f627d46fda120a214629760cec8f6ac",
+      "dependencies": [
+        "motion@^12.23.12",
+        "@hugeicons/react@^1.1.10",
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "SlingButton/SlingButton.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "SloshGauge",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "7a79f07a0c1685f1eb0bfaa07a5f23169daa8c59433bfd0970a349449f3c110c",
+      "dependencies": [],
+      "files": [
+        "SloshGauge/SloshGauge.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "SourceStack",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "b68522088dae2109c60b7e624de171e65ea97060e62a914428ac3d7745f538b2",
+      "dependencies": [
+        "motion@^12.23.12",
+        "@hugeicons/react@^1.1.10",
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "SourceStack/SourceStack.tsx"
+      ],
+      "flags": [
+        "https://",
+        "https://",
+        "https://"
+      ]
+    },
+    {
+      "id": "SpringCheck",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "4e4d4a7ec71993911bcbdee20ec8cafd460016f352cac8a1128aba0d8c0ffe52",
+      "dependencies": [
+        "motion@^12.23.12",
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "SpringCheck/SpringCheck.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "SquishSwitch",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "69c290645dd5fd78d2b521133bee105ccc9cb8cd29df110e7cc44351ba73a9d4",
+      "dependencies": [
+        "motion@^12.23.12"
+      ],
+      "files": [
+        "SquishSwitch/SquishSwitch.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "StatusMark",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "dea105429a67bcfd772e778730c4e68d56ff128fbe4ece9e3020a4e90c7ce800",
+      "dependencies": [
+        "motion@^12.23.12"
+      ],
+      "files": [
+        "StatusMark/StatusMark.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "SwipeRow",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "8c43a4a16fa49faf2813901680a3364c6744a56573c96f40d8faf713fd55eeb0",
+      "dependencies": [
+        "motion@^12.23.12",
+        "@hugeicons/react@^1.1.10",
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "SwipeRow/SwipeRow.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "SwipeToast",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "bf9c9f395bff79f8e918be5cabe6d57e7d2368282ff5bfd181783c809ee64d07",
+      "dependencies": [
+        "motion@^12.23.12",
+        "@hugeicons/react@^1.1.10",
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "SwipeToast/SwipeToast.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "TearTicket",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "b173a687f83ff0edd700532e11f68688d7fb2e6993a5140ada8a9b208465646c",
+      "dependencies": [
+        "motion@^12.23.12"
+      ],
+      "files": [
+        "TearTicket/TearTicket.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "ThoughtLine",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "31d41b07c5953d4b0e69fb22637288b4b3fc32981a57b4fe5a5d66ec33f93790",
+      "dependencies": [
+        "motion@^12.23.12",
+        "@hugeicons/react@^1.1.10",
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "ThoughtLine/ThoughtLine.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "TimeWheel",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "f1d64d43b51ad48f6b9760b7b0ef19d7d6dd0ed0176cb03fe0f017f6fce6093a",
+      "dependencies": [
+        "motion@^12.23.12"
+      ],
+      "files": [
+        "TimeWheel/TimeWheel.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "TrimRange",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "e59b5fae743d6cabde1f759210a538bd8c3c4c0c67d733682f99f03857518473",
+      "dependencies": [
+        "motion@^12.23.12",
+        "@hugeicons/react@^1.1.10",
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "TrimRange/TrimRange.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "VoicePill",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "cc02e023a671911cdc556a96d9c7b4595c98f4c6d5b52ae248075ca8218fd0d8",
+      "dependencies": [
+        "@hugeicons/react@^1.1.10",
+        "@hugeicons/core-free-icons@^4.3.3"
+      ],
+      "files": [
+        "VoicePill/VoicePill.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "WakeSlider",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "c1a5e05ed2e9afd951fae4ce3c52dca50af5469006ee4bebf16ce532cb26f0cd",
+      "dependencies": [
+        "motion@^12.23.12"
+      ],
+      "files": [
+        "WakeSlider/WakeSlider.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "WarmTooltip",
+      "category": "Micro",
+      "variant": "TS-TW",
+      "sha256": "a6833b538ed5ac329520f5a22e54936c119d3683f2628b2664e5ca9073f34d60",
+      "dependencies": [
+        "react-dom@^19.0.0",
+        "motion@^12.23.12"
+      ],
+      "files": [
+        "WarmTooltip/WarmTooltip.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "AcidSquares",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "c25b05428a3edfb65240a806c549dc58f0c54e6b52391edca95e669f75afcbf1",
+      "dependencies": [],
+      "files": [
+        "AcidSquares/AcidSquares.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "AeroShards",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "549432c1e224ba56cf5b5b02d77941b95de1e3f46d90ec3b21f9261baf84f632",
+      "dependencies": [
+        "vgpu@^0.3.1"
+      ],
+      "files": [
+        "AeroShards/AeroShards.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "Antigravity",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "3e58a995f9836c6f771311a67652880b96a32f5114b1ad4de94feb066dab2acd",
+      "dependencies": [],
+      "files": [
+        "Antigravity/Antigravity.tsx"
+      ],
+      "flags": [
+        "https://"
+      ]
+    },
+    {
+      "id": "Aurora",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "f49378e70c5ff2316fa3126507f89930c6a06c1c14567d7ceed85b55e6a5ce18",
+      "dependencies": [],
+      "files": [
+        "Aurora/Aurora.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "Balatro",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "58c7162c375ef99e78b781246fe6b74755ecd8db712b76d878a3be51743d5219",
+      "dependencies": [],
+      "files": [
+        "Balatro/Balatro.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "Ballpit",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "da7cf64dc14248d27089bf6a5e2d11bf3a2aa68ab68c9e9324878e07cdb2713c",
+      "dependencies": [],
+      "files": [
+        "Ballpit/Ballpit.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "Beams",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "b8ce19f4ea02f33896101caa53ed316760e27c1f4d457d5b306552d4d11690e7",
+      "dependencies": [],
+      "files": [
+        "Beams/Beams.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "ColorBends",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "8073b28d9546cfbb6fac6b8656ff6f4658a554cacf41c40c33214bef01e43b66",
+      "dependencies": [
+        "three@^0.180.0"
+      ],
+      "files": [
+        "ColorBends/ColorBends.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "CRTWarp",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "7ab2b07ee7352af01b7c7271b4c3df90e54dde3333f3b02e16d258d8c9c9c385",
+      "dependencies": [],
+      "files": [
+        "CRTWarp/CRTWarp.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "DarkVeil",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "68fc87f9d0eadbb97cbab5fa10c075f39d59e9cb73bbc05c2f61550a75267caf",
+      "dependencies": [],
+      "files": [
+        "DarkVeil/DarkVeil.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "Dither",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "8a2d5eeaae05f855d0a71eace495afec05cf98b31dc4c73fe897cb544a6253fa",
+      "dependencies": [],
+      "files": [
+        "Dither/Dither.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "DotField",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "dd199eb800f2d8eb1e4f68ff75ba6b3fca5b886115f98f0d0947e47019ac8e18",
+      "dependencies": [],
+      "files": [
+        "DotField/DotField.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "DotGrid",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "deb81c1b1e08c1444d2eabfd96111973c44006bf9a2806925571ce78a6764339",
+      "dependencies": [],
+      "files": [
+        "DotGrid/DotGrid.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "FaultyTerminal",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "749ee5d70c5579b9f72b67368ab919635217dbb60b2ec875c297e3bacd4705e1",
+      "dependencies": [],
+      "files": [
+        "FaultyTerminal/FaultyTerminal.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "Ferrofluid",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "be52a9e5ebd98687f54029d0abb764c1d5b4322678e87d6046da702a92305c83",
+      "dependencies": [],
+      "files": [
+        "Ferrofluid/Ferrofluid.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "FloatingLines",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "a242d64c6d1a12c973d717164bea87479b59d747d57a0534f508d0759bf809e1",
+      "dependencies": [],
+      "files": [
+        "FloatingLines/FloatingLines.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "FluxLines",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "647d468893877016ee470ca9cff009de62aeea4978657a52145387fc95f2a8ad",
+      "dependencies": [],
+      "files": [
+        "FluxLines/FluxLines.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "Galaxy",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "43e3dd66e533af79722190f04079d57b94cf838363c8a2b8513b02ff4e157396",
+      "dependencies": [],
+      "files": [
+        "Galaxy/Galaxy.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "GhostFibers",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "4c1ff512ecc46acc307f7bcee154d452eeb2011d768f4d952e338d082d9816d7",
+      "dependencies": [],
+      "files": [
+        "GhostFibers/GhostFibers.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "GradientASCII",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "a84b4017afe1308d2a93f83b6fba9f86b04cc456b1f46eefc8159b04a795208b",
+      "dependencies": [],
+      "files": [
+        "GradientASCII/GradientASCII.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "GradientBlinds",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "ab865696e117cfd9ed1d90215e1de209244ac07d785d34928f477ca6878f718c",
+      "dependencies": [],
+      "files": [
+        "GradientBlinds/GradientBlinds.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "GradientWaves",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "be3aa622e5e68ecf0bc0b74bd69e06093d6f2c2023e67b0777743b08008b7457",
+      "dependencies": [],
+      "files": [
+        "GradientWaves/GradientWaves.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "Grainient",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "925417296acdf641b2193f061fbbf07b7efd54d1b71721ce9b422572a4b2c753",
+      "dependencies": [],
+      "files": [
+        "Grainient/Grainient.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "GridDistortion",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "1e6aabaac97ce989fac18bda69f8ea115bf63b7756c6750e4b15659c2ba80ebf",
+      "dependencies": [],
+      "files": [
+        "GridDistortion/GridDistortion.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "GridMotion",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "56d207aede26aa4d8b7e63a664fbb1849fb6357909a015645473d3076b3aeb84",
+      "dependencies": [],
+      "files": [
+        "GridMotion/GridMotion.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "GridScan",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "ac008b949d89e24d7783038fde1db2245d639def8cb9b64a4f6364f63178b9e3",
+      "dependencies": [],
+      "files": [
+        "GridScan/GridScan.tsx"
+      ],
+      "flags": [
+        "https://",
+        "https://"
+      ]
+    },
+    {
+      "id": "Heatwave",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "bac047be84995c4f16f299c9f9b1833ed43deccfd866466e8643ebc30dcdd000",
+      "dependencies": [],
+      "files": [
+        "Heatwave/Heatwave.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "HoloMosaic",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "8cb82038c7fd70953cf28ced30a1e1138cd3096878fa52fb6b35369edb655bb7",
+      "dependencies": [],
+      "files": [
+        "HoloMosaic/HoloMosaic.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "Hyperspeed",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "c760cd02cff91ecc049c96addfceaee95d2420affa3ffbc3f15ca46ca52bd788",
+      "dependencies": [
+        "three@^0.180.0"
+      ],
+      "files": [
+        "Hyperspeed/Hyperspeed.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "Iridescence",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "35de5e8f4684b4462b4c1111d255805abe2ffe0ad69ff01c354e9e784973a53b",
+      "dependencies": [],
+      "files": [
+        "Iridescence/Iridescence.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "LetterGlitch",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "74d401be4a6f77150bbaa2d60d34f89dc74cf625575a40603a6a80470e57de84",
+      "dependencies": [],
+      "files": [
+        "LetterGlitch/LetterGlitch.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "Lightfall",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "3bb098c534a570584b95eb940848b58936cba29d2397499cb4b9b2b644e58a49",
+      "dependencies": [],
+      "files": [
+        "Lightfall/Lightfall.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "Lightning",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "9e100862c8fa9b5920db93b78f07d8764d9229d6fdc0fd5edd19333aa44c2857",
+      "dependencies": [],
+      "files": [
+        "Lightning/Lightning.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "LightPillar",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "812e8da610f77989f376a088a8a1e7d61c3ac807b3af04fa32f7ebd966e75a6f",
+      "dependencies": [],
+      "files": [
+        "LightPillar/LightPillar.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "LightRays",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "fe9e835b3f792de69a5f5a7c399598dba8cccef9c1a2084bda680ae73e268fdf",
+      "dependencies": [],
+      "files": [
+        "LightRays/LightRays.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "LightTunnel",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "e8fe5fe01f31361ec244d7a48452b3d9be6752ca717bc293bca56ccfa5d7f545",
+      "dependencies": [],
+      "files": [
+        "LightTunnel/LightTunnel.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "LineSpiral",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "1697c5bd702630055f799c96def8d82f7bee16ccc82fed6b6b88fc2cc1dd0d8a",
+      "dependencies": [],
+      "files": [
+        "LineSpiral/LineSpiral.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "LineWaves",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "ff99772f772b3a38077748d37714edfb6b0256d6198261c3ba5b23c4fbf50d6b",
+      "dependencies": [],
+      "files": [
+        "LineWaves/LineWaves.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "LiquidChrome",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "616124fc752858d7005e6183233cdf11c5905279fbfaab864812b86b73c4d1a4",
+      "dependencies": [],
+      "files": [
+        "LiquidChrome/LiquidChrome.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "LiquidEther",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "b4c89e35e3c5a853046290ae951307f60a61aba6848fd17d707874d53d28aacb",
+      "dependencies": [],
+      "files": [
+        "LiquidEther/LiquidEther.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "MagicRings",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "408575b6335d2b726f0a689cef050522b640d34e7512669368e018cacdbc162c",
+      "dependencies": [],
+      "files": [
+        "MagicRings/MagicRings.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "MagnetLines",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "36e592da0f169b46118a86ac70491d9a5fbab23d633a730d28b9959897a017a5",
+      "dependencies": [],
+      "files": [
+        "MagnetLines/MagnetLines.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "MicroSlats",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "58f7fb4fce6d174a6cbebcd1fac53dad6475cc326f31022d3d989412eaf819f4",
+      "dependencies": [
+        "ogl@^1.0.11"
+      ],
+      "files": [
+        "MicroSlats/MicroSlats.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "MoltenMetal",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "a71c76ec81ec07860c5e5f1baf35f4949a88fa04257c27d3ef6b1c3128549211",
+      "dependencies": [],
+      "files": [
+        "MoltenMetal/MoltenMetal.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "NeonGlyphs",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "5f680105c8e8b42b5861fd277fcbb06925b3038a1871f015cef03f19302299f5",
+      "dependencies": [],
+      "files": [
+        "NeonGlyphs/NeonGlyphs.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "Orb",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "b0a4ac506fa041da9bd8bcc71d17d7e1b0e3b19709c0d43ce87f5d3d72d67660",
+      "dependencies": [],
+      "files": [
+        "Orb/Orb.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "ParticleRays",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "e1a8230aef5d012fdabeb6e437342657109329fd6d87b92bb140ea2dcb444f7b",
+      "dependencies": [],
+      "files": [
+        "ParticleRays/ParticleRays.tsx"
+      ],
+      "flags": [
+        "https://"
+      ]
+    },
+    {
+      "id": "Particles",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "8073ea84a44cf0cc22d6de30201465d715809dc27073d8bf61ea9a8bf2146539",
+      "dependencies": [],
+      "files": [
+        "Particles/Particles.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "PatternWaves",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "2ef28bf4fc99f46f298e7fa91dc565896a400763ad124a88e45644c58f7219c3",
+      "dependencies": [
+        "ogl@^1.0.11"
+      ],
+      "files": [
+        "PatternWaves/PatternWaves.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "PixelBlast",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "0298face53f5b91fdcafb2fb3a7804e538009a6c899a0d3d3f96bf631514a060",
+      "dependencies": [],
+      "files": [
+        "PixelBlast/PixelBlast.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "PixelSnow",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "603895a5614c969fbd4a9774399c6ee1f862a32b1009bfa1b6391ef67fc65d6e",
+      "dependencies": [],
+      "files": [
+        "PixelSnow/PixelSnow.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "Plasma",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "23a9695ca391aab4ce7b0ae14372cdc0c4b47281d577a2bb966b6073bafe2157",
+      "dependencies": [],
+      "files": [
+        "Plasma/Plasma.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "PlasmaWave",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "84050447c6b749e62d93c3abebdeb9b0818cb6b345f3a999c791a824c56ccf9f",
+      "dependencies": [],
+      "files": [
+        "PlasmaWave/PlasmaWave.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "Prism",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "0df71c7845c4fd25ee8db88651cc2bcbc0f0a5880332742099af62411987eaf6",
+      "dependencies": [],
+      "files": [
+        "Prism/Prism.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "PrismaticBurst",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "d3cf0b27ae7919d5db476b22314b098e579b85d7c943a213e5293694d895c041",
+      "dependencies": [],
+      "files": [
+        "PrismaticBurst/PrismaticBurst.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "Radar",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "027b1e1c57602bb0ca18102fdfe83a5d4869a79d634b7f09f5c95a810507f2c2",
+      "dependencies": [],
+      "files": [
+        "Radar/Radar.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "RippleGrid",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "b53d3c5b0e82e1dd48f2e833208894a5460b8a967931a4f6e7f5b39464a0a12b",
+      "dependencies": [],
+      "files": [
+        "RippleGrid/RippleGrid.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "Scanner",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "290376dd5f5ec77aa181b66b28d18dc8d44af9c45dd2fa32cbf1cfd92dba7f9b",
+      "dependencies": [],
+      "files": [
+        "Scanner/Scanner.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "ShapeGrid",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "a944226e159e9bfc41d4fb5b78bdde590358eb686a1576c3112e7e7b890f585a",
+      "dependencies": [],
+      "files": [
+        "ShapeGrid/ShapeGrid.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "ShapeWaves",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "e1f32b9a7d8e1b31ff5025c889c2efe23ac2370beeb614d9315ddcc27586533d",
+      "dependencies": [
+        "vgpu@^0.3.1"
+      ],
+      "files": [
+        "ShapeWaves/ShapeWaves.tsx"
+      ],
+      "flags": [
+        "https://"
+      ]
+    },
+    {
+      "id": "SideRays",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "5a4d2c70c8196f7158ced6181aca39af12bdae7f7ab03b0e1ad29886aec3a076",
+      "dependencies": [],
+      "files": [
+        "SideRays/SideRays.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "Silk",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "d68f3d1e9949753062b91336d429f96b2571148fde1d622f0abed140314e8f1c",
+      "dependencies": [],
+      "files": [
+        "Silk/Silk.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "SlicedWaves",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "da6cabdde63b757309d1c47ca165705dab7394547b42f8e0b704ea9e85ea75a5",
+      "dependencies": [],
+      "files": [
+        "SlicedWaves/SlicedWaves.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "SoftAurora",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "dc2e50edcfd782eb1e4b005b6bf894c37b8f3cfff6ddc4f11d7ca94b8dc117bc",
+      "dependencies": [],
+      "files": [
+        "SoftAurora/SoftAurora.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "Threads",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "f4b5a324c6255f5c838e8e99468d02cc4b8c13a511a2ae0a82dbc9b361d18d56",
+      "dependencies": [],
+      "files": [
+        "Threads/Threads.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "Topography",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "cd13a6f093101efda5ff466e22c1ef2112cb2c4f7cf62bb8d407519edf6d5b9d",
+      "dependencies": [],
+      "files": [
+        "Topography/Topography.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "Waves",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "900ce3d75380ee634f2168df7dc6a5c42c2bc2c023ed3ff78459ec7d94718663",
+      "dependencies": [],
+      "files": [
+        "Waves/Waves.tsx"
+      ],
+      "flags": []
+    },
+    {
+      "id": "WebThreads",
+      "category": "Backgrounds",
+      "variant": "TS-TW",
+      "sha256": "c2476c0573eeca71442766dc1f0b271b5f9669f684bf4df48d41f9594dc9aaff",
+      "dependencies": [],
+      "files": [
+        "WebThreads/WebThreads.tsx"
+      ],
+      "flags": []
+    }
+  ]
+}
