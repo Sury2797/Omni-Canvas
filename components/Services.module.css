@@ -1,0 +1,315 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  color: var(--ink);
+  font-size: 13.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  padding: 2px;
+}
+.root fieldset,
+.root section,
+.root details[open] {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.root fieldset,
+.root section {
+  grid-template-columns: minmax(0, 1fr);
+}
+.root section,
+.root details {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.root details[open] {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.root summary {
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--ink);
+}
+.root small {
+  color: var(--muted);
+  font-size: 12px;
+  display: block;
+  line-height: 1.5;
+}
+.root label {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  color: var(--muted);
+  min-width: 0;
+}
+.root input,
+.root select,
+.root textarea {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  color: var(--ink);
+  background: var(--base);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 9px 11px;
+  transition: border-color var(--speed) var(--ease);
+}
+.root :is(input, select, textarea):focus {
+  border-color: var(--accent-ring);
+}
+.root :is(input, select, textarea):focus-visible {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+.root :is(button, summary) {
+  min-height: 36px;
+  max-width: 100%;
+  white-space: normal;
+  justify-self: start;
+}
+.root button:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+.root button svg,
+.root a svg,
+.root summary svg {
+  display: inline-block;
+  vertical-align: middle;
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.root a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.root p {
+  margin: 0;
+  padding: 9px 12px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+}
+.root p[role="alert"] {
+  background: var(--bad-soft);
+  border-color: color-mix(in srgb, var(--bad) 32%, transparent);
+  color: var(--bad);
+}
+.root pre {
+  white-space: pre-wrap;
+  font: 12px/1.5 var(--mono);
+  background: var(--base);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin: 0;
+}
+
+.row,
+.switcher {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.row label {
+  flex: 1 1 118px;
+}
+.row input[type="number"] {
+  max-width: 124px;
+  font-variant-numeric: tabular-nums;
+}
+.row {
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.switcher {
+  gap: 4px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--base);
+  border: 1px solid var(--line);
+  width: fit-content;
+  max-width: 100%;
+}
+.switcher button {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--muted);
+  border-radius: 8px;
+  min-height: 32px;
+  padding: 5px 12px;
+}
+.switcher button:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--soft);
+}
+.switcher button[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: var(--accent-ring);
+}
+
+.root .tool {
+  height: auto;
+  width: 100%;
+  display: grid;
+  gap: 6px;
+  padding: 13px 14px;
+  text-align: left;
+  justify-content: start;
+  justify-items: start;
+  background: var(--base);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  transition:
+    border-color var(--speed) var(--ease),
+    background-color var(--speed) var(--ease),
+    transform 120ms var(--ease);
+}
+.root .tool:hover:not(:disabled) {
+  background: var(--soft);
+  border-color: var(--accent-ring);
+  transform: translateY(-1px);
+}
+.tool span {
+  color: var(--accent);
+  font-weight: 560;
+}
+
+.statusBanner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-ring);
+  color: var(--ink);
+  font-size: 12.5px;
+}
+.receiptBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font: 550 11.5px/1.3 var(--mono);
+  background: var(--soft);
+  border: 1px solid var(--line);
+  color: var(--accent);
+}
+.hint {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.emptyResult {
+  display: grid;
+  gap: 9px;
+  justify-items: start;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px dashed var(--line-strong);
+  background: color-mix(in srgb, var(--base) 78%, transparent);
+  color: var(--muted);
+}
+.emptyResult strong {
+  color: var(--ink);
+}
+.errorCard {
+  display: grid;
+  gap: 8px;
+  padding: 13px 14px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--bad) 36%, transparent);
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.snippet {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: baseline;
+}
+.snippet small {
+  white-space: nowrap;
+}
+.result,
+.runView {
+  min-width: 0;
+}
+.runView {
+  display: grid;
+  gap: 9px;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 100%;
+}
+.runView > * {
+  animation: arrive 0.2s var(--ease);
+}
+.runView .stage {
+  border-left: 2px solid var(--accent);
+  background: var(--base);
+  border-radius: 0 10px 10px 0;
+  padding: 8px 11px;
+}
+.runView .snippet {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--base);
+  border: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.runView .snippet a {
+  text-decoration: none;
+  font-weight: 550;
+}
+.runView .snippet a:hover {
+  text-decoration: underline;
+}
+.runView .snippet small {
+  white-space: normal;
+}
+.runView button {
+  margin-top: 4px;
+}
+
+@media (pointer: coarse) {
+  .root :is(button, summary),
+  .switcher button {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .runView > * {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .switcher,
+  .root .tool,
+  .emptyResult,
+  .errorCard,
+  .statusBanner,
+  .receiptBadge {
+    border: 1px solid CanvasText;
+  }
+}
