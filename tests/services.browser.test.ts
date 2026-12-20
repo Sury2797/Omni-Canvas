@@ -9,7 +9,7 @@ test(
   { skip: process.env.OMNI_PUBLIC_READS !== "1", timeout: 240000 },
   async () => {
     const browser = await chromium.launch({ channel: "chrome" });
-    const evidence = "../qa/evidence/services-";
+    const evidence = (process.env.AIR_EVIDENCE_DIR || "../qa/evidence/")+"services-";
     mkdirSync("../qa/evidence", { recursive: true });
     try {
       for (const mode of ["jobs", "research"]) {
