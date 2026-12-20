@@ -109,8 +109,9 @@ export function makeBoard(
   input: Fields[],
   source: string,
   kind: BoardData["kind"],
+  schema: string[] = [],
 ): BoardData {
-  const keys = [...new Set(input.flatMap(Object.keys))].filter(safeKey);
+  const keys = [...new Set([...schema,...input.flatMap(Object.keys)])].filter(safeKey);
   const defaults =
     kind === "jobs"
       ? jobColumns
