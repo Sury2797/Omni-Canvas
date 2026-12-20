@@ -1,0 +1,173 @@
+.form,
+.editor {
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: end;
+  gap: 15px;
+}
+
+.sheet > * {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+@container (min-width: 340px) {
+  .form .sheet {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .field[data-compact="true"]:has(+ [data-compact="true"]),
+  .field[data-compact="true"] + .field[data-compact="true"] {
+    grid-column: auto;
+    align-self: start;
+  }
+}
+
+.field > label {
+  font-weight: 520;
+  color: var(--ink);
+  gap: 6px;
+}
+
+.field > label > :is(input:not([type="checkbox"]), select, textarea) {
+  min-height: 42px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  font-size: 14px;
+  font-weight: 420;
+  width: 100%;
+}
+
+.field > label > textarea {
+  min-height: 94px;
+  resize: vertical;
+  field-sizing: content;
+  max-height: 40vh;
+}
+
+.field .check {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.check input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.field [aria-invalid="true"] {
+  border-color: var(--bad);
+}
+
+.issue {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--bad);
+  overflow-wrap: anywhere;
+}
+
+.issue svg {
+  flex: none;
+}
+
+.result {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  border-block-start: 1px solid var(--line-strong);
+  padding-block-start: 12px;
+  overflow-wrap: anywhere;
+}
+
+.result output {
+  color: var(--accent);
+  font-size: 26px;
+  font-weight: 580;
+  letter-spacing: -0.03em;
+}
+
+.actions,
+.modes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.modes {
+  justify-content: space-between;
+}
+
+.modes > div {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1 1 auto;
+}
+
+.modes > div button {
+  flex: 1 1 auto;
+  min-height: 38px;
+  padding-inline: 8px;
+}
+
+.actions button {
+  min-height: 44px;
+  padding-inline: 16px;
+  border-radius: 12px;
+}
+
+.actions button:last-child {
+  flex: 1 1 auto;
+}
+
+.actions > span {
+  white-space: normal;
+  flex: 1 1 12rem;
+}
+
+.settings {
+  display: grid;
+  align-items: center;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.settings input {
+  grid-column: 1 / -1;
+}
+
+.settings button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+@container (min-width: 370px) {
+  .settings {
+    grid-template-columns: minmax(0, 1fr) 112px auto;
+  }
+  .settings input {
+    grid-column: auto;
+  }
+}
+
+@media (pointer: coarse) {
+  .modes button,
+  .modes > div button,
+  .field > label > :is(input:not([type="checkbox"]), select, textarea) {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}
