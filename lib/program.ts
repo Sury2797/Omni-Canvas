@@ -29,11 +29,14 @@ export const controlTypes = {
 const visual = z.enum(
   (Object.keys(effects) as Effect[]).filter((k) => effects[k] !== "input"),
 );
-export function requestedEffect(text: string) {
+export function requestedEffect(text: string): Effect | undefined {
+  return requestedEffects(text)[0];
+}
+export function requestedEffects(text: string) {
   const words = text.toLowerCase().split(/[^a-z0-9]+/);
   return (Object.keys(effects) as Effect[])
     .sort((a, b) => b.length - a.length)
-    .find((k) =>
+    .filter((k) =>
       words.some((_, i) =>
         [1, 2, 3, 4].some(
           (n) => words.slice(i, i + n).join("") === k.toLowerCase(),
