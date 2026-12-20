@@ -8,7 +8,24 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: end;
-  gap: 15px;
+  gap: 12px;
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+}
+
+.progress > [role="progressbar"] {
+  flex: 1;
+  height: 4px;
+}
+
+@media (pointer: fine) {
+  .editor:has(.progress), .form:has(.progress) { gap: 9px; }
+  .form:has(.progress) .field > label { gap: 4px; }
 }
 
 .sheet > * {
@@ -93,7 +110,7 @@
 }
 
 .result output {
-  color: var(--accent);
+  color: var(--link);
   font-size: 26px;
   font-weight: 580;
   letter-spacing: -0.03em;
