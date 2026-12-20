@@ -6,6 +6,7 @@ import { InfinityMark, type Phase } from "../components/InfinityMark";
 import { product, air } from "../lib/air";
 import {
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useState,
   useRef,
@@ -38,6 +39,7 @@ import {
   ChevronRight,
   X,
   Check,
+  MessageCircle,
   GripVertical,
   Copy,
   Layers,
@@ -98,6 +100,7 @@ import dynamic from "next/dynamic";
 import { designedField, designProgram, requestedEffect } from "../lib/program";
 import {
   previewFields,
+  streamingText,
   readPending,
   storePending,
   resumeAnswers,
@@ -119,7 +122,9 @@ import {
 import { Button } from "../components/Button";
 import {
   formProgram,
-  mergeProgram,
+  validateGeneration,
+  validateGridEdit,
+  compatibleValues,
   readProgram,
   cleanAnswers,
   encode,
@@ -133,9 +138,15 @@ import {
 } from "../lib/board";
 
 const panelIcons = {
-  settings: "settings-2", tabs: "panel-top", library: "layout-grid",
-  model: "cpu", objects: "layers", artifacts: "folder-open",
-  activity: "activity", share: "share-2", item: "sliders-horizontal",
+  settings: "settings-2",
+  tabs: "panel-top",
+  library: "layout-grid",
+  model: "cpu",
+  objects: "layers",
+  artifacts: "folder-open",
+  activity: "activity",
+  share: "share-2",
+  item: "sliders-horizontal",
 };
 const icons = {
   mail: Mail,
@@ -204,24 +215,11 @@ const toolGroups: {
     ],
   },
   {
-    label: "Files & Code",
-    items: [
-      { key: "files", hint: "CSV union, PDF split, diff, ZIP" },
-      { key: "developer", hint: "JSON forms, OpenAPI, GitHub" },
-    ],
+    label: "Files",
+    items: [{ key: "files", hint: "CSV union, PDF split, diff, ZIP" }],
   },
 ];
 const bitsEnabled = process.env.NEXT_PUBLIC_OMNI_BITS !== "off";
-const availableTools = toolGroups.flatMap(({ items }) => items);
-const shortcuts = availableTools.map(({ key, hint }) => {
-  const Icon = icons[key];
-  return {
-    key,
-    name: "/" + key,
-    description: hint,
-    icon: <Icon aria-hidden="true" size={17} />,
-  };
-});
 type Drag = {
   startX: number;
   startY: number;
@@ -303,11 +301,27 @@ function Btn({
     </WarmTooltip>
   );
 }
-const hosted=process.env.NEXT_PUBLIC_OMNI_HOSTED==="yes"
-const Access=dynamic(()=>import("../components/Access"),{ssr:false})
-async function authHeaders(){return hosted?(await import("../lib/host")).headers():{}}
-export default function Page(){return hosted?<Access><Workspace/></Access>:<Workspace/>}
+import { guest } from "../lib/guest";
+const hosted = process.env.NEXT_PUBLIC_OMNI_HOSTED === "yes";
+const Access = dynamic(() => import("../components/Access"), { ssr: false });
+async function authHeaders(): Promise<Record<string, string>> {
+  return guest.active
+    ? { "X-Omni-Guest": "1" }
+    : hosted
+      ? (await import("../lib/host")).headers()
+      : {};
+}
+export default function Page() {
+  return hosted ? (
+    <Access>
+      <Workspace />
+    </Access>
+  ) : (
+    <Workspace />
+  );
+}
 function Workspace() {
+  const hosted = process.env.NEXT_PUBLIC_OMNI_HOSTED === "yes" && !guest.active;
   useEffect(() => {
     const viewport = window.visualViewport;
     if (!viewport) return;
@@ -341,10 +355,9 @@ function Workspace() {
     [save, setSave] = useState("Opening…"),
     [fault, setFault] = useState(""),
     [focus, setFocus] = useState(""),
-    [fitItem, setFitItem] = useState(""),
     [run, setRun] = useState(""),
     [toast, notify] = useState("");
-  const [cloud,setCloud]=useState<string[]>([]),
+  const [cloud, setCloud] = useState<string[]>([]),
     [models, setModels] = useState<string[]>([]),
     [modelInfo, setModelInfo] = useState(""),
     [preview, setPreview] = useState("");
@@ -353,7 +366,21 @@ function Workspace() {
     [confirmRemoveItem, setConfirmRemoveItem] = useState(false);
   const [canUndo, setCanUndo] = useState(false),
     [canRedo, setCanRedo] = useState(false);
+  const [minimized, setMinimized] = useState(false);
+  function openPrompt() {
+    setMinimized(false);
+    // Let the inert state clear and the opening transition start before focusing.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => bar.current?.focus({ preventScroll: true })),
+    );
+  }
   const plane = useRef<HTMLDivElement>(null);
+  const fitItem = project && active(project).fitItem;
+  function fittedHeight(i: Item) {
+    return i.kind === "form" || i.kind === "generated"
+      ? Math.max(620, i.h)
+      : i.h;
+  }
   const pendingCaret = useRef<{
     item: string;
     field: string;
@@ -454,9 +481,14 @@ function Workspace() {
     loadProject()
       .then((p) => {
         if (open) {
+          if (
+            guest.active &&
+            !["Auto cloud", "Gemini", "Groq"].includes(p.model)
+          )
+            p = { ...p, model: "Auto cloud" };
           live.current = p;
           setProject(p);
-          setSave(hosted?"Saved to cloud":"Saved locally");
+          setSave(hosted ? "Saved to cloud" : "Saved locally");
         }
       })
       .catch(() =>
@@ -467,7 +499,7 @@ function Workspace() {
     return () => {
       open = false;
     };
-  }, []);
+  }, [hosted]);
   function commit(
     p: Project,
     remember = true,
@@ -493,7 +525,8 @@ function Workspace() {
     setSave("Saving…");
     saveProject(next, old.rev)
       .then(() => {
-        if (live.current === next) setSave(hosted?"Saved to cloud":"Saved locally");
+        if (live.current === next)
+          setSave(hosted ? "Saved to cloud" : "Saved locally");
       })
       .catch((err) => {
         setFault(err.message || "Unable to save. Download a backup.");
@@ -517,7 +550,17 @@ function Workspace() {
     );
   }
   function edit(d: Partial<Tab>, remember = true) {
-    changeTab((t) => ({ ...t, ...d }), remember);
+    changeTab(
+      (t) => ({
+        ...t,
+        ...("answer" in d && {
+          clarification: undefined,
+          retryText: undefined,
+        }),
+        ...d,
+      }),
+      remember,
+    );
   }
   function patchItem(
     id: string,
@@ -563,6 +606,11 @@ function Workspace() {
     const p = live.current!,
       t = p.tabs.find((o) => o.id === (tabId || p.active));
     if (!t) return;
+    if (kind === "form" && !data.code)
+      data = {
+        ...data,
+        code: encode([field("question", "Untitled question")]),
+      };
     if (["inventory", "table"].includes(kind) && !data.board)
       data = {
         ...data,
@@ -576,15 +624,20 @@ function Workspace() {
       data = { ...data, board: { ...data.board, mode: "kanban" } };
     const item = makeItem(t, kind, data, link, title);
     const { w, h } = viewport();
-    item.h = Math.min(item.h, Math.max(240, h - 24));
+    if (t.items.length || w <= 720 || innerHeight <= 500)
+      item.h = Math.min(item.h, Math.max(240, h - 24));
     const z = clamp(Math.min(1, (w - 20) / item.w, (h - 20) / item.h), 0.15, 1);
-    setFitItem(!t.items.length && z < 0.9 ? item.id : "");
+    const autoFit = !t.items.length;
     changeTab(
       (a) => ({
         ...a,
         items: [...a.items, item],
+        fitItem: autoFit ? item.id : undefined,
         selected: [item.id],
         answer: undefined,
+        clarification: undefined,
+        retryText: undefined,
+        context: undefined,
         z,
         x: Math.round(w / 2 - (item.x + item.w / 2) * z),
         y: Math.round(h / 2 - (item.y + item.h / 2) * z),
@@ -600,12 +653,12 @@ function Workspace() {
   function zoom(value?: number) {
     const t = active(live.current!),
       { w, h } = viewport();
-    setFitItem(!value && t.items.length === 1 ? t.items[0].id : "");
     if (value) {
       const z = clamp(value, 0.15, 2.5);
       edit(
         {
           z,
+          fitItem: undefined,
           x: w / 2 - ((w / 2 - t.x) * z) / t.z,
           y: h / 2 - ((h / 2 - t.y) * z) / t.z,
         },
@@ -614,6 +667,21 @@ function Workspace() {
       return;
     }
     const items = t.items;
+    if (items.length === 1 && w > 720 && h >= 180 && innerHeight > 500) {
+      const i = items[0];
+      const ow = Math.min(i.w, w - 24),
+        oh = Math.min(fittedHeight(i), h - 24);
+      edit(
+        {
+          z: 1,
+          fitItem: i.id,
+          x: Math.round((w - ow) / 2 - i.x),
+          y: Math.round((h - oh) / 2 - i.y),
+        },
+        false,
+      );
+      return;
+    }
     if (!items.length) {
       edit({ x: 0, y: 0, z: 1 }, false);
       return;
@@ -627,7 +695,15 @@ function Workspace() {
       0.15,
       1,
     );
-    edit({ z, x: (w - (r + l) * z) / 2, y: (h - (b + top) * z) / 2 }, false);
+    edit(
+      {
+        z,
+        fitItem: items.length === 1 ? items[0].id : undefined,
+        x: (w - (r + l) * z) / 2,
+        y: (h - (b + top) * z) / 2,
+      },
+      false,
+    );
   }
   function undo(forward = false) {
     const src = forward ? redo : history,
@@ -650,10 +726,32 @@ function Workspace() {
     showMenu(null);
     setFocus("");
   }
+  function closeTab(id: string) {
+    const p = live.current!;
+    const index = p.tabs.findIndex((tab) => tab.id === id);
+    if (index < 0 || p.tabs.length === 1 || runTab === id) return;
+    const tabs = p.tabs.filter((tab) => tab.id !== id);
+    const next =
+      p.active === id ? tabs[Math.min(index, tabs.length - 1)].id : p.active;
+    commit({ ...p, tabs, active: next, closed: p.tabs[index] });
+    if (id === p.active) {
+      setMode("Work");
+      setFocus("");
+    }
+    showMenu(null);
+    requestAnimationFrame(() =>
+      document.getElementById("tab-" + next)?.focus(),
+    );
+  }
   function newTab(copy = false) {
     const p = live.current!,
       old = active(p),
       n = copy ? duplicateTab(old) : tab(p.tabs.length + 1);
+    if (!copy) {
+      let number = p.tabs.length + 1;
+      while (p.tabs.some((item) => item.title === n.title))
+        n.title = "Canvas " + ++number;
+    }
 
     commit({ ...p, active: n.id, tabs: [...p.tabs, n] });
     showMenu(null);
@@ -690,8 +788,10 @@ function Workspace() {
     showMenu("model");
     setModelInfo("Checking models…");
     try {
-      const r = await (await fetch("/api/generate",{headers:await authHeaders()})).json();
-      setCloud(r.cloud||[]);
+      const r = await (
+        await fetch("/api/generate", { headers: await authHeaders() })
+      ).json();
+      setCloud(r.cloud || []);
       setModels(r.models || []);
       setModelInfo(
         r.error ||
@@ -714,6 +814,13 @@ function Workspace() {
     );
   }
   const draftValues = useRef<Record<string, string>>({});
+  const [previewInputs, setPreviewInputs] = useState<Record<string, string>>(
+    {},
+  );
+  function updatePreviewInputs(next: Record<string, string>) {
+    draftValues.current = next;
+    setPreviewInputs(next);
+  }
   const retry = useRef(new Map<string, PendingAnswers>());
   const [phase, setPhase] = useState<Phase>("idle");
   const originalRequest = useRef("");
@@ -738,20 +845,33 @@ function Workspace() {
   const [runTab, setRunTab] = useState("");
   const [draftTarget, setDraftTarget] = useState<string>();
   const [draftMode, setDraftMode] = useState("");
+  const [partialText, setPartialText] = useState("");
+  const [elapsed, setElapsed] = useState(0);
+  const [progress, setProgress] = useState({ ready: 0, total: 0 });
+  const [generation, setGeneration] = useState(0);
+  const running = !!run;
+  useEffect(() => {
+    if (!running) return;
+    const timer = setInterval(
+      () => setElapsed(Math.floor((performance.now() - generation) / 1000)),
+      1000,
+    );
+    return () => clearInterval(timer);
+  }, [running, generation]);
   async function generate(text: string, p: Project, t: Tab, item?: Item) {
     pending.current?.abort();
     const ctrl = new AbortController();
     pending.current = ctrl;
     originalRequest.current = text;
     setPhase("processing");
-    const saved = retry.current.get(t.id) ?? readPending(p.id, t.id);
+    let saved = retry.current.get(t.id) ?? readPending(p.id, t.id);
     const draft: PendingAnswers = {
       tab: t.id,
       request: text,
       schema: "",
       values: {},
     };
-    draftValues.current = {};
+    updatePreviewInputs({});
     setRunTab(t.id);
     function keepAnswers() {
       if (
@@ -770,10 +890,16 @@ function Workspace() {
     setDraftMode(item ? "" : crypto.randomUUID());
     let raf = 0,
       latest = "";
-    const base = item
-      ? String(item.data.code || formProgram(String(item.data.query || "")))
-      : "";
+    const board = item?.data.board as BoardData | undefined;
+    const base =
+      item && !board
+        ? String(item.data.code || formProgram(String(item.data.query || "")))
+        : "";
     const start = performance.now();
+    setGeneration(start);
+    setElapsed(0);
+    setPartialText("");
+    setProgress({ ready: 0, total: 0 });
     setRun("Waiting for " + p.model);
     setPreview("");
     edit({ draft: "", answer: undefined }, false);
@@ -781,37 +907,89 @@ function Workspace() {
       const { collect } = await import("../lib/stream");
       const res = await fetch("/api/generate", {
         method: "POST",
-        headers: { "Content-Type": "application/json",...await authHeaders() },
-        body: JSON.stringify({ text, base, model: p.model }),
+        headers: {
+          "Content-Type": "application/json",
+          ...(await authHeaders()),
+        },
+        body: JSON.stringify({
+          text,
+          base,
+          model: p.model,
+          columns: board?.columns,
+        }),
         signal: ctrl.signal,
       });
-      let serving=p.model;
-      const result = await collect(res, ctrl.signal, (partial) => {
-        if (ctrl.signal.aborted || pending.current !== ctrl) return;
-        latest = partial;
-        if (!raf)
-          raf = requestAnimationFrame(() => {
-            raf = 0;
-            if (!ctrl.signal.aborted && pending.current === ctrl) {
-              setPhase("streaming");
-              setRun(serving+" · Receiving · " + latest.length + " characters");
-              const schema = previewFields(latest);
-              if (schema !== draft.schema) {
-                draft.schema = schema;
-                draftValues.current = {
-                  ...resumeAnswers(saved, t.id, text, schema),
-                  ...draftValues.current,
-                };
-                setPreview(schema);
+      if (guest.active && res.status === 429) {
+        const seconds = Number(res.headers.get("Retry-After")) || 60;
+        throw Error(
+          "Guest limit reached. Try again in " +
+            (seconds < 60
+              ? seconds + " seconds"
+              : Math.ceil(seconds / 60) + " minutes") +
+            ".",
+        );
+      }
+      if (guest.active && res.status === 413)
+        throw Error(
+          "Guest limit is 1,200 prompt characters and 8,000 layout characters.",
+        );
+      let serving = p.model,
+        completedLines = "";
+      const result = await collect(
+        res,
+        ctrl.signal,
+        (partial) => {
+          if (ctrl.signal.aborted || pending.current !== ctrl) return;
+          latest = partial;
+          if (!raf)
+            raf = requestAnimationFrame(() => {
+              raf = 0;
+              if (!ctrl.signal.aborted && pending.current === ctrl) {
+                setPhase("streaming");
+                setPartialText(streamingText(latest));
+                const complete = latest.slice(0, latest.lastIndexOf("\n") + 1);
+                if (complete === completedLines) return;
+                completedLines = complete;
+                const schema = previewFields(complete);
+                const total =
+                  complete
+                    .match(/root\s*=\s*Sheet\(\[([\w,\s]+)\]\)/)?.[1]
+                    .split(",").length || 0;
+                const ready = schema ? schema.split("\n").length - 1 : 0;
+                setProgress({
+                  ready,
+                  total: total >= ready && total <= 40 ? total : 0,
+                });
+                setRun(serving);
+                if (schema !== draft.schema) {
+                  draft.schema = schema;
+                  updatePreviewInputs({
+                    ...resumeAnswers(saved, t.id, text, schema),
+                    ...draftValues.current,
+                  });
+                  setPreview(schema);
+                }
               }
-            }
-          });
-      },name=>{
-        if(ctrl.signal.aborted||pending.current!==ctrl)return;
-        if(raf)cancelAnimationFrame(raf);
-        raf=0; serving=name;
-        setRun("Connecting · "+name);
-      });
+            });
+        },
+        (name, repair) => {
+          if (ctrl.signal.aborted || pending.current !== ctrl) return;
+          if (raf) cancelAnimationFrame(raf);
+          if (draft.schema && Object.keys(draftValues.current).length) {
+            saved = { ...draft, values: draftValues.current };
+            keepAnswers();
+          }
+          draft.schema = "";
+          updatePreviewInputs({});
+          raf = 0;
+          completedLines = "";
+          serving = name;
+          setPreview("");
+          setPartialText("");
+          setProgress({ ready: 0, total: 0 });
+          setRun((repair ? "Repairing layout · " : "Connecting · ") + name);
+        },
+      );
 
       // Leave an active IME in place until the user accepts or leaves its composition.
       const composing = document.activeElement;
@@ -839,97 +1017,177 @@ function Workspace() {
         p.model !== current.model
       )
         return;
-      const code = mergeProgram(
-        base,
-        result.code,
-        item?.rev || 0,
-        item ? (tab.items.find((i) => i.id === item.id)?.rev ?? -1) : 0,
-      );
-      const blocks = readProgram(code),
-        first = blocks[0];
-      const formula = blocks.find((block) => block.type === "Formula");
-      const autoTitle = (
-        first.type === "TextBlock"
-          ? first.props.text
-          : formula
-            ? formula.props.label + " calculator"
-            : "Form · " + first.props.label
-      )
-        .trim()
-        .slice(0, 60);
-      if (item)
-        patchItem(
-          item.id,
-          {
-            ...(item.title === item.data.autoTitle && { title: autoTitle }),
-            data: {
-              ...item.data,
-              ...(item.title === item.data.autoTitle && { autoTitle }),
-              code,
-              values: cleanAnswers(
-                code,
-                (item.data.values || {}) as Record<string, string>,
-              ),
-            },
-          },
-          true,
-          t.id,
-        );
-      else if (
-        blocks.length === 1 &&
-        first.type === "TextBlock" &&
-        !first.props.effect
-      )
+      const latestRevision = item
+        ? (tab.items.find((i) => i.id === item.id)?.rev ?? -1)
+        : 0;
+      const outcome = board
+        ? validateGridEdit(
+            result.code,
+            board.columns,
+            item?.rev,
+            latestRevision,
+          )
+        : validateGeneration(
+            text,
+            base,
+            result.code,
+            item?.rev,
+            latestRevision,
+          );
+      if (outcome.type === "ask") {
         changeTab(
-          (a) => ({ ...a, answer: first.props.text }),
+          (a) => ({
+            ...a,
+            answer: outcome.question,
+            clarification: {
+              request: text,
+              question: outcome.question,
+              options: outcome.options,
+              target: item?.id,
+              revision: item?.rev,
+            },
+          }),
           false,
           undefined,
           t.id,
         );
-      else {
-        const field = document.activeElement;
-        const caret =
-          field instanceof HTMLInputElement ||
-          field instanceof HTMLTextAreaElement
-            ? {
-                id: field.dataset.statement,
-                start: field.selectionStart,
-                end: field.selectionEnd,
-                provisional: field.closest(".draft-fields"),
-              }
-            : undefined;
-        const values = {
-          ...resumeAnswers(saved, t.id, text, code),
-          ...resumeAnswers(
-            { ...draft, values: draftValues.current },
+      } else if (outcome.type === "grid") {
+        if (item && board) {
+          const columns = outcome.columns;
+          const rows = board.rows.map((row) => ({
+            ...row,
+            values: Object.fromEntries(
+              columns.map((k) => [k, row.values[k] ?? ""]),
+            ),
+          }));
+          patchItem(
+            item.id,
+            { data: { ...item.data, board: { ...board, columns, rows } } },
+            true,
             t.id,
-            text,
-            code,
-          ),
-        };
+          );
+        } else
+          add(
+            "table",
+            { board: makeBoard([], "Manual entry", "table", outcome.columns) },
+            undefined,
+            outcome.title,
+            t.id,
+          );
+      } else if (outcome.type === "tool") {
+        const { kind, query } = outcome;
+        if (
+          process.env.NEXT_PUBLIC_OMNI_HOSTED === "yes" &&
+          ["monid", "room"].includes(kind)
+        )
+          throw Error(
+            "This connection needs the local workspace. No service was contacted.",
+          );
         add(
-          "generated",
-          { code, autoTitle, values: cleanAnswers(code, values) },
+          kind,
+          kind === "note" || kind === "checklist" ? { body: query } : { query },
           undefined,
-          autoTitle,
+          undefined,
           t.id,
         );
-        retry.current.delete(t.id);
-        storePending(p.id, t.id);
-        const added = live.current!.tabs.find((v) => v.id === t.id)
-          ?.selected[0];
-        if (
-          caret?.id &&
-          caret.provisional &&
-          added &&
-          Object.hasOwn(values, caret.id)
+      } else {
+        const { code, blocks } = outcome,
+          first = blocks[0];
+        const formula = blocks.find((block) => block.type === "Formula");
+        const autoTitle = (
+          first.type === "TextBlock"
+            ? first.props.text
+            : formula
+              ? formula.props.label + " calculator"
+              : "Form · " + first.props.label
         )
-          pendingCaret.current = {
-            item: added,
-            field: caret.id,
-            start: caret.start,
-            end: caret.end,
+          .trim()
+          .slice(0, 60);
+        if (item && route(text, false) !== "explain")
+          patchItem(
+            item.id,
+            {
+              ...(item.title === item.data.autoTitle && { title: autoTitle }),
+              data: {
+                ...item.data,
+                ...(item.title === item.data.autoTitle && { autoTitle }),
+                code,
+                values: cleanAnswers(
+                  code,
+                  compatibleValues(
+                    base,
+                    code,
+                    (item.data.values || {}) as Record<string, string>,
+                  ),
+                ),
+              },
+            },
+            true,
+            t.id,
+          );
+        else if (
+          blocks.length === 1 &&
+          first.type === "TextBlock" &&
+          !first.props.effect
+        )
+          changeTab(
+            (a) => ({
+              ...a,
+              answer: first.props.text,
+              context: {
+                request: text.slice(-600),
+                reply: first.props.text.slice(0, 1000),
+              },
+            }),
+            false,
+            undefined,
+            t.id,
+          );
+        else {
+          const field = document.activeElement;
+          const caret =
+            field instanceof HTMLInputElement ||
+            field instanceof HTMLTextAreaElement
+              ? {
+                  id: field.dataset.statement,
+                  start: field.selectionStart,
+                  end: field.selectionEnd,
+                  provisional: field.closest(".draft-fields"),
+                }
+              : undefined;
+          const values = {
+            ...resumeAnswers(saved, t.id, text, code),
+            ...resumeAnswers(
+              { ...draft, values: draftValues.current },
+              t.id,
+              text,
+              code,
+            ),
           };
+          add(
+            "generated",
+            { code, autoTitle, values: cleanAnswers(code, values) },
+            undefined,
+            autoTitle,
+            t.id,
+          );
+          retry.current.delete(t.id);
+          storePending(p.id, t.id);
+          const added = live.current!.tabs.find((v) => v.id === t.id)
+            ?.selected[0];
+          if (
+            caret?.id &&
+            caret.provisional &&
+            added &&
+            Object.hasOwn(values, caret.id)
+          )
+            pendingCaret.current = {
+              item: added,
+              field: caret.id,
+              start: caret.start,
+              end: caret.end,
+            };
+        }
       }
       commit(
         live.current!,
@@ -939,21 +1197,28 @@ function Workspace() {
           Math.round(performance.now() - start) +
           " ms · " +
           (result.usage || "unreported") +
-          " tokens · "+(result.provider||"local"),
+          " tokens · " +
+          (result.provider || "local"),
       );
       setPhase("complete");
     } catch (e) {
       if (!ctrl.signal.aborted && pending.current === ctrl) setPhase("failed");
       keepAnswers();
-      if (!ctrl.signal.aborted)
+      if (!ctrl.signal.aborted && pending.current === ctrl)
         changeTab(
           (a) => ({
             ...a,
             draft: a.draft || text,
+            retryText: text,
             answer:
-              e instanceof Error
-                ? e.message.slice(0, 180)
-                : "Unable to build tool.",
+              e instanceof TypeError
+                ? "Connection lost. Your work is unchanged."
+                : e instanceof SyntaxError ||
+                    (e instanceof Error && e.name === "ZodError")
+                  ? "The model returned an unsupported layout. Retry or choose another model."
+                  : e instanceof Error
+                    ? e.message.slice(0, 180)
+                    : "Unable to build tool.",
           }),
           false,
           undefined,
@@ -966,6 +1231,7 @@ function Workspace() {
       if (pending.current === ctrl) {
         setRun("");
         setPreview("");
+        setPartialText("");
         pending.current = null;
       }
     }
@@ -977,6 +1243,45 @@ function Workspace() {
       t = active(p),
       s = selected(t),
       n = calculate(text);
+    if (t.clarification && route(text, false) !== "cancel") {
+      const q = t.clarification;
+      const target = t.items.find((i) => i.id === q.target);
+      if (q.target && (!target || target.rev !== q.revision)) {
+        edit(
+          {
+            answer:
+              "The selected tool changed. Please retry from the current version.",
+            draft: q.request,
+          },
+          false,
+        );
+        return;
+      }
+      const request =
+        q.request +
+        "\nClarification requested: " +
+        q.question +
+        "\nUser chose: " +
+        text;
+      if (
+        p.model === "Local" ||
+        request.length > (guest.active ? 1200 : 4000)
+      ) {
+        edit(
+          {
+            answer:
+              p.model === "Local"
+                ? "Choose an AI model to continue."
+                : "Shorten the request and try again.",
+            draft: request.slice(0, 4000),
+          },
+          false,
+        );
+        return;
+      }
+      void generate(request, p, t, target);
+      return;
+    }
     if (n) {
       edit({ answer: String(n.value), calc: n, draft: "" }, false);
       return;
@@ -991,6 +1296,10 @@ function Workspace() {
       !!t.calc && (!s || t.answer === String(t.calc.value)),
     );
     if (action === "cancel") {
+      if (t.clarification) {
+        edit({ answer: undefined, draft: t.clarification.request }, false);
+        return;
+      }
       if (runTab !== t.id) {
         answer("Stop generation from its original tab.");
         return;
@@ -1020,12 +1329,6 @@ function Workspace() {
     if (/\b(captcha|bypass)\b/i.test(text)) {
       answer(
         "Complete verification yourself on the original site, or choose an authorized export. No automation has run.",
-      );
-      return;
-    }
-    if (/\b(guarantee|perfectly accurate)\b/i.test(text)) {
-      answer(
-        "I can compare dated sources and flag conflicts. Coverage is limited to the sources that respond.",
       );
       return;
     }
@@ -1103,12 +1406,21 @@ function Workspace() {
       );
       return;
     }
-    if (s && /\b(copy|duplicate)\b/i.test(text)) {
+    if (
+      s &&
+      /^(?:make a )?(copy|duplicate)(?: of)?(?: this| it| that)?(?: tool| form| item)?[.!]?$/i.test(
+        text,
+      )
+    ) {
       edit({ draft: "" }, false);
       copyItem(s);
       return;
     }
-    if (/\b(darker|lighter|dark mode|light mode)\b/i.test(text)) {
+    if (
+      /^(?:(?:switch to|use|make (?:it|this)|enable) )?(darker|lighter|dark mode|light mode)[.!]?$/i.test(
+        text,
+      )
+    ) {
       if (t.selected.length > 1) {
         answer("Select one tool to change its appearance.");
         return;
@@ -1127,7 +1439,12 @@ function Workspace() {
       );
       return;
     }
-    if (s && ["note", "checklist"].includes(s.kind) && action === "form") {
+    if (
+      s &&
+      ["note", "checklist"].includes(s.kind) &&
+      action === "form" &&
+      /\b(convert|turn|this|from)\b/i.test(text)
+    ) {
       const labels = String(s.data.body || "")
         .split(/\r?\n/)
         .map((l) => l.replace(/^[-*#\s]+/, "").trim())
@@ -1161,7 +1478,34 @@ function Workspace() {
       );
       return;
     }
-    if (s && ["form", "generated"].includes(s.kind)) {
+    const editable =
+      s && !s.data.original && ["form", "generated"].includes(s.kind);
+    const editing =
+      editable &&
+      !/\b(?:new|another|separate|different)\s+(?:\w+\s+){0,3}(?:tool|app|calculator|form|tracker|table)\b/i.test(
+        text,
+      ) &&
+      /^(?:please )?(?:update|change|add|include|edit|remove|modify|replace|insert|append|rename|reorder|swap|move|simplify|redesign|convert|turn|extend|show me how|explain)\b|\b(this|here|these|its|it|above|current)\b/i.test(
+        text,
+      );
+    if (
+      editing &&
+      p.model !== "Local" &&
+      !/\b(payments?|submissions?|responses)\b/i.test(text) &&
+      action !== "calculator"
+    ) {
+      if (t.selected.length !== 1) {
+        answer("Select just one tool to update.");
+        return;
+      }
+      void generate(text, p, t, s);
+      return;
+    }
+    if (
+      s &&
+      editable &&
+      (editing || /\b(responses|submissions|payments?)\b/i.test(text))
+    ) {
       if (
         /(?:question|field) (?:one|two|three|four|five|\d+) (?:to|into) (?:multiple choice|a choice)/i.test(
           text,
@@ -1310,7 +1654,32 @@ function Workspace() {
         return;
       }
     }
-    if (s?.data.board) {
+    if (
+      s?.data.board &&
+      action !== "generate" &&
+      !/^(?:build|create|make|design|generate)\b/i.test(text)
+    ) {
+      if (
+        p.model !== "Local" &&
+        /^(?:please )?(add|insert|include|move|reorder|rearrange|append)\b/i.test(
+          text,
+        ) &&
+        /\b(columns?|fields?)\b/i.test(text)
+      ) {
+        const board = s.data.board as BoardData;
+        if (
+          t.selected.length !== 1 ||
+          board.columns.length > 20 ||
+          board.columns.some((k) => k.length > 80 || k.includes("|"))
+        ) {
+          answer(
+            "Select one table with up to 20 short column names. You can also edit fields in the table.",
+          );
+          return;
+        }
+        void generate(text, p, t, s);
+        return;
+      }
       const response = boardCommand(s.data.board as BoardData, text);
       if (response) {
         if (response.data)
@@ -1324,23 +1693,87 @@ function Workspace() {
         return;
       }
     }
+    const localWhy =
+      t.calc &&
+      t.answer === String(t.calc.value) &&
+      /^why(?:\s+(?:is (?:it|that|this)|did|still|does|is the (?:answer|result))\b|[?.!]*$)/i.test(
+        text,
+      );
     if (
-      p.model !== "Local" &&
-      ["form", "unknown", "explain", "note", "checklist"].includes(action) &&
-      !/^why/i.test(text)
+      action === "explain" &&
+      !s &&
+      /^what(?: is|'s) (this|that|it)[?!.]*$/i.test(text) &&
+      !t.context
     ) {
-      const target =
-        s &&
-        !s.data.original &&
-        ["generated", "form"].includes(s.kind) &&
-        /\b(this|here|update|change|add|edit|remove|modify)\b/i.test(text)
-          ? s
-          : undefined;
-      void generate(text, p, t, target);
+      answer("Select an item or attach a file so I know what you mean.");
+      return;
+    }
+    const directTool =
+      /^(?:(?:please )?(?:open|show|start|launch|use|make|create) (?:me )?(?:a |an |the )?)?(?:new |empty |blank )?(?:form|table|note|checklist|inventory|listening room|simulation|(?:solar system|free fall) simulation|(?:image|thumbnail|design) studio|page reader|mail|files|spreadsheet)[.!]?$/i.test(
+        text,
+      );
+    const generative =
+      ["generate", "unknown", "explain", "form", "note", "checklist"].includes(
+        action,
+      ) ||
+      ([
+        "table",
+        "inventory",
+        "scene",
+        "room",
+        "pages",
+        "mail",
+        "files",
+        "studio",
+      ].includes(action) &&
+        !directTool &&
+        !/^(?:(?:create|make|build) (?:a |an )?)?(?:blank |empty )?(?:table|spreadsheet|inventory|listening room|simulation|note|checklist)$/i.test(
+          text,
+        ) &&
+        !/^(?:play|import|extract|merge|split|compare files|read (?:https?|page)|edit (?:a |an )?(?:photo|image))\b/i.test(
+          text,
+        ));
+    if (p.model !== "Local" && generative && !localWhy && !directTool) {
+      const prior =
+        t.context &&
+        t.answer === t.context.reply &&
+        /\b(that|it|this|those|them|more|continue|instead|expand|why|also|shorter|longer)\b/i.test(
+          text,
+        )
+          ? "\nPrevious exchange for context only: " + JSON.stringify(t.context)
+          : "";
+      void generate(
+        text +
+          (text.length + prior.length <= (guest.active ? 1200 : 4000)
+            ? prior
+            : ""),
+        p,
+        t,
+      );
+      return;
+    }
+    if (
+      action === "generate" ||
+      action === "unknown" ||
+      (generative &&
+        p.model === "Local" &&
+        !localWhy &&
+        !directTool &&
+        !(action === "explain" && s && /\b(this|that|it)\b/i.test(text)))
+    ) {
+      edit(
+        {
+          draft: text,
+          retryText: text,
+          answer:
+            "Local mode handles arithmetic and your saved tools. Choose AI to work on this request.",
+        },
+        false,
+      );
       return;
     }
     if (action === "explain") {
-      if (t.calc && /^why/i.test(text))
+      if (t.calc && localWhy)
         answer(
           t.calc.parts?.[1] === "+" && Number(t.calc.parts[2]) === 0
             ? "Adding zero leaves " + t.calc.value + " unchanged."
@@ -1366,41 +1799,6 @@ function Workspace() {
       return;
     }
     edit({ draft: "", answer: undefined }, false);
-    if (action === "cost") {
-      const controls = [
-        field("price", "Purchase price", "number", true),
-        field("monthly", "Monthly subscription", "number", true),
-        field("usage", "Monthly usage cost", "number", true),
-        field("months", "Months", "number", true),
-      ];
-      add(
-        "generated",
-        {
-          code: encode([
-            ...controls,
-            {
-              id: "total",
-              type: "Formula",
-              props: {
-                label: "Total cost",
-                expression: "price + months * (monthly + usage)",
-              },
-            },
-            {
-              id: "details",
-              type: "TextBlock",
-              props: {
-                text: "Use a single currency. Include delivery and tax in the price. Resale and financing are excluded.",
-              },
-            },
-          ]),
-          values: { months: "12", monthly: "0", usage: "0" },
-        },
-        undefined,
-        "Cost of ownership",
-      );
-      return;
-    }
     if (action === "calculator") {
       add(action, { expression: t.calc?.expression || "0+0" });
       return;
@@ -1409,13 +1807,20 @@ function Workspace() {
       add("note", { body: t.answer }, undefined, "Pinned answer");
       return;
     }
-    if (action === "unknown") {
+    if (
+      process.env.NEXT_PUBLIC_OMNI_HOSTED === "yes" &&
+      ["monid", "room"].includes(action)
+    ) {
       answer(
-        "Try a calculation, a note or a table. Open the tools menu for more options.",
+        "This connection needs the local workspace. No service was contacted.",
       );
       return;
     }
-    add(action === "pin" ? "note" : action, { query: text });
+    if (action === "pin") {
+      answer("Ask a question first, then pin its answer.");
+      return;
+    }
+    add(action, { query: text });
   }
   function begin(e: Point, id?: string, size?: boolean) {
     if (
@@ -1485,7 +1890,11 @@ function Workspace() {
     const p = live.current!,
       next = {
         ...p,
-        tabs: p.tabs.map((t) => (t.id === old.id ? { ...t, ...data } : t)),
+        tabs: p.tabs.map((t) =>
+          t.id === old.id
+            ? { ...t, ...data, fitItem: dx || dy ? undefined : t.fitItem }
+            : t,
+        ),
       };
     if (finish) {
       drag.current = null;
@@ -1507,7 +1916,7 @@ function Workspace() {
       if (menu || mode === "Present") return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        bar.current?.focus();
+        openPrompt();
         return;
       }
       if (
@@ -1526,10 +1935,6 @@ function Workspace() {
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const tab = active(live.current);
-      if (e.key === "/" && !e.repeat) {
-        e.preventDefault();
-        showMenu("library");
-      }
       if (e.key === "0" && tab.items.length && !focus) zoom();
       if (e.key === "Delete" && selected(tab) && !e.repeat) {
         showMenu("item");
@@ -1553,7 +1958,10 @@ function Workspace() {
     if (project?.active)
       document
         .getElementById("tab-" + project.active)
-        ?.scrollIntoView({ inline: "nearest", block: "nearest" });
+        ?.parentElement?.scrollIntoView({
+          inline: "nearest",
+          block: "nearest",
+        });
   }, [project?.active]);
   useEffect(() => {
     if (confirmRemoveItem)
@@ -1561,6 +1969,41 @@ function Workspace() {
         ?.querySelector<HTMLButtonElement>(".confirm-row .ghost")
         ?.focus();
   }, [confirmRemoveItem]);
+  const updateFit = useEffectEvent((x: number, y: number) =>
+    edit({ x, y, z: 1 }, false),
+  );
+  // Measure the actual remaining canvas after the welcome composer docks.
+  useEffect(() => {
+    const el = plane.current;
+    if (!el || !fitItem) return;
+    const resize = new ResizeObserver(() => {
+      const p = live.current;
+      if (
+        !p ||
+        drag.current ||
+        innerHeight <= 500 ||
+        el.clientWidth <= 720 ||
+        el.clientHeight < 180 ||
+        document.documentElement.style.getPropertyValue("--air-height")
+      )
+        return;
+      const t = active(p),
+        i = t.items[0];
+      if (
+        t.items.length !== 1 ||
+        i.id !== fitItem ||
+        el.closest(".present,.focused")
+      )
+        return;
+      const w = Math.min(i.w, el.clientWidth - 24),
+        h = Math.min(fittedHeight(i), el.clientHeight - 24);
+      const x = Math.round((el.clientWidth - w) / 2 - i.x),
+        y = Math.round((el.clientHeight - h) / 2 - i.y);
+      if (t.x !== x || t.y !== y || t.z !== 1) updateFit(x, y);
+    });
+    resize.observe(el);
+    return () => resize.disconnect();
+  }, [fitItem, project?.active]);
   if (!project)
     return (
       <main className="boot">
@@ -1607,17 +2050,21 @@ function Workspace() {
     ["Wiring", Workflow],
     ["Present", MonitorPlay],
   ] as const;
-  const toolNeedle = toolFilter.trim().toLowerCase().replace(/^\//, "");
+  const toolNeedle = toolFilter.trim().toLowerCase();
   const filteredGroups = toolGroups
     .map((group) => ({
       ...group,
       items: group.items.filter(
         ({ key, hint }) =>
-          !toolNeedle ||
-          key.includes(toolNeedle) ||
-          limits[key][0].toLowerCase().includes(toolNeedle) ||
-          hint.toLowerCase().includes(toolNeedle) ||
-          group.label.toLowerCase().includes(toolNeedle),
+          !(
+            process.env.NEXT_PUBLIC_OMNI_HOSTED === "yes" &&
+            (key === "room" || key === "monid")
+          ) &&
+          (!toolNeedle ||
+            key.includes(toolNeedle) ||
+            limits[key][0].toLowerCase().includes(toolNeedle) ||
+            hint.toLowerCase().includes(toolNeedle) ||
+            group.label.toLowerCase().includes(toolNeedle)),
       ),
     }))
     .filter((group) => group.items.length > 0);
@@ -1690,6 +2137,7 @@ function Workspace() {
   );
   const draftTheme =
     t.items.find((i) => i.id === draftTarget)?.theme || p.theme;
+  const folded = minimized && !blank && !streaming && t.answer === undefined;
   const workspaceNode = (
     <AirScope theme={p.theme}>
       <main
@@ -1702,7 +2150,16 @@ function Workspace() {
           (mode === "Present" ? "present" : "")
         }
       >
-        <div className="workspace-body" inert={!!menu}>
+        <div
+          className="workspace-body"
+          inert={!!menu}
+          style={{
+            backgroundPosition: blank ? "center" : t.x + "px " + t.y + "px",
+            backgroundSize: blank
+              ? "100% 100%"
+              : 24 * t.z + "px " + 24 * t.z + "px",
+          }}
+        >
           <header className="top">
             <button
               type="button"
@@ -1730,6 +2187,12 @@ function Workspace() {
                     ),
                   );
                   const index = tabs.indexOf(e.target as HTMLButtonElement);
+                  if (e.key === "Delete") {
+                    e.stopPropagation();
+                    if (index >= 0 && !e.repeat) closeTab(p.tabs[index].id);
+                    return;
+                  }
+                  if (index < 0) return;
                   const next = {
                     ArrowLeft: (index - 1 + tabs.length) % tabs.length,
                     ArrowRight: (index + 1) % tabs.length,
@@ -1743,24 +2206,50 @@ function Workspace() {
                 }}
               >
                 {p.tabs.map((tab, index) => (
-                  <button
-                    type="button"
-                    role="tab"
-                    id={"tab-" + tab.id}
-                    aria-controls={"panel-" + tab.id}
-                    key={tab.id}
-                    aria-selected={tab.id === p.active}
-                    tabIndex={tab.id === p.active ? 0 : -1}
-                    className="ghost"
-                    title={tab.title || "Canvas " + (index + 1)}
-                    onClick={() => {
-                      if (tab.id !== p.active) switchTab(tab.id);
-                    }}
-                    onDoubleClick={() => toggle("tabs")}
-                  >
-                    <PanelTop aria-hidden="true" />
-                    <span>{tab.title || "Canvas " + (index + 1)}</span>
-                  </button>
+                  <div className="canvas-tab" role="presentation" key={tab.id}>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-label={tab.title || "Canvas " + (index + 1)}
+                      id={"tab-" + tab.id}
+                      aria-controls={"panel-" + tab.id}
+                      aria-selected={tab.id === p.active}
+                      tabIndex={tab.id === p.active ? 0 : -1}
+                      className="ghost"
+                      title={tab.title || "Canvas " + (index + 1)}
+                      onClick={() => {
+                        if (tab.id !== p.active) switchTab(tab.id);
+                      }}
+                      onDoubleClick={() => toggle("tabs")}
+                    >
+                      <PanelTop aria-hidden="true" />
+                      <span>{tab.title || "Canvas " + (index + 1)}</span>
+                      {p.tabs.length > 1 &&
+                        /^Canvas [0-9]+$/.test(tab.title) && (
+                          <span className="tab-number" aria-hidden="true">
+                            {tab.title.slice(7)}
+                          </span>
+                        )}
+                    </button>
+                    {p.tabs.length > 1 && (
+                      <button
+                        type="button"
+                        className="ghost tab-close"
+                        aria-label={
+                          "Close " + (tab.title || "Canvas " + (index + 1))
+                        }
+                        title={
+                          runTab === tab.id
+                            ? "Stop generation before closing"
+                            : "Close tab"
+                        }
+                        disabled={runTab === tab.id}
+                        onClick={() => closeTab(tab.id)}
+                      >
+                        <X aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
                 ))}
               </div>
               <Btn name="New tab" onClick={() => newTab()}>
@@ -1908,10 +2397,6 @@ function Workspace() {
           <div
             ref={plane}
             className={"plane " + (pan ? "pan" : "")}
-            style={{
-              backgroundPosition: t.x + "px " + t.y + "px",
-              backgroundSize: 24 * t.z + "px " + 24 * t.z + "px",
-            }}
             onPointerDown={(e) => {
               if (menu) showMenu(null);
               if (e.target === e.currentTarget || pan || space.current)
@@ -1940,7 +2425,7 @@ function Workspace() {
                 key={a.id}
                 className={
                   a.items.length === 1 &&
-                  fitItem === a.items[0].id &&
+                  a.fitItem === a.items[0].id &&
                   !highlight
                     ? "world refit"
                     : "world"
@@ -2006,7 +2491,12 @@ function Workspace() {
                         left: i.x,
                         top: i.y,
                         width: i.w,
-                        height: i.h,
+                        height:
+                          a.items.length === 1 &&
+                          a.fitItem === i.id &&
+                          !highlight
+                            ? fittedHeight(i)
+                            : i.h,
                         zIndex: chosen ? 3 : 1,
                       }}
                       onPointerDown={(e) => {
@@ -2053,6 +2543,16 @@ function Workspace() {
                             }}
                           >
                             <Ellipsis aria-hidden="true" />
+                          </Btn>
+                          <Btn
+                            name={"Remove " + i.title}
+                            onClick={() => {
+                              edit({ selected: [i.id] }, false);
+                              showMenu("item");
+                              setConfirmRemoveItem(true);
+                            }}
+                          >
+                            <X aria-hidden="true" />
                           </Btn>
                         </div>
                       </div>
@@ -2104,7 +2604,7 @@ function Workspace() {
           </div>
 
           {blank && (canUndo || canRedo) && historyControls}
-          <div className="dock">
+          <div className="dock" data-folded={folded}>
             {welcome && (
               <div className="welcome">
                 <h1 className="hero-title">What will you build?</h1>
@@ -2125,8 +2625,12 @@ function Workspace() {
                       <ThoughtLine
                         label={
                           preview
-                            ? "Building your tool"
-                            : "Generating with " + p.model
+                            ? draftTarget
+                              ? "Previewing changes"
+                              : "Building your tool"
+                            : partialText
+                              ? "Writing"
+                              : "Working"
                         }
                         working
                         steps={[]}
@@ -2134,16 +2638,36 @@ function Workspace() {
                         showTimer={false}
                       />
                     </span>
-                    <small className="stream-meta">{run}</small>
+                    <small className="stream-meta">
+                      {run} · {elapsed}s
+                    </small>
                   </div>
+                  {progress.total > 0 && (
+                    <div className="stream-progress">
+                      <progress
+                        aria-label="Validated blocks"
+                        value={progress.ready}
+                        max={progress.total}
+                      />
+                      <small>
+                        {progress.ready} of {progress.total} ready
+                      </small>
+                    </div>
+                  )}
                   {preview && (
                     <AirScope theme={draftTheme}>
                       <DraftFields
                         key={draftMode}
-                        answers={draftMode ? draftValues : undefined}
+                        values={previewInputs}
+                        update={draftMode ? updatePreviewInputs : undefined}
                         code={preview}
                       />
                     </AirScope>
+                  )}
+                  {partialText && (
+                    <p className="stream-copy" aria-hidden="true">
+                      {partialText}
+                    </p>
                   )}
                 </div>
               </div>
@@ -2154,15 +2678,62 @@ function Workspace() {
                 role="status"
                 data-testid="answer"
               >
-                <Answer text={t.answer} />
+                <div className="answer-body">
+                  <Answer text={t.answer} />
+                  {t.clarification && (
+                    <div className="reply-options">
+                      {t.clarification.options.map((option) => (
+                        <button
+                          type="button"
+                          key={option}
+                          onClick={() => command(option)}
+                        >
+                          {option}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {t.retryText && (
+                    <div className="reply-options">
+                      {p.model === "Local" &&
+                      process.env.NEXT_PUBLIC_OMNI_AUTO === "yes" ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            switchModel("Auto cloud");
+                            command(t.draft.trim() || t.retryText!);
+                          }}
+                        >
+                          Continue with Auto cloud
+                        </button>
+                      ) : (
+                        p.model !== "Local" && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              command(t.draft.trim() || t.retryText!)
+                            }
+                          >
+                            Retry
+                          </button>
+                        )
+                      )}
+                      <button type="button" onClick={discover}>
+                        Choose model
+                      </button>
+                    </div>
+                  )}
+                </div>
                 <div className="row answer-actions">
-                  <Btn
-                    name="Pin answer"
-                    side="top"
-                    onClick={() => command("pin")}
-                  >
-                    <Pin aria-hidden="true" />
-                  </Btn>
+                  {!t.clarification && !t.retryText && (
+                    <Btn
+                      name="Pin answer"
+                      side="top"
+                      onClick={() => command("pin")}
+                    >
+                      <Pin aria-hidden="true" />
+                    </Btn>
+                  )}
                   <Btn
                     name="Dismiss"
                     side="top"
@@ -2173,8 +2744,32 @@ function Workspace() {
                 </div>
               </div>
             )}
-            <InfinityMark phase={runTab === t.id ? phase : "idle"} />
-            <div className="composer">
+            {blank || streaming ? (
+              <InfinityMark phase={runTab === t.id ? phase : "idle"} />
+            ) : (
+              t.answer === undefined && (
+                <button
+                  type="button"
+                  className="chat-toggle"
+                  aria-label={folded ? "Open prompt" : "Minimize prompt"}
+                  title={folded ? "Open prompt (Ctrl+K)" : "Minimize prompt"}
+                  aria-expanded={!folded}
+                  aria-controls="canvas-composer"
+                  onClick={() => {
+                    setMinimized(!folded);
+                    if (folded)
+                      requestAnimationFrame(() => bar.current?.focus());
+                  }}
+                >
+                  {folded ? (
+                    <MessageCircle aria-hidden="true" />
+                  ) : (
+                    <ChevronDown aria-hidden="true" />
+                  )}
+                </button>
+              )
+            )}
+            <div className="composer" id="canvas-composer" inert={folded}>
               <input
                 ref={file}
                 type="file"
@@ -2214,9 +2809,11 @@ function Workspace() {
                 value={t.draft}
                 onValueChange={(draft) => edit({ draft }, false)}
                 placeholder={
-                  s
-                    ? "Ask about " + s.title + "…"
-                    : "Ask " + product + ", or type / for tools"
+                  t.clarification
+                    ? "Type your answer…"
+                    : s
+                      ? "Ask about " + s.title + "…"
+                      : "Ask a question or describe a tool…"
                 }
                 background={colors.surface}
                 color={colors.ink}
@@ -2251,7 +2848,6 @@ function Workspace() {
                     };
                   }),
                 ]}
-                commands={shortcuts}
                 onPick={(key, rest) => {
                   const target = t.items.find((i) => i.id === key);
                   if (target) {
@@ -2266,12 +2862,6 @@ function Workspace() {
                       },
                       false,
                     );
-                  } else {
-                    const tool = availableTools.find((k) => k.key === key);
-                    if (tool) {
-                      edit({ draft: rest }, false);
-                      add(tool.key);
-                    }
                   }
                 }}
                 toolbar={
@@ -2387,12 +2977,15 @@ function Workspace() {
                   className="ghost browse"
                   aria-haspopup="dialog"
                   aria-expanded={menu === "library"}
-                  aria-keyshortcuts="/"
                   onClick={() => toggle("library")}
                 >
-                  <LayoutGrid aria-hidden="true" /> Browse tools{" "}
-                  <kbd aria-hidden="true">/</kbd>
+                  <LayoutGrid aria-hidden="true" /> Browse tools
                 </button>
+                {p.model === "Auto cloud" && t.answer === undefined && (
+                  <small className="model-notice">
+                    AI uses your prompt and selected layout
+                  </small>
+                )}
                 {t.calc && t.answer === String(t.calc.value) && (
                   <button
                     type="button"
@@ -2530,7 +3123,7 @@ function Workspace() {
                       type="search"
                       className="drawer-search"
                       aria-label="Filter tools"
-                      placeholder="Search tools or /command…"
+                      placeholder="Search tools…"
                       onKeyDown={(e) => {
                         if (e.nativeEvent.isComposing) return;
                         if (
@@ -2584,7 +3177,6 @@ function Workspace() {
                                   <strong>{limits[k][0]}</strong>
                                   <small>{hint}</small>
                                 </span>
-                                <code className="tool-slash">/{k}</code>
                               </button>
                             );
                           })}
@@ -2648,13 +3240,8 @@ function Workspace() {
                       <Button
                         type="button"
                         variant="danger"
-                        disabled={p.tabs.length < 2}
-                        onClick={() => {
-                          const tabs = p.tabs.filter((o) => o !== t);
-                          commit({ ...p, tabs, closed: t, active: tabs[0].id });
-                          showMenu(null);
-                          setFocus("");
-                        }}
+                        disabled={p.tabs.length < 2 || runTab === t.id}
+                        onClick={() => closeTab(t.id)}
                       >
                         Close tab
                       </Button>
@@ -2936,19 +3523,35 @@ function Workspace() {
                   <div className="settings-list">
                     <div className="preference-row">
                       <FieldCaption label="Theme" />
-                      <div className="theme-options" role="group" aria-label="Theme">
+                      <div
+                        className="theme-options"
+                        role="group"
+                        aria-label="Theme"
+                      >
                         {(["light", "dark"] as const).map((theme) => (
-                          <button key={theme} type="button"
+                          <button
+                            key={theme}
+                            type="button"
                             aria-pressed={p.theme === theme}
-                            onClick={() => { if (p.theme !== theme) commit({ ...p, theme }); }}>
-                            {theme === "light" ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+                            onClick={() => {
+                              if (p.theme !== theme) commit({ ...p, theme });
+                            }}
+                          >
+                            {theme === "light" ? (
+                              <Sun aria-hidden="true" />
+                            ) : (
+                              <Moon aria-hidden="true" />
+                            )}
                             {theme === "light" ? "Light" : "Dark"}
                           </button>
                         ))}
                       </div>
                     </div>
                     <div className="preference-row">
-                      <span className="field-caption"><AirIcon name="rows-3" />Compact layout</span>
+                      <span className="field-caption">
+                        <AirIcon name="rows-3" />
+                        Compact layout
+                      </span>
                       {bitsEnabled ? (
                         <SquishSwitch
                           checked={p.compact}
@@ -2976,46 +3579,101 @@ function Workspace() {
                       )}
                     </div>
                     <label className="memory-field">
-                        <span className="field-caption"><AirIcon name="user" />Project memory</span>
-                        <textarea
-                          rows={2}
-                          value={p.memory}
-                          placeholder="Preferences for this workspace"
-                          onChange={(e) =>
-                            commit({ ...p, memory: e.target.value })
-                          }
-                        />
+                      <span className="field-caption">
+                        <AirIcon name="user" />
+                        Project memory
+                      </span>
+                      <textarea
+                        rows={2}
+                        value={p.memory}
+                        placeholder="Preferences for this workspace"
+                        onChange={(e) =>
+                          commit({ ...p, memory: e.target.value })
+                        }
+                      />
                     </label>
                     <div className="settings-backups">
-                      <button type="button" className="settings-action"
+                      <button
+                        type="button"
+                        className="settings-action"
                         aria-describedby="export-note"
-                        onClick={() => download("omni.json", projectExport(p))}>
-                        <AirIcon name="download" />Download workspace
+                        onClick={() => download("omni.json", projectExport(p))}
+                      >
+                        <AirIcon name="download" />
+                        Download workspace
                       </button>
-                      <small id="export-note">Includes private drafts and data. Excludes access links and media files.</small>
-                    {hosted&&<button className="settings-action" onClick={async()=>{
-const {error}=await (await import("../lib/host")).db().storage.from("omni-private").upload("backup-"+crypto.randomUUID()+".json",new Blob([projectExport(p)],{type:"application/json"}))
-setSave(error?"Backup failed":"Cloud backup saved")
-}}><AirIcon name="cloud-upload" />Back up workspace to private storage</button>}
-{hosted&&<button className="settings-action" onClick={async()=>{await (await import("../lib/host")).db().auth.signOut();location.reload()}}><AirIcon name="log-out" />Sign out</button>}
-                    <Recovery
-                      project={p}
-                      restore={(saved) => {
-                        pending.current?.abort();
-                        setFocus("");
-                        showMenu(null);
-                        commit(
-                          restoreViews(live.current!, saved),
-                          true,
-                          "Restored layout and tools from revision " +
-                            saved.rev,
-                        );
-                      }}
-                    />
+                      <small id="export-note">
+                        Includes private drafts and data. Excludes access links
+                        and media files.
+                      </small>
+                      {hosted && (
+                        <button
+                          className="settings-action"
+                          onClick={async () => {
+                            const { error } = await (
+                              await import("../lib/host")
+                            )
+                              .db()
+                              .storage.from("omni-private")
+                              .upload(
+                                "backup-" + crypto.randomUUID() + ".json",
+                                new Blob([projectExport(p)], {
+                                  type: "application/json",
+                                }),
+                              );
+                            setSave(
+                              error ? "Backup failed" : "Cloud backup saved",
+                            );
+                          }}
+                        >
+                          <AirIcon name="cloud-upload" />
+                          Back up workspace to private storage
+                        </button>
+                      )}
+                      {guest.active && (
+                        <button
+                          className="settings-action"
+                          disabled={save === "Saving…"}
+                          onClick={() => location.reload()}
+                        >
+                          Leave guest workspace
+                        </button>
+                      )}
+                      {hosted && (
+                        <button
+                          className="settings-action"
+                          onClick={async () => {
+                            await (
+                              await import("../lib/host")
+                            )
+                              .db()
+                              .auth.signOut();
+                            location.reload();
+                          }}
+                        >
+                          <AirIcon name="log-out" />
+                          Sign out
+                        </button>
+                      )}
+                      <Recovery
+                        project={p}
+                        restore={(saved) => {
+                          pending.current?.abort();
+                          setFocus("");
+                          showMenu(null);
+                          commit(
+                            restoreViews(live.current!, saved),
+                            true,
+                            "Restored layout and tools from revision " +
+                              saved.rev,
+                          );
+                        }}
+                      />
                     </div>
                     <details className="settings-keys">
                       <summary>
-                        <AirIcon name="keyboard" />Keyboard shortcuts
+                        <AirIcon name="keyboard" />
+                        Keyboard shortcuts
                         <ChevronRight aria-hidden="true" />
                       </summary>
                       <div className="shortcut-grid">
@@ -3099,11 +3757,24 @@ setSave(error?"Backup failed":"Cloud backup saved")
                           aria-pressed={p.model === m}
                           onClick={() => switchModel(m)}
                         >
-                          <AirIcon name={m === "Auto cloud" || cloud.includes(m) ? "cloud" : "cpu"} />
+                          <AirIcon
+                            name={
+                              m === "Auto cloud" || cloud.includes(m)
+                                ? "cloud"
+                                : "cpu"
+                            }
+                          />
                           <span className="tool-meta">
                             <strong>{m}</strong>
                             <small id={"server-model-" + index}>
-                              {m==="Auto cloud"?"Failover · "+cloud.join(" → "):cloud.includes(m)?"Cloud · single provider":"Local server model"}
+                              {m === "Auto cloud"
+                                ? "Free routes · " +
+                                  cloud
+                                    .filter((n) => n !== "Nebius")
+                                    .join(" → ")
+                                : cloud.includes(m)
+                                  ? "Cloud · single provider"
+                                  : "Local server model"}
                             </small>
                           </span>
                           {p.model === m && (
