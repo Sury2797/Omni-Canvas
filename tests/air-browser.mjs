@@ -211,8 +211,10 @@ try {
     );
     await shot(theme + "-multiline");
     await cmd.fill("/");
+    assert.equal(await page.getByRole("listbox").count(),0);
+    await cmd.fill("@");
     await page.getByRole("listbox").waitFor();
-    await shot(theme + "-slash");
+    await shot(theme + "-sources");
     await cmd.press("Escape");
     await cmd.fill("");
     await toggle();
@@ -234,7 +236,7 @@ try {
     await old.close();
     console.log("Pre-migration v1 saved profile reopened");
   }
-  await button("Local").click();
+  await page.locator(".model-picker:visible").first().click();
   await button("SSE fixture").click();
   await record();
   const text = "Build a field survey for a kiln inspection";
@@ -311,13 +313,14 @@ try {
   const bad = await next(2);
   send(bad, 'unknown = Execute("no")');
   end(bad);
-  await phase("failed");
+  await button("Retry").waitFor();
+  assert.match(await page.getByTestId("answer").innerText(),/last working version|unchanged|unsupported/i);
   assert.equal(await field.inputValue(), "Cedar 27");
   await shot("rejected-edit");
   await ask("Update this firing log");
   const stopped = await next(3);
   await button("Stop").click();
-  await phase("interrupted");
+  await page.getByTestId("answer").getByText(/Stopped generation/).waitFor();
   send(stopped, 'ref = Field("Overwritten","text",true,"")');
   end(stopped);
   await wait(350);
@@ -346,7 +349,7 @@ try {
   await page.emulateMedia({ reducedMotion: "reduce" });
   assert.equal(
     await page
-      .locator(".air-glint")
+      .locator('[data-field-id="ref"]')
       .evaluate((el) => getComputedStyle(el).animationName),
     "none",
   );
