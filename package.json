@@ -11,6 +11,8 @@
     "check": "tsc --noEmit",
     "regression": "node tests/regression.mjs",
     "browser": "node tests/workspace.mjs",
+    "test:air": "node tests/air-browser.mjs && node --import tsx tests/air-workspace.mjs && node tests/air-charts.mjs",
+    "icons": "tsx scripts/icons.tsx",
     "monitor": "tsx scripts/monitor.ts"
   },
   "keywords": [],
@@ -28,6 +30,7 @@
     "@radix-ui/react-slot": "1.5.4",
     "@react-three/drei": "10.7.4",
     "@react-three/fiber": "9.3.0",
+    "@supabase/supabase-js": "^2.120.1",
     "@types/matter-js": "0.20.2",
     "@use-gesture/react": "10.3.1",
     "ajv": "8.20.0",
@@ -57,6 +60,7 @@
     "zustand": "5.1.0"
   },
   "devDependencies": {
+    "@iconify-json/lucide": "1.2.168",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "24.19.5",
     "@types/papaparse": "5.5.3",
