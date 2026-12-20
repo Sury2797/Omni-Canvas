@@ -85,7 +85,7 @@ export function empty(): Project {
     name: "My workspace",
     active: t.id,
     tabs: [t],
-    theme: "dark",
+    theme: typeof matchMedia==="function" && matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark",
     model: "Local",
     compact: false,
     memory: "",
@@ -178,6 +178,7 @@ function journal() {
   }
 }
 export async function loadProject(): Promise<Project> {
+ if(process.env.NEXT_PUBLIC_OMNI_HOSTED==="yes")return (await import("./host")).load()
   let raw: string | null = null;
   try {
     raw = sessionStorage.getItem(journalKey);
@@ -224,6 +225,7 @@ export async function loadProject(): Promise<Project> {
   return stored ?? empty();
 }
 export async function saveProject(p: Project, previous: number) {
+ if(process.env.NEXT_PUBLIC_OMNI_HOSTED==="yes")return (await import("./host")).save(p,previous)
   const next = { ...p, writer: (writer ??= uid()) };
   if (!pending.size) window.addEventListener("pagehide", journal);
   pending.set(next.rev, next);
