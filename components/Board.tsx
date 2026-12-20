@@ -997,7 +997,7 @@ function Records({
               <Table2 size={16} aria-hidden="true" />
               <span>No records yet</span>
             </div>
-            <small>Add a blank row or import a CSV file to populate this board.</small>
+            <small>{data.columns.join(" · ")}</small>
             <div className={s.line}>
               <button type="button" className="primary" onClick={add}>
                 <Plus size={14} aria-hidden="true" />
