@@ -81,7 +81,7 @@ try {
         .reduce((n, e) => n + e.decodedBodySize, 0),
     ),
   );
-  await button("Local").click();
+  await page.locator(".model-picker:visible").first().click();
   await button("Fixture").click();
   await ask("Create a workshop rating form");
   const field = page.getByLabel("Subject");
