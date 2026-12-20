@@ -1,0 +1,46 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { previewFields, resumeAnswers } from "../lib/draft";
+import { designedField, readProgram, encode } from "../lib/program";
+import { prompt } from "../lib/generator";
+
+test("restore only matching fields and requests", () => {
+  const schema = 'root = Sheet([city])\ncity = Field("City","text",true,"")';
+  const input = {
+    tab: "a",
+    schema,
+    request: "form",
+    values: { city: "Leeds" },
+  };
+  assert.deepEqual(resumeAnswers(input, "a", "form", schema), input.values);
+  assert.deepEqual(resumeAnswers(input, "b", "form", schema), {});
+  assert.deepEqual(resumeAnswers(input, "a", "other", schema), {});
+  assert.deepEqual(
+    resumeAnswers(input, "a", "form", schema.replace("City", "District")),
+    {},
+  );
+  assert.deepEqual(
+    resumeAnswers(input, "a", "form", schema.replace("text", "email")),
+    {},
+  );
+  assert.equal(previewFields('call = TextBlock("Listen","VoicePill")\n'), "");
+});
+test("choice labels and user options survive registry encoding", () => {
+  const control = designedField(
+    'add required radio buttons "Shift" "Day" "Night"',
+    "shift",
+  )!;
+  assert.equal(control.props.options, "Day|Night");
+  assert.equal(control.props.required, true);
+  assert.equal(control.props.control, "JellyRadio");
+  const code = encode([control]);
+  assert.deepEqual(readProgram(code), [control]);
+  const rules = prompt("Add a time picker", code)[0].content;
+  assert.ok(rules.includes("TimeWheel") && rules.includes("JellyRadio"));
+  assert.ok(!rules.includes("Shredder"));
+  assert.ok(
+    prompt("Build an AccordionGallery", "")[0].content.includes(
+      "AccordionGallery",
+    ),
+  );
+});
