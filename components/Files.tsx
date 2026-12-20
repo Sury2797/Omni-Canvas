@@ -259,10 +259,10 @@ export default function Files({ add, item }: Host) {
                             padding: "1px 7px",
                             borderRadius: 999,
                             border:
-                              "1px solid color-mix(in srgb, #e57640 45%, var(--line))",
+                              "1px solid color-mix(in srgb, var(--bad) 45%, var(--line))",
                             background:
-                              "color-mix(in srgb, #e57640 12%, transparent)",
-                            color: "#e57640",
+                              "color-mix(in srgb, var(--bad) 12%, transparent)",
+                            color: "var(--bad)",
                           }}
                         >
                           Excluded
@@ -289,10 +289,10 @@ export default function Files({ add, item }: Host) {
                             padding: "1px 7px",
                             borderRadius: 999,
                             border:
-                              "1px solid color-mix(in srgb, #e59a2d 45%, var(--line))",
+                              "1px solid color-mix(in srgb, var(--warn) 45%, var(--line))",
                             background:
-                              "color-mix(in srgb, #e59a2d 12%, transparent)",
-                            color: "#e59a2d",
+                              "color-mix(in srgb, var(--warn) 12%, transparent)",
+                            color: "var(--warn)",
                           }}
                         >
                           Duplicate
@@ -357,7 +357,7 @@ export default function Files({ add, item }: Host) {
                 style={{
                   height: "100%",
                   width: `${sizePct}%`,
-                  background: sizePct > 90 ? "#e57640" : "var(--accent)",
+                  background: sizePct > 90 ? "var(--bad)" : "var(--accent)",
                   transition: "width 200ms cubic-bezier(0.16, 1, 0.3, 1)",
                 }}
               />
@@ -493,7 +493,7 @@ export default function Files({ add, item }: Host) {
                 </span>
                 <span
                   style={{
-                    color: f.missing.length ? "#e59a2d" : "var(--accent)",
+                    color: f.missing.length ? "var(--warn)" : "var(--accent)",
                   }}
                 >
                   {f.missing.length
@@ -592,11 +592,11 @@ export default function Files({ add, item }: Host) {
             borderRadius: 10,
             border:
               hasError && !busy
-                ? "1px solid color-mix(in srgb, #e57640 45%, var(--line))"
+                ? "1px solid color-mix(in srgb, var(--bad) 45%, var(--line))"
                 : "1px solid var(--line)",
             background:
               hasError && !busy
-                ? "color-mix(in srgb, #e57640 10%, var(--soft))"
+                ? "color-mix(in srgb, var(--bad) 10%, var(--soft))"
                 : "var(--soft)",
             fontSize: 12.5,
           }}
@@ -607,7 +607,7 @@ export default function Files({ add, item }: Host) {
               size={15}
               color="var(--accent)"
               doneColor="var(--accent)"
-              errorColor="#e57640"
+              errorColor="var(--bad)"
               strike={false}
             />
           ) : null}
