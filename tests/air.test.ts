@@ -58,6 +58,7 @@ test("all registry entries have an Air renderer or host integration", () => {
   assert.deepEqual(registered.sort(), [
     "Actions",
     "Argument",
+    "Bars",
     "Control",
     "Field",
     "Formula",
@@ -72,6 +73,7 @@ test("all registry entries have an Air renderer or host integration", () => {
     "WorkspaceTool",
   ]);
   assert.deepEqual(Object.keys(components).sort(), [
+    "Bars",
     "Field",
     "Formula",
     "TextBlock",
