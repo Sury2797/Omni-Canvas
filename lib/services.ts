@@ -688,7 +688,7 @@ export function createServices(
 
 export function localServices() {
   mkdirSync(".data", { recursive: true });
-  const db = new DatabaseSync(".data/services.db");
+  const db = new DatabaseSync(process.env.OMNI_SERVICES_DB || ".data/services.db");
   return createServices(db, {
     key: process.env.MONID_API_KEY ?? "",
     maxUSD: process.env.MONID_MAX_USD ?? "0",
