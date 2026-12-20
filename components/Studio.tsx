@@ -1,4 +1,5 @@
 "use client";
+import {useAir} from "./Air";
 import { get, set } from "idb-keyval";
 import { Download, RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -19,6 +20,7 @@ const defaults = {
 };
 
 export default function Studio({ item, patch }: Host) {
+  const colors=useAir();
   const d = item.data,
     canvas = useRef<HTMLCanvasElement>(null),
     graph = useRef<HTMLCanvasElement>(null);
@@ -33,8 +35,8 @@ export default function Studio({ item, patch }: Host) {
     family = String(d.family || "Geist Variable"),
     width = 1280,
     height = d.square ? 1280 : 720;
-  const color = String(d.color || "#f0fff9"),
-    background = String(d.background || "#144f46");
+  const color = String(d.color || "#ffffff"),
+    background = String(d.background || "#1934df");
   const settings = { ...defaults, ...d } as typeof defaults;
   const { exposure, contrast, saturation, midpoint, scale, size, weight, y } =
     settings;
@@ -151,11 +153,12 @@ export default function Studio({ item, patch }: Host) {
       ]++;
     const peak = Math.max(...bins) || 1;
     hist.clearRect(0, 0, 256, 52);
-    hist.fillStyle = "#a2cc16";
+    hist.fillStyle = colors.link;
     bins.forEach((n, i) =>
       hist.fillRect(i * 2, 52, 2, -52 * Math.sqrt(n / peak)),
     );
   }, [
+    colors,
     ready,
     source,
     imageId,
@@ -328,11 +331,11 @@ export default function Studio({ item, patch }: Host) {
             borderRadius: 10,
             border:
               exportState === "failed"
-                ? "1px solid color-mix(in srgb, #e57640 45%, var(--line))"
+                ? "1px solid color-mix(in srgb, var(--bad) 45%, var(--line))"
                 : "1px solid var(--line)",
             background:
               exportState === "failed"
-                ? "color-mix(in srgb, #e57640 10%, var(--soft))"
+                ? "color-mix(in srgb, var(--bad) 10%, var(--soft))"
                 : "var(--soft)",
             fontSize: 12.5,
           }}
@@ -343,7 +346,7 @@ export default function Studio({ item, patch }: Host) {
               size={14}
               color="var(--accent)"
               doneColor="var(--accent)"
-              errorColor="#e57640"
+              errorColor="var(--bad)"
               strike={false}
             />
           ) : null}
