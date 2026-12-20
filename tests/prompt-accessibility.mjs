@@ -36,7 +36,9 @@ try {
   assert.equal(await page.locator(".pb-shell [role=listbox]").count(), 0);
 
   await command.fill("/");
-  const menu = page.getByRole("listbox", { name: "Commands" });
+  assert.equal(await page.getByRole("listbox").count(),0);
+  await command.fill("@");
+  const menu = page.getByRole("listbox", { name: "Sources" });
   await menu.waitFor();
   for (const [width, height] of [[390, 760], [844, 390], [320, 568]]) {
     await page.setViewportSize({ width, height });
@@ -60,7 +62,7 @@ try {
   }
   await command.press("Escape");
   assert.equal(await menu.count(), 0);
-  assert.equal(await command.inputValue(), "/");
+  assert.equal(await command.inputValue(), "@");
   assert.equal(await command.evaluate((el) => document.activeElement === el), true);
   await page.emulateMedia({ reducedMotion: "reduce" });
   assert.equal(await wave.evaluate((el) => getComputedStyle(el).animationName), "none");
