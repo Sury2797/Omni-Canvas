@@ -8,10 +8,8 @@ try {
   p.on("pageerror", (e) => errors.push(e.message));
   await p.goto(base, { timeout: 90000 });
   const b = (name) => p.getByRole("button", { name, exact: true });
-  await b("Local").click();
-  await b("Auto cloud").waitFor();
-  await p.screenshot({ path: "../qa/air/beta-routing.png" });
-  await b("Auto cloud").click();
+  await p.locator(".model-picker:visible").first().click();
+  await p.locator(".model-option").filter({hasText:"Auto cloud"}).first().click();
   let count = 0;
   await p.route("**/api/generate", async (route) => {
     count++;
