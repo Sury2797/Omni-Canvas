@@ -303,11 +303,13 @@ function Btn({
     </WarmTooltip>
   );
 }
+import { guest } from "../lib/guest";
 const hosted=process.env.NEXT_PUBLIC_OMNI_HOSTED==="yes"
 const Access=dynamic(()=>import("../components/Access"),{ssr:false})
 async function authHeaders(){return hosted?(await import("../lib/host")).headers():{}}
 export default function Page(){return hosted?<Access><Workspace/></Access>:<Workspace/>}
 function Workspace() {
+  const hosted=process.env.NEXT_PUBLIC_OMNI_HOSTED==="yes" && !guest.active;
   useEffect(() => {
     const viewport = window.visualViewport;
     if (!viewport) return;
@@ -688,6 +690,7 @@ function Workspace() {
   }
   async function discover() {
     showMenu("model");
+    if(guest.active){setModelInfo("Sign in to use AI models.");return}
     setModelInfo("Checking models…");
     try {
       const r = await (await fetch("/api/generate",{headers:await authHeaders()})).json();
@@ -739,6 +742,7 @@ function Workspace() {
   const [draftTarget, setDraftTarget] = useState<string>();
   const [draftMode, setDraftMode] = useState("");
   async function generate(text: string, p: Project, t: Tab, item?: Item) {
+    if(guest.active){notify("Sign in to generate with AI. Guest work is saved in this browser.");return}
     pending.current?.abort();
     const ctrl = new AbortController();
     pending.current = ctrl;
@@ -2997,6 +3001,7 @@ function Workspace() {
 const {error}=await (await import("../lib/host")).db().storage.from("omni-private").upload("backup-"+crypto.randomUUID()+".json",new Blob([projectExport(p)],{type:"application/json"}))
 setSave(error?"Backup failed":"Cloud backup saved")
 }}><AirIcon name="cloud-upload" />Back up workspace to private storage</button>}
+{guest.active&&<button className="settings-action" disabled={save==="Saving…"} onClick={()=>location.reload()}>Leave guest workspace</button>}
 {hosted&&<button className="settings-action" onClick={async()=>{await (await import("../lib/host")).db().auth.signOut();location.reload()}}><AirIcon name="log-out" />Sign out</button>}
                     <Recovery
                       project={p}

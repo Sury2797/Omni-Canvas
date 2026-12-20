@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 const zip = new JSZip();
 const files = [
   "README.md","ReactBits-LICENSE.md",
-  "package.json",
+  ".npmrc", "package.json",
   "package-lock.json",
   ".env.example",
   ".gitignore",
