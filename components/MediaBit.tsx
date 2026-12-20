@@ -1,4 +1,5 @@
 "use client";
+import {product,air} from "../lib/air";
 // Only locally decoded data URLs. Passing them to the image optimization service would expose private input.
 /* eslint-disable @next/next/no-img-element */
 import {
@@ -21,7 +22,7 @@ function titleCard(label: string, i: number) {
   canvas.width = 660;
   canvas.height = 540;
   const g = canvas.getContext("2d")!;
-  const hue = 159 + ((i * 37) % 140);
+  const hue = 211 + ((i * 9) % 28);
   const bg = g.createLinearGradient(0, 0, 640, 530);
   bg.addColorStop(0, "hsl(" + hue + " 40% 13%)");
   bg.addColorStop(1, "hsl(" + (hue + 54) + " 43% 29%)");
@@ -42,7 +43,7 @@ function titleCard(label: string, i: number) {
     g.lineWidth = 2;
     g.stroke();
   }
-  g.fillStyle = "#edfff8";
+  g.fillStyle = air("dark").ink;
   g.font = "500 33px Geist Variable, sans-serif";
   g.textAlign = "center";
   g.fillText(label, 330, 440, 575);
@@ -158,8 +159,8 @@ export function MediaBit({
       title,
       label: title,
       caption: title,
-      background: "#152027",
-      color: "#edfff8",
+      background: air("dark").surface,
+      color: air("dark").ink,
       width: 660,
       height: 540,
     }));
@@ -167,7 +168,7 @@ export function MediaBit({
     const download = () => {
       const a = document.createElement("a");
       a.href = src;
-      a.download = photos.length ? "OMNI.webp" : "OMNI.png";
+      a.download = photos.length ? product+".webp" : product+".png";
       a.click();
     };
     const single = {
@@ -191,7 +192,7 @@ export function MediaBit({
           miniAvatarUrl: src,
           name: labels[0],
           title: alt,
-          handle: "OMNI",
+          handle: product,
           status: "Local",
           contactText: "Download",
           onContactClick: download,
@@ -206,7 +207,7 @@ export function MediaBit({
           children: <img alt={alt} src={src} />,
         };
       case "Lanyard":
-        return { frontImage: src, backImage: images[1], strapColor: "#62e7c2" };
+        return { frontImage: src, backImage: images[1], strapColor: air().action };
       case "TiltedCard":
         return {
           ...single,
@@ -298,7 +299,7 @@ export function MediaBit({
         ) : photos.length ? (
           <img src={photos[0].image} alt={photos[0].title} />
         ) : (
-          <span className="px-4 py-3 text-center text-[15px] font-medium tracking-tight text-[#edfff8]">
+          <span className="px-4 py-3 text-center text-[15px] font-medium tracking-tight text-[var(--ink)]">
             {labels[0]}
           </span>
         )}
@@ -329,7 +330,7 @@ export function MediaBit({
           <small
             role="alert"
             className="w-full text-center font-medium"
-            style={{ color: "#ffa095" }}
+            style={{ color: "var(--bad)" }}
           >
             {message}
           </small>
@@ -338,7 +339,7 @@ export function MediaBit({
             <StatusMark
               status="running"
               size={14}
-              color="#76efcc"
+              color="var(--link)"
               fontSize={12}
               label="Reading…"
             />
@@ -352,8 +353,8 @@ export function MediaBit({
             <StatusMark
               status="done"
               size={13}
-              color="#76efcc"
-              doneColor="#76efcc"
+              color="var(--link)"
+              doneColor="var(--ok)"
               strike={false}
               fontSize={12}
               label="Saved on device"
