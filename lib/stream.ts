@@ -3,10 +3,25 @@ export async function collect(
   response: Response,
   signal: AbortSignal,
   progress: (partial: string) => void,
-  route?: (name: string) => void,
+  route?: (name: string, repair?: boolean) => void,
 ) {
-  if (!response.ok || !response.body)
-    throw Error("Model unavailable. Check model settings or switch to Local.");
+  if (!response.ok || !response.body) {
+    if (response.status === 403)
+      throw Error(
+        "Generation is unavailable for this session. Check access or sign in again.",
+      );
+    if (response.status === 429)
+      throw Error("Request limit reached. Wait a minute and retry.");
+    if (response.status === 413)
+      throw Error(
+        "The request or selected tool is too large. Shorten it and retry.",
+      );
+    if (response.status === 400)
+      throw Error("Check the length of your request and selected tool.");
+    throw Error(
+      "Model unavailable. Choose another model or check server settings.",
+    );
+  }
   if (response.headers.get("X-Omni-Stream") === "cloud")
     return collectCloud(response, signal, progress, route);
   let result = "",
@@ -98,7 +113,7 @@ async function collectCloud(
   response: Response,
   signal: AbortSignal,
   progress: (partial: string) => void,
-  route?: (name: string) => void,
+  route?: (name: string, repair?: boolean) => void,
 ) {
   const reader = response
     .body!.pipeThrough(new TextDecoderStream())
@@ -113,6 +128,8 @@ async function collectCloud(
       const { value, done } = await reader.read();
       if (done) break;
       buffer += value;
+      if (buffer.length > 200000)
+        throw Error("Response exceeded the size limit.");
       const lines = buffer.split("\n");
       buffer = lines.pop() || "";
       for (const line of lines) {
@@ -123,22 +140,45 @@ async function collectCloud(
           return { code: result.trim(), usage, provider };
         }
         const event = JSON.parse(data);
-        if (event.error)
+        if (event.error) {
+          const reasons = new Map([
+            [
+              "quota",
+              "The provider is rate limited. Wait a minute or choose a different model.",
+            ],
+            [
+              "access",
+              "The provider denied access. Check model settings or choose another provider.",
+            ],
+            [
+              "invalid",
+              "I couldn’t verify this layout. Your work is unchanged. Try a simpler request or a different model.",
+            ],
+            ["refused", "The model declined this request. Try rephrasing it."],
+            [
+              "unavailable",
+              "The selected provider is unavailable. Try another model.",
+            ],
+          ]);
           throw Error(
-            "No cloud route completed. Check keys and quotas or switch to Local.",
+            reasons.get(event.error) ||
+              "The connection ended early. Your work is unchanged. Retry the request.",
           );
+        }
         if (event.omniRoute) {
           provider = event.omniRoute;
           result = "";
-          usage = 0;
-          route?.(provider);
+          route?.(provider, !!event.repair);
         }
         const text = event.choices?.[0]?.delta?.content;
         if (text) {
+          if (typeof text !== "string" || result.length + text.length > 20000)
+            throw Error("Invalid model output.");
           result += text;
           progress(result);
         }
-        if (event.usage) usage = event.usage.total_tokens;
+        if (Number.isSafeInteger(event.usage?.total_tokens))
+          usage += event.usage.total_tokens;
       }
     }
     throw Error("Cloud stream interrupted. Retry the request.");
