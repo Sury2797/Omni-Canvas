@@ -150,47 +150,6 @@
 .utilities .ghost {
   color: var(--ink);
 }
-@media (min-width: 1100px) and (min-height: 640px) {
-  .workspace:not(.empty) .top {
-    height: 104px;
-    align-items: flex-start;
-    padding-top: 12px;
-  }
-  .workspace:not(.empty) .tabs {
-    position: absolute;
-    left: 2.5vw;
-    right: 2.5vw;
-    top: 56px;
-    padding: 0;
-  }
-  .workspace:not(.empty) .project {
-    max-width: calc(50% - 170px);
-  }
-  .workspace:not(.empty) .canvas-actions {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    z-index: 8;
-  }
-  .canvas-actions :is(.rail, .modes, .view-actions) {
-    position: absolute;
-    pointer-events: auto;
-  }
-  .modes {
-    top: 12px;
-  }
-  .rail {
-    left: 20px;
-    bottom: 18px;
-  }
-  .view-actions {
-    right: 20px;
-    bottom: 18px;
-  }
-  .workspace:not(.empty) .dock {
-    width: min(790px, calc(100% - 562px));
-  }
-}
 .workspace .dock {
   --entry-width: clamp(580px, 61vw, 900px);
 }
@@ -905,6 +864,30 @@ svg.air-icon {
 .workspace .stream {
   border-color: var(--rim);
 }
+.workspace .model-notice {font-size:12px;color:var(--muted);}
+.workspace .stream > div {flex:1;min-width:0}
+.stream-progress {display:flex;align-items:center;gap:10px;margin-block:10px;}
+.stream-progress small {color:var(--muted);font-variant-numeric:tabular-nums;}
+.stream-progress progress {flex:1;min-width:0;width:0;height:5px;appearance:none;border:none;background:var(--soft);border-radius:8px;overflow:hidden;accent-color:var(--link);}
+.stream-progress progress::-webkit-progress-bar{background:var(--soft)}
+.stream-progress progress::-webkit-progress-value{background:var(--link);border-radius:8px;}
+.stream-progress progress::-moz-progress-bar{background:var(--link);border-radius:8px;}
+@media(prefers-reduced-motion:no-preference){.stream-progress progress::-webkit-progress-value{transition:width 200ms ease-out;}}
+.workspace .stream-copy,.workspace .answer-body {white-space:pre-wrap;line-height:1.55;overflow-wrap:anywhere;min-width:0;}
+.workspace .answer-body {flex:1}
+.workspace .answer-bar {align-items:flex-start;max-height:min(38dvh,340px);}
+.workspace .reply-options {display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;}
+.workspace .reply-options button {min-height:40px;padding:7px 13px;font-weight:500;white-space:normal;text-align:left;max-width:100%;overflow-wrap:anywhere;}
+.workspace .reply-options button:is(:hover,:focus-visible){border-color:var(--link);}
+.workspace .stream-copy {margin-top:8px;}
+.workspace .stream-copy::after {content:"";display:inline-block;width:2px;height:1em;background:var(--link);vertical-align:text-bottom;margin-left:3px}
+@media(prefers-reduced-motion:no-preference){
+ .workspace .stream-copy::after {animation:write-cursor 800ms alternate infinite;}
+ .workspace .reply-options {animation:answer-arrival 180ms ease-out;}
+}
+@keyframes write-cursor {to {opacity:.25}}
+@keyframes answer-arrival {from {opacity:.2;transform:translateY(4px)}}
+@media(max-width:560px){.workspace .model-notice{display:none}.workspace .reply-options button{min-height:44px}.workspace .answer-bar{gap:4px;}}
 .workspace .stream .draft-fields {
   padding: 4px 5px;
 }
@@ -989,4 +972,139 @@ svg.air-icon {
   z-index: 2;
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-pop);
+}
+
+/* Keep incremental previews out of the canvas sizing calculation. */
+.workspace:not(.empty) .dock > :is(.stream,.answer-bar) {
+  position:absolute;
+  bottom:100%;
+  left:50%;
+  transform:translateX(-50%);
+  max-height:min(42dvh,340px);
+  overflow:auto;
+  z-index:2;
+}
+@media(min-width:721px) and (max-height:760px){
+  .workspace:not(.empty) .dock{padding-block:3px max(9px,env(safe-area-inset-bottom))}
+  .workspace:not(.empty) .air-orbit{width:28px;margin-bottom:4px}
+  .workspace:not(.empty) .omni-prompt > [role="presentation"]{padding:9px 14px 8px;gap:6px}
+  .workspace:not(.empty) .omni-prompt textarea + div{padding-top:5px}
+  .workspace:not(.empty) .omni-prompt textarea[aria-label="Command"]{font-size:16px;max-height:16dvh;overflow:auto!important}
+}
+@media(min-width:901px) and (max-height:639px){
+  .workspace:not(.empty) .top{min-height:46px;padding-inline:16px}
+  .workspace:not(.empty) .canvas-actions{min-height:44px;padding:0 16px 4px}
+  .workspace:not(.empty) .canvas-actions :is(.rail,.view-actions,.modes){padding:1px}
+  .workspace:not(.empty) .dock{width:min(660px,calc(100% - 36px))}
+}
+@media(min-width:721px) and (min-height:501px){
+  .workspace:not(.empty) .plane:has(.world.refit:not([hidden])){container-type:size}
+  .workspace:not(.empty) .plane .world.refit:not([hidden]) > article{
+    max-width:calc(100cqw - 24px);
+    max-height:calc(100cqh - 24px);
+    min-height:0;
+  }
+}
+/* A single continuous canvas under the floating controls. */
+.workspace:not(.empty,.present) .workspace-body {
+  background-image: radial-gradient(var(--grid) 1px, transparent 1.25px);
+}
+.workspace .plane { background-image:none }
+.canvas-tab { display:flex; align-items:center; flex:none }
+.canvas-tab:has(.tab-close) [role=tab].ghost { padding-inline:9px 5px }
+.canvas-tab .tab-close { width:30px;height:32px;padding:0;color:var(--muted) }
+.canvas-tab .tab-close svg { width:15px }
+.canvas-tab .tab-close:hover,.handle-actions > :last-child button:hover {
+  background:color-mix(in srgb,var(--bad) 10%,transparent);color:var(--bad)
+}
+.workspace:not(.empty,.present) .canvas-actions {
+  position:absolute;inset:0;pointer-events:none;z-index:8;padding:0;
+}
+.workspace:not(.empty) .canvas-actions :is(.rail,.view-actions,.modes) {
+  position:absolute;pointer-events:auto;background:var(--base-glass);
+  box-shadow:var(--shadow);border:1px solid var(--line);backdrop-filter:blur(16px);
+}
+.workspace .canvas-actions .modes { top:8px;left:50%;transform:translateX(-50%) }
+.workspace .rail { left:14px }
+.workspace .view-actions { right:14px }
+.workspace .canvas-actions :is(.rail,.view-actions) { bottom:max(12px,env(safe-area-inset-bottom)) }
+.workspace:not(.empty) .dock { padding-top:2px;padding-bottom:max(12px,env(safe-area-inset-bottom)) }
+.workspace .chat-toggle {
+  border-radius:50%;width:36px;height:36px;padding:0;margin-bottom:4px;
+  background:var(--surface);box-shadow:var(--shadow);color:var(--link);
+  transition:transform .2s,background .2s;
+}
+.workspace .chat-toggle:hover {transform:translateY(-2px)}
+.workspace .chat-toggle:active {transform:scale(.93)}
+.workspace .dock[data-folded=true] .chat-toggle {width:46px;height:46px;margin:0;background:var(--action);color:var(--on-action)}
+.workspace .dock[data-folded=true] .composer {position:absolute;bottom:12px;pointer-events:none;visibility:hidden;opacity:0;transform:scale(.08);transition:transform .26s ease-in,opacity .2s,visibility 0s .26s}
+.workspace .dock .composer {transform-origin:50% 100%;transition:transform .32s cubic-bezier(.2,.8,.2,1),opacity .2s}
+@media(min-width:1100px) {
+  .workspace:not(.empty) .project {max-width:calc(50% - 170px)}
+  .workspace:not(.empty) .top {height:86px;min-height:86px;align-items:flex-start;padding:7px 18px 0}
+  .workspace:not(.empty) .tabs {position:absolute;left:16px;right:16px;top:43px;padding:0}
+
+  .workspace:not(.empty) .dock {width:min(790px,calc(100% - 590px))}
+}
+@media(max-width:1099px) {
+  .workspace:not(.empty,.present) .plane {margin-top:50px}
+  .workspace:not(.empty) .canvas-actions .modes {top:65px}
+  .workspace:not(.empty) .dock[data-folded=false] {margin-bottom:52px}
+  .workspace .rail {left:6px}
+  .workspace .view-actions {right:6px}
+}
+@media(max-width:720px) {
+  .workspace:not(.empty) .canvas-actions .modes {top:99px}
+  .workspace:not(.empty) .top {min-height:86px}
+  .workspace:not(.empty) .dock[data-folded=true] .chat-toggle {width:40px;height:40px}
+  .workspace .canvas-actions :is(.rail,.view-actions) {bottom:max(10px,env(safe-area-inset-bottom))}
+  .workspace .handle-actions .icon {width:30px}
+}
+@media(max-width:1099px) and (min-width:721px) {
+  .workspace:not(.empty) .dock[data-folded=true] {margin-bottom:50px}
+}
+:root[style*="--air-height"] .workspace:not(.empty) .canvas-actions {display:none}
+:root[style*="--air-height"] .workspace:not(.empty) :is(.plane,.dock[data-folded]) {margin-block:0}
+@media(prefers-reduced-motion:reduce){
+  .workspace .dock .composer,.workspace .chat-toggle{transition:none}
+}
+
+@media(max-width:720px) and (max-height:650px), (max-height:500px) {
+  .workspace:not(.empty) .dock[data-folded=false] {padding-bottom:6px}
+  .workspace:not(.empty) .omni-prompt > [role="presentation"] {padding:7px 10px;gap:3px}
+  .workspace:not(.empty) .omni-prompt textarea + div {padding-top:3px}
+  .workspace:not(.empty) .dock[data-folded=false] .chat-toggle {min-height:30px;height:30px;margin-bottom:2px}
+  .workspace:not(.empty) .refit article {min-height:0}
+}
+@media(max-height:500px) and (min-width:721px) {
+  .workspace:not(.empty,.present) .plane {margin-top:0}
+  .workspace:not(.empty) .canvas-actions .modes {top:5px}
+  .workspace:not(.empty) .top {min-height:48px}
+  .workspace:not(.empty) .tabs {max-width:calc(50vw - 110px)}
+  .workspace:not(.empty) .project.ghost {max-width:44px;overflow:hidden}
+  .workspace:not(.empty) .project .brand {font-size:0}
+  .workspace:not(.empty) .project .project-label {display:none}
+}
+@media(prefers-reduced-motion:reduce) {
+  .workspace .dock[data-folded=true] .composer {transition:none}
+}
+
+@media(max-height:610px), (max-width:345px) {
+  .workspace .refit article:has(.calc) .handle {padding-block:1px}
+  .workspace .refit article:has(.calc) .content {padding:4px 10px}
+  .workspace .refit .calc {gap:3px}
+  .workspace .refit .calc output {font-size:24px;padding:3px 10px}
+  .workspace .refit .calc .operands :is(input,select) {height:38px;min-height:38px}
+  .workspace .refit .calc > .row button {min-height:30px;height:30px}
+}
+
+.canvas-tab .tab-number {display:none}
+@media(max-width:386px) {
+  .tabs .canvas-tab [role=tab]:has(.tab-number) {
+    min-width:30px;padding:0 5px;justify-content:center
+  }
+  .canvas-tab [role=tab]:has(.tab-number) span:first-of-type {display:none}
+  .canvas-tab .tab-number {display:inline}
+  .tabs .canvas-tab .tab-close {width:28px;min-width:28px}
+  .workspace .tabs [role=tablist] {gap:1px}
 }
