@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 const zip = new JSZip();
 const files = [
   "README.md","ReactBits-LICENSE.md",
-  "package.json",
+  ".npmrc", "package.json",
   "package-lock.json",
   ".env.example",
   ".gitignore",
@@ -42,7 +42,7 @@ const bytes = await zip.generateAsync({
 const verified = await JSZip.loadAsync(bytes, { checkCRC32: true });
 assert.deepEqual(Object.keys(verified.files).sort(), files);
 await mkdir("../release", { recursive: true });
-await writeFile("../release/OmniCanvas-cloud-source.zip", bytes);
+await writeFile("../release/OmniCanvas-generative-source.zip", bytes);
 console.log(
   files.length,
   bytes.length,
