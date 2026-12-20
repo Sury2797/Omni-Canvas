@@ -1,0 +1,3101 @@
+"use client";
+import { useEffect, useLayoutEffect, useState, useRef, type PointerEvent as Point } from "react";
+import {
+  Mail,
+  Globe,
+  Plus,
+  Minus,
+  Hand,
+  MousePointer2,
+  Maximize,
+  Focus,
+  Undo2,
+  Redo2,
+  Activity,
+  FolderOpen,
+  Settings2,
+  Sun,
+  Moon,
+  SquarePen,
+  Table2,
+  FileInput,
+  Headphones,
+  Search,
+  Boxes,
+  Calculator,
+  ChevronDown,
+  ChevronRight,
+  X,
+  Check,
+  GripVertical,
+  Copy,
+  Layers,
+  Lock,
+  Unlock,
+  PanelTop,
+  Workflow,
+  MonitorPlay,
+  Pin,
+  Paperclip,
+  Image as Photo,
+  Code2,
+  ListChecks,
+  FileStack,
+  BriefcaseBusiness,
+  Plug,
+  LayoutGrid,
+  Ellipsis,
+  Download,
+  ClipboardList,
+  Trash2,
+} from "lucide-react";
+import { calculate, route } from "../lib/local";
+import PromptBar from "../components/bits/PromptBar";
+import StatusMark from "../components/bits/StatusMark";
+import LatticeLoader from "../components/bits/LatticeLoader";
+import WarmTooltip, { WarmTooltipGroup } from "../components/bits/WarmTooltip";
+import ThoughtLine from "../components/bits/ThoughtLine";
+const ContextMeter = dynamic(() => import("../components/bits/ContextMeter"));
+const SignalOrb = dynamic(() => import("../components/bits/SignalOrb"), {
+  ssr: false,
+});
+const SwipeToast = dynamic(() => import("../components/bits/SwipeToast"));
+const GradientText = dynamic(() => import("../components/bits/GradientText"));
+const SquishSwitch = dynamic(() => import("../components/bits/SquishSwitch"));
+const Counter = dynamic(() => import("../components/bits/Counter"));
+const SpecularButton = dynamic(
+  () => import("../components/bits/SpecularButton"),
+  { ssr: false },
+);
+import {
+  active,
+  selected,
+  tab,
+  makeItem,
+  loadProject,
+  saveProject,
+  uid,
+  limits,
+  download,
+  type Kind,
+  type Item,
+  type Project,
+  type Tab,
+  type Data,
+} from "../lib/workspace";
+import Tools, { Answer } from "../components/Tools";
+import dynamic from "next/dynamic";
+import { designedField, designProgram, requestedEffect } from "../lib/program";
+import {
+  previewFields,
+  readPending,
+  storePending,
+  resumeAnswers,
+  type PendingAnswers,
+} from "../lib/draft";
+const Ribbon = dynamic(() => import("../components/bits/Strands"), {
+  ssr: false,
+});
+const Artifacts = dynamic(() => import("../components/Artifacts"), {
+  ssr: false,
+});
+const DraftFields = dynamic(() =>
+  import("../components/Form").then((m) => m.DraftFields),
+);
+import { Recovery } from "../components/Recovery";
+import {
+  privateCopy,
+  duplicateTab,
+  restoreViews,
+  projectExport,
+} from "../lib/copy";
+import { Button } from "../components/Button";
+import {
+  formProgram,
+  mergeProgram,
+  readProgram,
+  cleanAnswers,
+  encode,
+  field,
+} from "../lib/program";
+import {
+  makeBoard,
+  boardCommand,
+  parseCSV,
+  type BoardData,
+} from "../lib/board";
+
+const icons = {
+  mail: Mail,
+  pages: Globe,
+  note: SquarePen,
+  checklist: ListChecks,
+  form: FileInput,
+  responses: ClipboardList,
+  table: Table2,
+  inventory: Boxes,
+  room: Headphones,
+  calculator: Calculator,
+  jobs: BriefcaseBusiness,
+  research: Search,
+  monid: Plug,
+  files: FileStack,
+  developer: Code2,
+  scene: Boxes,
+  studio: Photo,
+  chart: Activity,
+  remote: MonitorPlay,
+  generated: LayoutGrid,
+};
+const toolGroups: {
+  label: string;
+  items: { key: Kind; hint: string }[];
+}[] = [
+  {
+    label: "Build",
+    items: [
+      { key: "form", hint: "Fields, review, private share link" },
+      { key: "calculator", hint: "Local math with editable inputs" },
+      { key: "checklist", hint: "Markdown tasks with progress" },
+      { key: "note", hint: "Editable note and reader view" },
+    ],
+  },
+  {
+    label: "Data",
+    items: [
+      { key: "table", hint: "Rows, Kanban, filters, exports" },
+      { key: "inventory", hint: "Stock counts and reorder drafts" },
+      { key: "research", hint: "Compare public sources" },
+    ],
+  },
+  {
+    label: "Services",
+    items: [
+      { key: "jobs", hint: "Search remote listings" },
+      { key: "monid", hint: "Discover and inspect provider tools" },
+      { key: "mail", hint: "Import .eml files, draft replies" },
+      { key: "pages", hint: "Read and compare public pages" },
+    ],
+  },
+  {
+    label: "Media & Create",
+    items: [
+      { key: "room", hint: "Synced audio, queue, captions" },
+      { key: "studio", hint: "Image layers and PNG export" },
+      { key: "scene", hint: "Orbits and free-fall physics" },
+    ],
+  },
+  {
+    label: "Files & Code",
+    items: [
+      { key: "files", hint: "CSV union, PDF split, diff, ZIP" },
+      { key: "developer", hint: "JSON forms, OpenAPI, GitHub" },
+    ],
+  },
+];
+const bitsEnabled = process.env.NEXT_PUBLIC_OMNI_BITS !== "off";
+const availableTools = toolGroups.flatMap(({ items }) => items);
+const shortcuts = availableTools.map(({ key, hint }) => {
+  const Icon = icons[key];
+  return {
+    key,
+    name: "/" + key,
+    description: hint,
+    icon: <Icon aria-hidden="true" size={17} />,
+  };
+});
+type Drag = {
+  startX: number;
+  startY: number;
+  project: Project;
+  id?: string;
+  size?: boolean;
+};
+type Menu =
+  | "settings"
+  | "artifacts"
+  | "activity"
+  | "library"
+  | "tabs"
+  | "objects"
+  | "item"
+  | "model"
+  | "share"
+  | null;
+const formatTime = () =>
+  new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
+function Mark() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 48 48">
+      <g
+        transform="rotate(32 24 24)"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="6"
+      >
+        <ellipse cx="24" cy="24" rx="16.5" ry="20.5" />
+        <ellipse cx="24" cy="24" rx="6.5" ry="20.5" />
+      </g>
+    </svg>
+  );
+}
+const ribbonColorsDark = ["#a2cc16", "#cade9d", "#84a524"];
+const ribbonColorsLight = ["#6a8c12", "#b2ce64", "#90a874"];
+function WelcomeRibbon({ light }: { light: boolean }) {
+  const [enabled, show] = useState(false);
+  useEffect(() => {
+    const query = matchMedia(
+      "(min-width:760px) and (min-height:600px) and (prefers-reduced-motion:no-preference) and (forced-colors:none)",
+    );
+    const sync = () => show(query.matches && !document.hidden);
+    sync();
+    query.addEventListener("change", sync);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      query.removeEventListener("change", sync);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, []);
+  return enabled ? (
+    <div aria-hidden="true" className="omni-ribbon">
+      <Ribbon
+        colors={light ? ribbonColorsLight : ribbonColorsDark}
+        count={6}
+        maxDevicePixelRatio={1}
+        interactive={false}
+        speed={0.34}
+        lightMode={light}
+      />
+    </div>
+  ) : null;
+}
+
+// Each section follows the same tilted loop as the small workspace mark.
+const halo = (
+  <svg
+    aria-hidden="true"
+    className="halo"
+    viewBox="-130 -106 260 212"
+    fill="none"
+  >
+    <defs>
+      <linearGradient id="rim" x1=".1" y1=".1" x2=".75" y2=".95">
+        <stop stopColor="var(--pearl)" />
+        <stop offset=".24" stopColor="var(--strand)" />
+        <stop offset=".5" stopColor="var(--shadow-rim)" />
+        <stop offset=".74" stopColor="var(--accent)" />
+        <stop offset="1" stopColor="var(--pearl)" />
+      </linearGradient>
+    </defs>
+    <g transform="rotate(-26)" stroke="url(#rim)" strokeWidth="1.35">
+      {Array.from({ length: 96 }, (_, i) => {
+        const angle = (i * Math.PI) / 48;
+        const tilt = 48 * Math.sin(angle + 0.65);
+        return (
+          <ellipse
+            key={i}
+            rx={21 + 10 * Math.cos(2 * angle)}
+            ry={35}
+            transform={`translate(${(76 * Math.cos(angle)).toFixed(2)} ${(51 * Math.sin(angle)).toFixed(2)}) rotate(${tilt.toFixed(2)})`}
+          />
+        );
+      })}
+    </g>
+  </svg>
+);
+function Btn({
+  name,
+  onClick,
+  children,
+  pressed,
+  disabled,
+  className,
+  wrapClassName,
+  side = "bottom",
+}: {
+  name: string;
+  onClick: () => void;
+  children: React.ReactNode;
+  pressed?: boolean;
+  disabled?: boolean;
+  className?: string;
+  wrapClassName?: string;
+  side?: "top" | "bottom" | "left" | "right";
+}) {
+  const button = (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      className={
+        bitsEnabled
+          ? className
+          : [wrapClassName, className].filter(Boolean).join(" ") || undefined
+      }
+      title={bitsEnabled ? undefined : name}
+      aria-label={name}
+      aria-pressed={pressed}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      {children}
+    </Button>
+  );
+  if (!bitsEnabled) return button;
+  return (
+    <WarmTooltip
+      content={name}
+      side={side}
+      disabled={disabled}
+      surfaceColor="var(--surface)"
+      inkColor="var(--ink)"
+      className={wrapClassName}
+    >
+      {button}
+    </WarmTooltip>
+  );
+}
+export default function Page() {
+  const [project, setProject] = useState<Project>(),
+    live = useRef<Project | undefined>(undefined),
+    history = useRef<Project[]>([]),
+    redo = useRef<Project[]>([]);
+  const [mode, setMode] = useState("Work"),
+    [menu, setMenu] = useState<Menu>(null),
+    [pan, setPan] = useState(false),
+    [save, setSave] = useState("Opening…"),
+    [fault, setFault] = useState(""),
+    [focus, setFocus] = useState(""),
+    [fitItem, setFitItem] = useState(""),
+    [run, setRun] = useState(""),
+    [toast, notify] = useState("");
+  const [models, setModels] = useState<string[]>([]),
+    [modelInfo, setModelInfo] = useState(""),
+    [preview, setPreview] = useState("");
+  const [toolFilter, setToolFilter] = useState(""),
+    [objectFilter, setObjectFilter] = useState(""),
+    [confirmRemoveItem, setConfirmRemoveItem] = useState(false);
+  const [canUndo, setCanUndo] = useState(false),
+    [canRedo, setCanRedo] = useState(false);
+  const plane = useRef<HTMLDivElement>(null);
+  const pendingCaret = useRef<{
+    item: string;
+    field: string;
+    start: number | null;
+    end: number | null;
+  } | null>(null);
+  useLayoutEffect(() => {
+    const caret = pendingCaret.current;
+    if (!caret || run) return;
+    pendingCaret.current = null;
+    const article = document.querySelector(
+      `article[data-id="${CSS.escape(caret.item)}"]`,
+    );
+    if (!article || article.closest("[hidden]")) return;
+    // The lazy OpenUI renderer can mount after the frame that removes the draft.
+    const restore = () => {
+      if (document.activeElement !== document.body) {
+        observer.disconnect();
+        return;
+      }
+      const target = article.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+        `:is(input, textarea)[data-statement="${CSS.escape(caret.field)}"]`,
+      );
+      if (!target) return;
+      observer.disconnect();
+      target.focus({ preventScroll: true });
+      if (caret.start !== null && caret.end !== null && target.selectionStart != null)
+        target.setSelectionRange(caret.start, caret.end);
+    };
+    const observer = new MutationObserver(restore);
+    observer.observe(article, { childList: true, subtree: true });
+    restore();
+    return () => observer.disconnect();
+  }, [project, run]);
+  const drag = useRef<Drag | null>(null),
+    bar = useRef<HTMLTextAreaElement>(null),
+    space = useRef(false),
+    file = useRef<HTMLInputElement>(null),
+    pending = useRef<AbortController | null>(null),
+    drawerRef = useRef<HTMLElement>(null),
+    drawerTriggerRef = useRef<HTMLElement | null>(null),
+    restoreFocusRef = useRef(false),
+    prevMenuRef = useRef<Menu>(null);
+  function showMenu(next: Menu, restoreOnClose = false) {
+    if (next && !menu) {
+      drawerTriggerRef.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
+    }
+    if (!next) {
+      restoreFocusRef.current = restoreOnClose;
+      setToolFilter("");
+      setObjectFilter("");
+      setConfirmRemoveItem(false);
+    } else if (next !== menu) {
+      setToolFilter("");
+      setObjectFilter("");
+      setConfirmRemoveItem(false);
+    }
+    setMenu(next);
+  }
+  useEffect(() => {
+    if (menu) {
+      const raf = requestAnimationFrame(() => {
+        const panel = drawerRef.current;
+        if (!panel) return;
+        const preferred =
+          panel.querySelector<HTMLElement>(".confirm-row .ghost") ??
+          panel.querySelector<HTMLElement>(".drawer-search") ??
+          panel.querySelector<HTMLElement>(
+            "[data-drawer-close], button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled)",
+          );
+        preferred?.focus({ preventScroll: true });
+      });
+      prevMenuRef.current = menu;
+      return () => cancelAnimationFrame(raf);
+    }
+    if (!menu && prevMenuRef.current) {
+      if (
+        restoreFocusRef.current &&
+        drawerTriggerRef.current?.isConnected &&
+        (document.activeElement === document.body || !document.activeElement)
+      ) {
+        drawerTriggerRef.current.focus({ preventScroll: true });
+      }
+      restoreFocusRef.current = false;
+      drawerTriggerRef.current = null;
+    }
+    prevMenuRef.current = menu;
+  }, [menu]);
+  useEffect(() => {
+    let open = true;
+    loadProject()
+      .then((p) => {
+        if (open) {
+          live.current = p;
+          setProject(p);
+          setSave("Saved locally");
+        }
+      })
+      .catch(() =>
+        setFault(
+          "Storage unavailable. Enable site data to open this workspace.",
+        ),
+      );
+    return () => {
+      open = false;
+    };
+  }, []);
+  function commit(
+    p: Project,
+    remember = true,
+    event?: string,
+    previous?: Project,
+  ) {
+    const old = live.current!;
+    if (remember) {
+      history.current = [...history.current.slice(-39), previous || old];
+      redo.current = [];
+    }
+    const next = {
+      ...p,
+      rev: old.rev + 1,
+      activity: event
+        ? [formatTime() + " · " + event, ...p.activity].slice(0, 100)
+        : p.activity,
+    };
+    setCanUndo(!!history.current.length);
+    setCanRedo(!!redo.current.length);
+    live.current = next;
+    setProject(next);
+    setSave("Saving…");
+    saveProject(next, old.rev)
+      .then(() => {
+        if (live.current === next) setSave("Saved locally");
+      })
+      .catch((err) => {
+        setFault(err.message || "Unable to save. Download a backup.");
+        setSave("Unsaved");
+      });
+  }
+  function changeTab(
+    fn: (t: Tab) => Tab,
+    remember = true,
+    event?: string,
+    id?: string,
+  ) {
+    const p = live.current!;
+    commit(
+      {
+        ...p,
+        tabs: p.tabs.map((t) => (t.id === (id || p.active) ? fn(t) : t)),
+      },
+      remember,
+      event,
+    );
+  }
+  function edit(d: Partial<Tab>, remember = true) {
+    changeTab((t) => ({ ...t, ...d }), remember);
+  }
+  function patchItem(
+    id: string,
+    update: Partial<Item>,
+    remember = true,
+    tabId?: string,
+  ) {
+    changeTab(
+      (t) => ({
+        ...t,
+        items: t.items.map((i) =>
+          i.id === id ? { ...i, ...update, rev: i.rev + 1 } : i,
+        ),
+      }),
+      remember,
+      undefined,
+      tabId,
+    );
+  }
+  function answer(text: string) {
+    edit({ answer: text, draft: "" }, false);
+  }
+  function viewport() {
+    const el = plane.current!;
+    // On first insertion the centered prompt moves to the footer.
+    const empty = el.closest(".empty");
+    const reserve = empty
+      ? (empty.querySelector(".composer")?.clientHeight ?? 112) +
+        (empty.querySelector(".canvas-actions")?.clientHeight ?? 0) +
+        24
+      : 0;
+    return { w: el.clientWidth, h: Math.max(100, el.clientHeight - reserve) };
+  }
+  function add(
+    kind: Kind,
+    data: Data = {},
+    link?: string,
+    title?: string,
+    tabId?: string,
+  ) {
+    const p = live.current!,
+      t = p.tabs.find((o) => o.id === (tabId || p.active));
+    if (!t) return;
+    if (["inventory", "table"].includes(kind) && !data.board)
+      data = {
+        ...data,
+        board: makeBoard(
+          [],
+          "Manual entry",
+          kind === "inventory" ? "inventory" : "table",
+        ),
+      };
+    if (data.board && /kanban/i.test(String(data.query || "")))
+      data = { ...data, board: { ...data.board, mode: "kanban" } };
+    const item = makeItem(t, kind, data, link, title);
+    const { w, h } = viewport();
+    item.h = Math.min(item.h, Math.max(240, h - 24));
+    const z = clamp(Math.min(1, (w - 20) / item.w, (h - 20) / item.h), 0.15, 1);
+    setFitItem(!t.items.length && z < 0.9 ? item.id : "");
+    changeTab(
+      (a) => ({
+        ...a,
+        items: [...a.items, item],
+        selected: [item.id],
+        answer: undefined,
+        z,
+        x: Math.round(w / 2 - (item.x + item.w / 2) * z),
+        y: Math.round(h / 2 - (item.y + item.h / 2) * z),
+      }),
+      true,
+      "Added " + item.title,
+      t.id,
+    );
+    setFocus("");
+    showMenu(null);
+    setMode("Work");
+  }
+  function zoom(value?: number) {
+    const t = active(live.current!),
+      { w, h } = viewport();
+    setFitItem(!value && t.items.length === 1 ? t.items[0].id : "");
+    if (value) {
+      const z = clamp(value, 0.15, 2.5);
+      edit(
+        {
+          z,
+          x: w / 2 - ((w / 2 - t.x) * z) / t.z,
+          y: h / 2 - ((h / 2 - t.y) * z) / t.z,
+        },
+        false,
+      );
+      return;
+    }
+    const items = t.items;
+    if (!items.length) {
+      edit({ x: 0, y: 0, z: 1 }, false);
+      return;
+    }
+    const l = Math.min(...items.map((i) => i.x)),
+      top = Math.min(...items.map((i) => i.y)),
+      r = Math.max(...items.map((i) => i.x + i.w)),
+      b = Math.max(...items.map((i) => i.y + i.h));
+    const z = clamp(
+      Math.min(1, (w - 20) / (r - l), (h - 20) / (b - top)),
+      0.15,
+      1,
+    );
+    edit({ z, x: (w - (r + l) * z) / 2, y: (h - (b + top) * z) / 2 }, false);
+  }
+  function undo(forward = false) {
+    const src = forward ? redo : history,
+      dst = forward ? history : redo,
+      p = src.current.pop(),
+      cur = live.current!;
+    if (!p) return;
+    dst.current.push(cur);
+    commit(
+      { ...restoreViews(cur, p), theme: p.theme, name: p.name },
+      false,
+      forward ? "Redid workspace edit" : "Undid workspace edit",
+    );
+    setFocus("");
+    showMenu(null);
+  }
+  function switchTab(id: string) {
+    commit({ ...live.current!, active: id }, false);
+    setMode("Work");
+    showMenu(null);
+    setFocus("");
+  }
+  function newTab(copy = false) {
+    const p = live.current!,
+      old = active(p),
+      n = copy ? duplicateTab(old) : tab(p.tabs.length + 1);
+
+    commit({ ...p, active: n.id, tabs: [...p.tabs, n] });
+    showMenu(null);
+    setFocus("");
+    setMode("Work");
+  }
+  function closeItem() {
+    const t = active(live.current!),
+      s = selected(t);
+    if (!s) return;
+    edit({
+      items: t.items.filter((i) => i.id !== s.id && i.source !== s.id),
+      selected: [],
+    });
+    setFocus("");
+    showMenu(null);
+  }
+  function copyItem(s: Item) {
+    if (s.kind === "chart" && s.source) {
+      const src = active(live.current!).items.find((i) => i.id === s.source);
+      if (src)
+        add("table", privateCopy(src.data), undefined, "Chart data copy");
+      return;
+    }
+    add(
+      s.kind,
+      privateCopy(s.data),
+      ["responses", "remote"].includes(s.kind) ? s.source : undefined,
+      s.title +
+        (["responses", "remote"].includes(s.kind) ? " linked copy" : " copy"),
+    );
+  }
+  async function discover() {
+    showMenu("model");
+    setModelInfo("Checking local models…");
+    try {
+      const r = await (await fetch("/api/generate")).json();
+      setModels(r.models || []);
+      setModelInfo(
+        r.error ||
+          "Only your request and the selected form layout go to the local server. Answers and files stay private.",
+      );
+    } catch {
+      setModelInfo("Unable to check local models.");
+    }
+  }
+  function switchModel(model: string) {
+    pending.current?.abort();
+    setRun("");
+    setPreview("");
+    showMenu(null);
+    commit(
+      { ...live.current!, model },
+      false,
+      "Switched to " + model + " · no external calls replayed",
+    );
+  }
+  const draftValues = useRef<Record<string, string>>({});
+  const retry = useRef(new Map<string, PendingAnswers>());
+  const [runTab, setRunTab] = useState("");
+  const [draftMode, setDraftMode] = useState("");
+  async function generate(text: string, p: Project, t: Tab, item?: Item) {
+    pending.current?.abort();
+    const ctrl = new AbortController();
+    pending.current = ctrl;
+    const saved = retry.current.get(t.id) ?? readPending(p.id, t.id);
+    const draft: PendingAnswers = {
+      tab: t.id,
+      request: text,
+      schema: "",
+      values: {},
+    };
+    draftValues.current = {};
+    setRunTab(t.id);
+    function keepAnswers() {
+      if (
+        !item &&
+        pending.current === ctrl &&
+        Object.keys(draftValues.current).length
+      ) {
+        const checkpoint = { ...draft, values: draftValues.current };
+        retry.current.set(t.id, checkpoint);
+        storePending(p.id, t.id, checkpoint);
+      }
+    }
+    ctrl.signal.addEventListener("abort", keepAnswers, { once: true });
+    window.addEventListener("pagehide", keepAnswers);
+    setDraftMode(item ? "" : crypto.randomUUID());
+    let raf = 0,
+      latest = "";
+    const base = item
+      ? String(item.data.code || formProgram(String(item.data.query || "")))
+      : "";
+    const start = performance.now();
+    setRun("Waiting for " + p.model);
+    setPreview("");
+    edit({ draft: "", answer: undefined }, false);
+    try {
+      const { collect } = await import("../lib/stream");
+      const res = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, base, model: p.model }),
+        signal: ctrl.signal,
+      });
+      const result = await collect(res, ctrl.signal, (partial) => {
+        if (ctrl.signal.aborted || pending.current !== ctrl) return;
+        latest = partial;
+        if (!raf)
+          raf = requestAnimationFrame(() => {
+            raf = 0;
+            if (!ctrl.signal.aborted && pending.current === ctrl) {
+              setRun("Receiving · " + latest.length + " characters");
+              const schema = previewFields(latest);
+              if (schema !== draft.schema) {
+                draft.schema = schema;
+                draftValues.current = {
+                  ...resumeAnswers(saved, t.id, text, schema),
+                  ...draftValues.current,
+                };
+                setPreview(schema);
+              }
+            }
+          });
+      });
+      const current = live.current!,
+        tab = current.tabs.find((a) => a.id === t.id);
+      if (ctrl.signal.aborted || !tab || p.model !== current.model) return;
+      const code = mergeProgram(
+        base,
+        result.code,
+        item?.rev || 0,
+        item ? (tab.items.find((i) => i.id === item.id)?.rev ?? -1) : 0,
+      );
+      const blocks = readProgram(code),
+        first = blocks[0];
+      const formula = blocks.find((block) => block.type === "Formula");
+      const autoTitle = (
+        first.type === "TextBlock"
+          ? first.props.text
+          : formula
+            ? formula.props.label + " calculator"
+            : "Form · " + first.props.label
+      )
+        .trim()
+        .slice(0, 60);
+      if (item)
+        patchItem(
+          item.id,
+          {
+            ...(item.title === item.data.autoTitle && { title: autoTitle }),
+            data: {
+              ...item.data,
+              ...(item.title === item.data.autoTitle && { autoTitle }),
+              code,
+              values: cleanAnswers(
+                code,
+                (item.data.values || {}) as Record<string, string>,
+              ),
+            },
+          },
+          true,
+          t.id,
+        );
+      else if (
+        blocks.length === 1 &&
+        first.type === "TextBlock" &&
+        !first.props.effect
+      )
+        changeTab(
+          (a) => ({ ...a, answer: first.props.text }),
+          false,
+          undefined,
+          t.id,
+        );
+      else {
+        const field = document.activeElement;
+        const caret =
+          field instanceof HTMLInputElement ||
+          field instanceof HTMLTextAreaElement
+            ? {
+                id: field.dataset.statement,
+                start: field.selectionStart,
+                end: field.selectionEnd,
+                provisional: field.closest(".draft-fields"),
+              }
+            : undefined;
+        const values = {
+          ...resumeAnswers(saved, t.id, text, code),
+          ...resumeAnswers(
+            { ...draft, values: draftValues.current },
+            t.id,
+            text,
+            code,
+          ),
+        };
+        add(
+          "generated",
+          { code, autoTitle, values: cleanAnswers(code, values) },
+          undefined,
+          autoTitle,
+          t.id,
+        );
+        retry.current.delete(t.id);
+        storePending(p.id, t.id);
+        const added = live.current!.tabs.find((v) => v.id === t.id)
+          ?.selected[0];
+        if (
+          caret?.id &&
+          caret.provisional &&
+          added &&
+          Object.hasOwn(values, caret.id)
+        )
+          pendingCaret.current = {
+            item: added,
+            field: caret.id,
+            start: caret.start,
+            end: caret.end,
+          };
+      }
+      commit(
+        live.current!,
+        false,
+        p.model +
+          " · " +
+          Math.round(performance.now() - start) +
+          " ms · " +
+          (result.usage || "unreported") +
+          " tokens · local",
+      );
+    } catch (e) {
+      keepAnswers();
+      if (!ctrl.signal.aborted)
+        changeTab(
+          (a) => ({
+            ...a,
+            draft: a.draft || text,
+            answer:
+              e instanceof Error
+                ? e.message.slice(0, 180)
+                : "Unable to build tool.",
+          }),
+          false,
+          undefined,
+          t.id,
+        );
+    } finally {
+      ctrl.signal.removeEventListener("abort", keepAnswers);
+      window.removeEventListener("pagehide", keepAnswers);
+      cancelAnimationFrame(raf);
+      if (pending.current === ctrl) {
+        setRun("");
+        setPreview("");
+        pending.current = null;
+      }
+    }
+  }
+  function command(raw: string) {
+    const text = raw.trim();
+    if (!text) return;
+    const p = live.current!,
+      t = active(p),
+      s = selected(t),
+      n = calculate(text);
+    if (n) {
+      edit({ answer: String(n.value), calc: n, draft: "" }, false);
+      return;
+    }
+    if (/\b(saved (?:exports|files)|export history)\b/i.test(text)) {
+      edit({ draft: "" }, false);
+      showMenu("artifacts");
+      return;
+    }
+    const action = route(
+      text,
+      !!t.calc && (!s || t.answer === String(t.calc.value)),
+    );
+    if (action === "cancel") {
+      pending.current?.abort();
+      const running = !!pending.current;
+      setRun("");
+      setPreview("");
+      if (running)
+        edit(
+          {
+            answer: "Stopped generation. No draft was applied.",
+            draft:
+              t.draft && t.draft !== "cancel"
+                ? t.draft
+                : (retry.current.get(t.id)?.request ?? ""),
+          },
+          false,
+        );
+      else
+        answer(
+          "No generation is running. Use Stop on the service to stop waiting. Submitted actions stay recorded.",
+        );
+      return;
+    }
+    if (/\b(captcha|bypass)\b/i.test(text)) {
+      answer(
+        "Complete verification yourself on the original site, or choose an authorized export. No automation has run.",
+      );
+      return;
+    }
+    if (/\b(guarantee|perfectly accurate)\b/i.test(text)) {
+      answer(
+        "I can compare dated sources and flag conflicts. Coverage is limited to the sources that respond.",
+      );
+      return;
+    }
+    if (
+      /\b(subscription|account|private)\b.*\b(without|no) (credentials|permission|login)\b/i.test(
+        text,
+      )
+    ) {
+      answer(
+        "Use an authorized export or connect the account first. No account was read.",
+      );
+      return;
+    }
+    if (action === "restricted") {
+      answer(
+        "That action needs separate access and confirmation. Nothing was sent or changed.",
+      );
+      return;
+    }
+    if (
+      s?.kind === "room" &&
+      /\b(captions?|subtitles?|transcripts?|chapters?|lecture|course|timeline|interesting sections|highlights?|cooldown|dual.video|side.by.side|compare.*video|video comparison)\b/i.test(
+        text,
+      )
+    ) {
+      patchItem(s.id, { data: { ...s.data, query: text } });
+      answer(
+        /dual.video|side.by.side|compare.*video|video comparison/i.test(text)
+          ? "Select two local videos. Both start muted."
+          : /cooldown/i.test(text)
+            ? "Test the request limit before applying it."
+            : "Use an authorized caption file for this track. The timeline covers spoken content only.",
+      );
+      return;
+    }
+    if (/^undo\b/i.test(text)) {
+      undo();
+      return;
+    }
+    if (/^redo\b/i.test(text)) {
+      undo(true);
+      return;
+    }
+    if (/^(remember|forget)\b/i.test(text)) {
+      const memory = /^forget/i.test(text)
+        ? ""
+        : text.replace(/^remember (that )?/i, "");
+      commit({
+        ...p,
+        memory,
+        compact: memory ? /compact/i.test(memory) || p.compact : false,
+      });
+      answer(
+        memory
+          ? "Saved for this workspace."
+          : "Cleared the workspace preference.",
+      );
+      return;
+    }
+    if (
+      s &&
+      ["note", "checklist"].includes(s.kind) &&
+      /\b(tasks?|checklist|markdown|source|switch back)\b/i.test(text)
+    ) {
+      const mode =
+        /source|markdown|back/i.test(text) &&
+        !/into (?:a )?checklist/i.test(text)
+          ? "Source"
+          : "Tasks";
+      patchItem(s.id, { data: { ...s.data, mode } });
+      answer(
+        mode === "Tasks"
+          ? "Showing task controls for the same lines."
+          : "Showing Markdown source.",
+      );
+      return;
+    }
+    if (s && /\b(copy|duplicate)\b/i.test(text)) {
+      edit({ draft: "" }, false);
+      copyItem(s);
+      return;
+    }
+    if (/\b(darker|lighter|dark mode|light mode)\b/i.test(text)) {
+      if (t.selected.length > 1) {
+        answer("Select one tool to change its appearance.");
+        return;
+      }
+      const theme = /light/i.test(text) ? "light" : "dark";
+      if (s) patchItem(s.id, { theme });
+      else commit({ ...p, theme });
+      answer(
+        "Applied " + theme + " theme to " + (s?.title || "workspace") + ".",
+      );
+      return;
+    }
+    if (s?.data.original && /add|change|edit|remove|responses/i.test(text)) {
+      answer(
+        "Edit the values in place. To change field types, edit the original JSON.",
+      );
+      return;
+    }
+    if (s && ["note", "checklist"].includes(s.kind) && action === "form") {
+      const labels = String(s.data.body || "")
+        .split(/\r?\n/)
+        .map((l) => l.replace(/^[-*#\s]+/, "").trim())
+        .filter(Boolean);
+      if (!labels.length || labels.length > 40) {
+        answer("Choose a document with one to 40 field labels, one per line.");
+        return;
+      }
+      edit({ draft: "" }, false);
+      add(
+        "form",
+        {
+          code: encode(
+            labels.map((label, i) =>
+              field(
+                "line" + i,
+                label.slice(0, 160),
+                /email/i.test(label)
+                  ? "email"
+                  : /date/i.test(label)
+                    ? "date"
+                    : /amount|count|number/i.test(label)
+                      ? "number"
+                      : "text",
+              ),
+            ),
+          ),
+        },
+        s.id,
+        "Form from " + s.title,
+      );
+      return;
+    }
+    if (s && ["form", "generated"].includes(s.kind)) {
+      if (
+        /(?:question|field) (?:one|two|three|four|five|\d+) (?:to|into) (?:multiple choice|a choice)/i.test(
+          text,
+        )
+      ) {
+        const order = text.toLowerCase().match(/(?:question|field) (\w+)/)![1],
+          index =
+            Number(order) ||
+            ["", "one", "two", "three", "four", "five"].indexOf(order);
+        const list = readProgram(
+          String(s.data.code || formProgram(String(s.data.query || ""))),
+        );
+        const block = list.filter((b) => b.type === "Field")[index - 1];
+        if (!block || list.some((b) => b.type === "Formula")) {
+          answer("Check the question number and any dependent calculations.");
+          return;
+        }
+        const values = { ...(s.data.values || {}) } as Record<string, string>;
+        const options = [
+          ...new Set([values[block.id], "Yes", "No"].filter(Boolean)),
+        ].join("|");
+        if (options.length > 700) {
+          answer("Shorten the current answer before converting it.");
+          return;
+        }
+        block.props = {
+          ...block.props,
+          control: undefined,
+          kind: "choice",
+          options,
+        };
+        patchItem(s.id, { data: { ...s.data, code: encode(list) } });
+        answer(
+          "Changed question " + index + ". Edit the options under Fields.",
+        );
+        return;
+      }
+
+      const base = String(
+        s.data.code || formProgram(String(s.data.query || "")),
+      );
+      if (
+        /payment/i.test(text) &&
+        /^(add|include|draft)/i.test(text) &&
+        readProgram(base).length < 38
+      ) {
+        const list = readProgram(base);
+        if (!list.some((k) => k.id === "amount"))
+          patchItem(s.id, {
+            data: {
+              ...s.data,
+              code: encode([
+                ...list,
+                field("amount", "Amount requested · draft", "number"),
+                field("currency", "Currency code"),
+              ]),
+            },
+          });
+        answer(
+          "Draft only. Connect a merchant provider before collecting any payment. Never enter card details.",
+        );
+        return;
+      }
+      if (/payment/i.test(text)) {
+        answer(
+          "This form collects responses only. Payment processing requires a separate merchant account.",
+        );
+        return;
+      }
+      if (/responses|submissions/i.test(text)) {
+        edit({ draft: "" }, false);
+        add("responses", {}, s.id);
+        return;
+      }
+      if (/^add\b/i.test(text)) {
+        const extra = designedField(text, "f" + uid().slice(0, 8));
+        if (extra) {
+          const list = readProgram(base);
+          if (list.length >= 40) {
+            answer("This tool already has 40 blocks.");
+            return;
+          }
+          patchItem(s.id, {
+            data: { ...s.data, code: encode([...list, extra]) },
+          });
+          answer("Added " + extra.props.label + ". Existing answers retained.");
+          return;
+        }
+      }
+      const match = text.match(/add (?:a |an )?(.+?) (?:field|question)\b/i);
+      if (match) {
+        const label = match[1].slice(0, 110);
+        const list = readProgram(base);
+        if (list.length < 40) {
+          patchItem(s.id, {
+            data: {
+              ...s.data,
+              code: encode([
+                ...list,
+                field(
+                  "f" + uid().slice(0, 8),
+                  label,
+                  /email/i.test(label) ? "email" : "text",
+                  /required/i.test(label),
+                ),
+              ]),
+            },
+          });
+          answer("Field added. Existing answers retained.");
+        }
+        return;
+      }
+    }
+    if (
+      p.model === "Local" &&
+      /^(?:use|add|show|create|make|apply|render)\b/i.test(text)
+    ) {
+      const custom = designedField(text, "entry");
+      if (
+        custom &&
+        (!/\b(form|registration|application|survey)\b/i.test(text) ||
+          /react bits/i.test(text))
+      ) {
+        edit({ draft: "", answer: undefined }, false);
+        add(
+          "generated",
+          { code: encode([custom]) },
+          undefined,
+          custom.props.label,
+        );
+        return;
+      }
+      const effect = requestedEffect(text);
+      if (
+        effect &&
+        (text.match(/["“]([^"”]{1,100})["”]/) || /react bits/i.test(text))
+      ) {
+        const title = text.match(/["“]([^"”]{1,100})["”]/)?.[1] || effect;
+        edit({ draft: "", answer: undefined }, false);
+        add(
+          "generated",
+          { code: designProgram(effect, title) },
+          undefined,
+          title,
+        );
+        return;
+      }
+    }
+    if (s?.data.board) {
+      const response = boardCommand(s.data.board as BoardData, text);
+      if (response) {
+        if (response.data)
+          patchItem(s.id, { data: { ...s.data, board: response.data } });
+        answer(response.answer);
+        return;
+      }
+      if (/chart|graph/i.test(text)) {
+        edit({ draft: "" }, false);
+        add("chart", {}, s.id);
+        return;
+      }
+    }
+    if (
+      p.model !== "Local" &&
+      ["form", "unknown", "explain", "note", "checklist"].includes(action) &&
+      !/^why/i.test(text)
+    ) {
+      const target =
+        s &&
+        !s.data.original &&
+        ["generated", "form"].includes(s.kind) &&
+        /\b(this|here|update|change|add|edit|remove|modify)\b/i.test(text)
+          ? s
+          : undefined;
+      void generate(text, p, t, target);
+      return;
+    }
+    if (action === "explain") {
+      if (t.calc && /^why/i.test(text))
+        answer(
+          t.calc.parts?.[1] === "+" && Number(t.calc.parts[2]) === 0
+            ? "Adding zero leaves " + t.calc.value + " unchanged."
+            : t.calc.expression + " equals " + t.calc.value + ".",
+        );
+      else if (/\b(this|that|it)\b/i.test(text))
+        answer(
+          s
+            ? s.title +
+                " is a " +
+                limits[s.kind][0].toLowerCase() +
+                (s.source
+                  ? " linked to " +
+                    t.items.find((i) => i.id === s.source)?.title
+                  : " on " + t.title) +
+                "."
+            : "Select an item or attach a file so I know what you mean.",
+        );
+      else
+        answer(
+          "Choose a model for open-ended questions. Local mode handles calculations and your loaded data.",
+        );
+      return;
+    }
+    edit({ draft: "", answer: undefined }, false);
+    if (action === "cost") {
+      const controls = [
+        field("price", "Purchase price", "number", true),
+        field("monthly", "Monthly subscription", "number", true),
+        field("usage", "Monthly usage cost", "number", true),
+        field("months", "Months", "number", true),
+      ];
+      add(
+        "generated",
+        {
+          code: encode([
+            ...controls,
+            {
+              id: "total",
+              type: "Formula",
+              props: {
+                label: "Total cost",
+                expression: "price + months * (monthly + usage)",
+              },
+            },
+            {
+              id: "details",
+              type: "TextBlock",
+              props: {
+                text: "Use a single currency. Include delivery and tax in the price. Resale and financing are excluded.",
+              },
+            },
+          ]),
+          values: { months: "12", monthly: "0", usage: "0" },
+        },
+        undefined,
+        "Cost of ownership",
+      );
+      return;
+    }
+    if (action === "calculator") {
+      add(action, { expression: t.calc?.expression || "0+0" });
+      return;
+    }
+    if (action === "pin" && t.answer) {
+      add("note", { body: t.answer }, undefined, "Pinned answer");
+      return;
+    }
+    if (action === "unknown") {
+      answer(
+        "Try a calculation, a note or a table. Open the tools menu for more options.",
+      );
+      return;
+    }
+    add(action === "pin" ? "note" : action, { query: text });
+  }
+  function begin(e: Point, id?: string, size?: boolean) {
+    if (
+      (e.button !== 0 && e.button !== 1) ||
+      focus ||
+      mode === "Present" ||
+      plane.current?.querySelector(".refit:not([hidden])")?.clientWidth
+    )
+      return;
+    if ((e.target as HTMLElement).closest("button,input,textarea,select,a"))
+      return;
+    const p = live.current!,
+      t = active(p),
+      i = t.items.find((a) => a.id === id);
+    if (id && i?.locked) return;
+    if (id && e.shiftKey) {
+      edit(
+        {
+          selected: t.selected.includes(id)
+            ? t.selected.filter((v) => v !== id)
+            : [...t.selected, id],
+        },
+        false,
+      );
+      return;
+    }
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const target = pan || space.current ? undefined : id;
+    drag.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      id: target,
+      project: p,
+      size,
+    };
+  }
+  function moving(e: Point, finish = false) {
+    const d = drag.current;
+    if (!d) return;
+    const dx = e.clientX - d.startX,
+      dy = e.clientY - d.startY,
+      old = active(d.project),
+      id = d.id;
+    const ids = id ? (old.selected.includes(id) ? old.selected : [id]) : [];
+    const group = id ? old.items.find((i) => i.id === id)?.group : undefined;
+    const data = id
+      ? {
+          selected: ids,
+          items: old.items.map((i) =>
+            i.locked || !(ids.includes(i.id) || (group && group === i.group))
+              ? i
+              : d.size
+                ? {
+                    ...i,
+                    w: Math.max(280, i.w + dx / old.z),
+                    h: Math.max(170, i.h + dy / old.z),
+                  }
+                : { ...i, x: i.x + dx / old.z, y: i.y + dy / old.z },
+          ),
+        }
+      : {
+          x: old.x + dx,
+          y: old.y + dy,
+          selected: dx || dy ? old.selected : [],
+        };
+    const p = live.current!,
+      next = {
+        ...p,
+        tabs: p.tabs.map((t) => (t.id === old.id ? { ...t, ...data } : t)),
+      };
+    if (finish) {
+      drag.current = null;
+      commit(next, !!(id && (dx || dy)), undefined, d.project);
+    } else setProject(next);
+  }
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing) return;
+      if (e.key === "Escape") {
+        if (menu) {
+          showMenu(null, true);
+        } else {
+          setFocus("");
+          setMode("Work");
+        }
+        return;
+      }
+      if (menu || mode === "Present") return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        bar.current?.focus();
+        return;
+      }
+      if (
+        (e.target as HTMLElement)?.closest(
+          "input,textarea,select,[contenteditable]",
+        ) ||
+        !live.current
+      )
+        return;
+      if (e.code === "Space") {
+        space.current = true;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        undo(e.shiftKey);
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const tab = active(live.current);
+      if (e.key === "/" && !e.repeat) {
+        e.preventDefault();
+        showMenu("library");
+      }
+      if (e.key === "0" && tab.items.length && !focus) zoom();
+      if (e.key === "Delete" && selected(tab) && !e.repeat) {
+        showMenu("item");
+        setConfirmRemoveItem(true);
+      }
+    };
+    const release = (e: Event) => {
+      if (e instanceof KeyboardEvent && e.code !== "Space") return;
+      space.current = false;
+    };
+    window.addEventListener("keydown", key);
+    window.addEventListener("keyup", release);
+    window.addEventListener("blur", release);
+    return () => {
+      window.removeEventListener("keydown", key);
+      window.removeEventListener("keyup", release);
+      window.removeEventListener("blur", release);
+    };
+  });
+  useEffect(() => {
+    if (project?.active)
+      document
+        .getElementById("tab-" + project.active)
+        ?.scrollIntoView({ inline: "nearest", block: "nearest" });
+  }, [project?.active]);
+  useEffect(() => {
+    if (confirmRemoveItem)
+      drawerRef.current
+        ?.querySelector<HTMLButtonElement>(".confirm-row .ghost")
+        ?.focus();
+  }, [confirmRemoveItem]);
+  if (!project)
+    return (
+      <main className="boot">
+        <LatticeLoader
+          label={fault || "Opening workspace…"}
+          status={fault ? "error" : "working"}
+          errorLabel={fault}
+          pattern="orbit"
+          color="#a2cc16"
+        />
+      </main>
+    );
+  const p = project,
+    t = active(p),
+    s = selected(t),
+    streaming = !!run && runTab === t.id,
+    blank = !t.items.length,
+    light = p.theme === "light",
+    accentHex = light ? "#4d6b00" : "#a2cc16",
+    baseHex = light ? "#b6c2a2" : "#3a4526",
+    inkHex = light ? "#111812" : "#f4f8eb";
+  const saveTone =
+    save === "Saving…"
+      ? "accent"
+      : save === "Saved locally"
+        ? "ok"
+        : save === "Unsaved"
+          ? "bad"
+          : "muted";
+  const saveStatus =
+    save === "Saving…"
+      ? "running"
+      : save === "Saved locally"
+        ? "done"
+        : save === "Unsaved"
+          ? "failed"
+          : "pending";
+  const toggle = (m: Menu) => showMenu(menu === m ? null : m, menu === m);
+  const highlight =
+    focus || (mode === "Present" ? s?.id || t.items[0]?.id : "");
+  const modes = [
+    ["Work", PanelTop],
+    ["Wiring", Workflow],
+    ["Present", MonitorPlay],
+  ] as const;
+  const toolNeedle = toolFilter.trim().toLowerCase().replace(/^\//, "");
+  const filteredGroups = toolGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter(
+        ({ key, hint }) =>
+          !toolNeedle ||
+          key.includes(toolNeedle) ||
+          limits[key][0].toLowerCase().includes(toolNeedle) ||
+          hint.toLowerCase().includes(toolNeedle) ||
+          group.label.toLowerCase().includes(toolNeedle),
+      ),
+    }))
+    .filter((group) => group.items.length > 0);
+  const objectNeedle = objectFilter.trim().toLowerCase();
+  const filteredObjects = t.items.filter(
+    (i) =>
+      !objectNeedle ||
+      i.title.toLowerCase().includes(objectNeedle) ||
+      limits[i.kind][0].toLowerCase().includes(objectNeedle),
+  );
+  function trapDrawerTab(e: React.KeyboardEvent<HTMLElement>) {
+    if (
+      e.key === "Escape" &&
+      !e.defaultPrevented &&
+      !e.nativeEvent.isComposing
+    ) {
+      e.preventDefault();
+      e.stopPropagation();
+      showMenu(null, true);
+      return;
+    }
+    if (
+      menu === "library" &&
+      (e.key === "ArrowDown" || e.key === "ArrowUp") &&
+      (e.target as HTMLElement).closest(".tool-entry")
+    ) {
+      const entries = Array.from(
+        e.currentTarget.querySelectorAll<HTMLElement>(".tool-entry"),
+      );
+      const index = entries.indexOf(e.target as HTMLElement);
+      const next = index + (e.key === "ArrowDown" ? 1 : -1);
+      e.preventDefault();
+      (
+        entries[next] ??
+        e.currentTarget.querySelector<HTMLElement>(".drawer-search")
+      )?.focus();
+      return;
+    }
+    if (e.key !== "Tab") return;
+    const panel = drawerRef.current;
+    if (!panel) return;
+    const focusable = Array.from(
+      panel.querySelectorAll<HTMLElement>(
+        'a[href], button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])',
+      ),
+    ).filter((el) => el.offsetParent !== null);
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+  const welcome = blank && !streaming && t.answer === undefined;
+  const historyControls = (
+    <div className="history-actions row">
+      <Btn name="Undo" disabled={!canUndo} onClick={() => undo()}>
+        <Undo2 aria-hidden="true" />
+      </Btn>
+      <Btn name="Redo" disabled={!canRedo} onClick={() => undo(true)}>
+        <Redo2 aria-hidden="true" />
+      </Btn>
+    </div>
+  );
+  const workspaceNode = (
+    <main
+      data-theme={p.theme}
+      className={
+        "workspace " +
+        (p.compact ? "compact " : "") +
+        (blank ? "empty " : "") +
+        (highlight ? "focused " : "") +
+        (mode === "Present" ? "present" : "")
+      }
+    >
+      <div className="workspace-body" inert={!!menu}>
+        <header className="top">
+          <button
+            type="button"
+            className="project ghost"
+            aria-label={"OMNI · " + (p.name || "Workspace")}
+            aria-haspopup="dialog"
+            aria-expanded={menu === "tabs"}
+            onClick={() => toggle("tabs")}
+          >
+            <span className="brand row" aria-hidden="true">
+              <Mark />
+              <span>OMNI</span>
+            </span>
+            <span className="project-label">{p.name || "Workspace"}</span>
+            <ChevronDown aria-hidden="true" />
+          </button>
+          <div className="tabs">
+            <div
+              role="tablist"
+              aria-label="Canvas tabs"
+              onKeyDown={(e) => {
+                const tabs = Array.from(
+                  e.currentTarget.querySelectorAll<HTMLButtonElement>(
+                    '[role="tab"]',
+                  ),
+                );
+                const index = tabs.indexOf(e.target as HTMLButtonElement);
+                const next = {
+                  ArrowLeft: (index - 1 + tabs.length) % tabs.length,
+                  ArrowRight: (index + 1) % tabs.length,
+                  Home: 0,
+                  End: tabs.length - 1,
+                }[e.key];
+                if (next === undefined) return;
+                e.preventDefault();
+                tabs[next].focus();
+                switchTab(p.tabs[next].id);
+              }}
+            >
+              {p.tabs.map((tab, index) => (
+                <button
+                  type="button"
+                  role="tab"
+                  id={"tab-" + tab.id}
+                  aria-controls={"panel-" + tab.id}
+                  key={tab.id}
+                  aria-selected={tab.id === p.active}
+                  tabIndex={tab.id === p.active ? 0 : -1}
+                  className="ghost"
+                  title={tab.title || "Canvas " + (index + 1)}
+                  onClick={() => {
+                    if (tab.id !== p.active) switchTab(tab.id);
+                  }}
+                  onDoubleClick={() => toggle("tabs")}
+                >
+                  <PanelTop aria-hidden="true" />
+                  <span>{tab.title || "Canvas " + (index + 1)}</span>
+                </button>
+              ))}
+            </div>
+            <Btn name="New tab" onClick={() => newTab()}>
+              <Plus aria-hidden="true" />
+            </Btn>
+            {!blank && <div className="small-history">{historyControls}</div>}
+          </div>
+          <div className="row utilities">
+            <small className="saved" aria-live="polite" data-tone={saveTone}>
+              {bitsEnabled ? (
+                <StatusMark
+                  status={saveStatus}
+                  label={null}
+                  size={14}
+                  color="var(--muted)"
+                  doneColor="var(--accent)"
+                  errorColor="var(--bad)"
+                  strike={false}
+                />
+              ) : (
+                <Check aria-hidden="true" />
+              )}
+              {save}
+            </small>
+            <Btn name="Saved exports" onClick={() => toggle("artifacts")}>
+              <FolderOpen aria-hidden="true" />
+            </Btn>
+            <Btn name="Activity" onClick={() => toggle("activity")}>
+              <Activity aria-hidden="true" />
+            </Btn>
+            <Btn name="Settings" onClick={() => toggle("settings")}>
+              <Settings2 aria-hidden="true" />
+            </Btn>
+            <Btn
+              name="Toggle theme"
+              className="theme-toggle"
+              wrapClassName="theme-toggle"
+              onClick={() => commit({ ...p, theme: light ? "dark" : "light" })}
+            >
+              {light ? <Moon aria-hidden="true" /> : <Sun aria-hidden="true" />}
+            </Btn>
+          </div>
+        </header>
+        <div className="canvas-actions" inert={blank}>
+          <aside className="rail row" aria-label="Workspace tools">
+            <Btn
+              name="Select"
+              pressed={!pan}
+              side="bottom"
+              wrapClassName="rail-secondary"
+              onClick={() => setPan(false)}
+            >
+              <MousePointer2 aria-hidden="true" />
+            </Btn>
+            <Btn
+              name="Pan"
+              pressed={pan}
+              side="bottom"
+              wrapClassName="rail-secondary"
+              onClick={() => setPan(!pan)}
+            >
+              <Hand aria-hidden="true" />
+            </Btn>
+            <hr className="rail-divider rail-secondary" />
+            <Btn
+              name="Add tool"
+              pressed={menu === "library"}
+              side="bottom"
+              wrapClassName="rail-primary"
+              onClick={() => toggle("library")}
+            >
+              <LayoutGrid aria-hidden="true" />
+            </Btn>
+            <Btn
+              name="Objects"
+              pressed={menu === "objects"}
+              side="bottom"
+              wrapClassName="rail-primary"
+              onClick={() => toggle("objects")}
+            >
+              <Layers aria-hidden="true" />
+            </Btn>
+          </aside>
+          <nav className="modes" aria-label="Workspace mode">
+            {modes.map(([name, Icon]) => (
+              <button
+                type="button"
+                className="ghost"
+                key={name}
+                aria-label={name}
+                title={name}
+                aria-pressed={mode === name}
+                onClick={() => {
+                  setMode(name);
+                  setFocus("");
+                  if (name === "Wiring") requestAnimationFrame(() => zoom());
+                }}
+              >
+                <Icon aria-hidden="true" />
+                <span>{name}</span>
+              </button>
+            ))}
+          </nav>
+
+          <div className="view-actions row">
+            <div className="zoom-actions row">
+              <Btn
+                name="Zoom out"
+                wrapClassName="zoom-step"
+                side="bottom"
+                onClick={() => zoom(t.z / 1.2)}
+              >
+                <Minus aria-hidden="true" />
+              </Btn>
+              <button
+                type="button"
+                className="ghost percent"
+                aria-label="Reset zoom to 100%"
+                onClick={() => zoom(1)}
+              >
+                {Math.round(t.z * 100)}%
+              </button>
+              <Btn
+                name="Zoom in"
+                wrapClassName="zoom-step"
+                side="bottom"
+                onClick={() => zoom(t.z * 1.2)}
+              >
+                <Plus aria-hidden="true" />
+              </Btn>
+              <Btn name="Fit canvas" side="bottom" onClick={() => zoom()}>
+                <Maximize aria-hidden="true" />
+              </Btn>
+            </div>
+
+            {historyControls}
+          </div>
+        </div>
+        <div
+          ref={plane}
+          className={"plane " + (pan ? "pan" : "")}
+          style={{
+            backgroundPosition: t.x + "px " + t.y + "px",
+            backgroundSize: 24 * t.z + "px " + 24 * t.z + "px",
+          }}
+          onPointerDown={(e) => {
+            if (menu) showMenu(null);
+            if (e.target === e.currentTarget || pan || space.current) begin(e);
+          }}
+          onPointerMove={(e) => moving(e)}
+          onPointerUp={(e) => moving(e, true)}
+          onPointerCancel={() => {
+            drag.current = null;
+            setProject(live.current);
+          }}
+          onWheel={(e) => {
+            if (e.target === e.currentTarget && !highlight)
+              zoom(t.z * Math.exp(-e.deltaY * 0.001));
+          }}
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            const id = e.dataTransfer.getData("application/omni-remote");
+            if (t.items.some((i) => i.id === id && i.kind === "room"))
+              add("remote", {}, id);
+          }}
+        >
+          {p.tabs.map((a) => (
+            <div
+              key={a.id}
+              className={
+                a.items.length === 1 && fitItem === a.items[0].id && !highlight
+                  ? "world refit"
+                  : "world"
+              }
+              role="tabpanel"
+              id={"panel-" + a.id}
+              aria-labelledby={"tab-" + a.id}
+              hidden={a.id !== p.active}
+              style={{
+                transform: highlight
+                  ? "none"
+                  : "translate(" + a.x + "px," + a.y + "px) scale(" + a.z + ")",
+              }}
+            >
+              {mode === "Wiring" &&
+                a.items.map((i) => {
+                  const b = a.items.find((k) => k.id === i.source);
+                  return (
+                    b && (
+                      <svg className="wire" key={i.id} aria-hidden="true">
+                        <path
+                          d={
+                            "M" +
+                            (b.x + b.w) +
+                            " " +
+                            (b.y + b.h / 2) +
+                            " C " +
+                            (b.x + b.w + 52) +
+                            " " +
+                            (b.y + b.h / 2) +
+                            " " +
+                            (i.x - 52) +
+                            " " +
+                            (i.y + i.h / 2) +
+                            " " +
+                            i.x +
+                            " " +
+                            (i.y + i.h / 2)
+                          }
+                        />
+                      </svg>
+                    )
+                  );
+                })}
+              {a.items.map((i) => {
+                const Glyph = icons[i.kind],
+                  source = a.items.find((k) => k.id === i.source);
+                const chosen = a.selected.includes(i.id);
+                return (
+                  <article
+                    key={i.id}
+                    data-id={i.id}
+                    data-theme={i.theme || p.theme}
+                    hidden={!!highlight && highlight !== i.id}
+                    aria-label={i.title}
+                    className={chosen ? "chosen" : ""}
+                    style={{
+                      left: i.x,
+                      top: i.y,
+                      width: i.w,
+                      height: i.h,
+                      zIndex: chosen ? 3 : 1,
+                    }}
+                    onPointerDown={(e) => {
+                      if (
+                        !chosen &&
+                        (e.target as HTMLElement).closest(".content")
+                      )
+                        changeTab((o) => ({ ...o, selected: [i.id] }), false);
+                    }}
+                    onFocus={() => {
+                      if (!chosen && a.id === p.active)
+                        edit({ selected: [i.id] }, false);
+                    }}
+                  >
+                    <div
+                      className="handle"
+                      onPointerDown={(e) => begin(e, i.id)}
+                      onDoubleClick={() => setFocus(focus ? "" : i.id)}
+                    >
+                      <Glyph aria-hidden="true" />
+                      <b>{i.title}</b>
+                      {i.locked && (
+                        <span
+                          className="status-chip drawer-badge"
+                          data-tone="warn"
+                          aria-label="Locked"
+                        >
+                          <Lock aria-hidden="true" />
+                        </span>
+                      )}
+                      <div className="handle-actions row">
+                        <Btn
+                          name="Focus"
+                          pressed={focus === i.id}
+                          onClick={() => setFocus(focus ? "" : i.id)}
+                        >
+                          <Focus aria-hidden="true" />
+                        </Btn>
+                        <Btn
+                          name="Tool options"
+                          onClick={() => {
+                            edit({ selected: [i.id] }, false);
+                            toggle("item");
+                          }}
+                        >
+                          <Ellipsis aria-hidden="true" />
+                        </Btn>
+                      </div>
+                    </div>
+                    {mode === "Wiring" && (
+                      <div className="binding">
+                        {source
+                          ? "Linked to " + source.title
+                          : "Source · " + i.kind}{" "}
+                        · v{i.rev}
+                      </div>
+                    )}
+                    <div className="content">
+                      <Tools
+                        item={i}
+                        source={source}
+                        answer={answer}
+                        patch={(delta, linked) => {
+                          const id = linked ? i.source : i.id;
+                          const current = live.current?.tabs
+                            .find((o) => o.id === a.id)
+                            ?.items.find((o) => o.id === id);
+                          if (current)
+                            patchItem(
+                              current.id,
+                              { data: { ...current.data, ...delta } },
+                              true,
+                              a.id,
+                            );
+                        }}
+                        add={(kind, data, link, title) =>
+                          add(kind, data, link, title, a.id)
+                        }
+                      />
+                    </div>
+                    <div
+                      className="grip"
+                      aria-hidden="true"
+                      onPointerDown={(e) => begin(e, i.id, true)}
+                    >
+                      <GripVertical />
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+        {welcome && bitsEnabled && <WelcomeRibbon light={light} />}
+        {blank && (canUndo || canRedo) && historyControls}
+        <div className="dock">
+          {welcome && (
+            <div className="welcome">
+              {halo}
+              <h1 className="hero-title">
+                {bitsEnabled ? (
+                  <GradientText
+                    colors={
+                      light
+                        ? ["#101312", "#465139", "#101312"]
+                        : ["#ffffff", "#d5dfc9", "#ffffff"]
+                    }
+                    animationSpeed={9}
+                    variant="linear"
+                  >
+                    What will you build?
+                  </GradientText>
+                ) : (
+                  "What will you build?"
+                )}
+              </h1>
+            </div>
+          )}
+          {streaming && (
+            <div className="response row stream">
+              <div>
+                <div className="row stream-header">
+                  <StatusMark
+                    status="running"
+                    label={null}
+                    size={20}
+                    color="var(--accent)"
+                    strike={false}
+                  />
+                  <span role="status">
+                    <ThoughtLine
+                      label={
+                        preview
+                          ? "Building your tool"
+                          : "Generating with " + p.model
+                      }
+                      working
+                      steps={[]}
+                      glyph="none"
+                      showTimer={false}
+                    />
+                  </span>
+                  <small className="stream-meta">{run}</small>
+                </div>
+                {preview && (
+                  <DraftFields
+                    key={draftMode}
+                    answers={draftMode ? draftValues : undefined}
+                    code={preview}
+                  />
+                )}
+              </div>
+            </div>
+          )}
+          {t.answer !== undefined && (
+            <div
+              className="response row answer-bar"
+              role="status"
+              data-testid="answer"
+            >
+              <Answer text={t.answer} />
+              <div className="row answer-actions">
+                <Btn
+                  name="Pin answer"
+                  side="top"
+                  onClick={() => command("pin")}
+                >
+                  <Pin aria-hidden="true" />
+                </Btn>
+                <Btn
+                  name="Dismiss"
+                  side="top"
+                  onClick={() => edit({ answer: undefined }, false)}
+                >
+                  <X aria-hidden="true" />
+                </Btn>
+              </div>
+            </div>
+          )}
+          <div className="composer">
+            <input
+              ref={file}
+              type="file"
+              hidden
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                if (f && f.size < 2000000) {
+                  try {
+                    const body = await f.text();
+                    if (f.name.toLowerCase().endsWith(".csv"))
+                      add(
+                        "table",
+                        {
+                          board: parseCSV(
+                            body,
+                            f.name,
+                            /stock|inventory/i.test(body.split("\n")[0])
+                              ? "inventory"
+                              : "table",
+                          ),
+                        },
+                        undefined,
+                        f.name,
+                      );
+                    else add("note", { body }, undefined, f.name);
+                    notify("Imported " + f.name);
+                  } catch {
+                    answer("Unable to read this file. Check its format.");
+                  }
+                } else answer("Choose a text file under 2 MB.");
+                e.target.value = "";
+              }}
+              accept=".md,.txt,.json,.csv"
+            />
+            <PromptBar
+              editorRef={bar}
+              value={t.draft}
+              onValueChange={(draft) => edit({ draft }, false)}
+              placeholder={
+                s
+                  ? "Ask about " + s.title + "…"
+                  : "Ask OMNI, or type / for tools"
+              }
+              background={light ? "#ffffff" : "#17181b"}
+              color={light ? "#111812" : "#ffffff"}
+              menuBackground={light ? "#ffffff" : "#1b1c20"}
+              sparkColor="#a2cc16"
+              sparkBoost={1.5}
+              glowMode="always"
+              width={520}
+              radius={20}
+              squash={0.3}
+              className="omni-prompt"
+              busy={streaming}
+              onSend={command}
+              onStop={() => command("cancel")}
+              onAttach={() => file.current?.click()}
+              sources={[
+                {
+                  key: "file",
+                  name: "Attach file",
+                  description: "CSV, text, JSON or Markdown",
+                  attach: true,
+                  icon: <Paperclip aria-hidden="true" />,
+                },
+                ...t.items.map((i) => {
+                  const ItemIcon = icons[i.kind];
+                  return {
+                    key: i.id,
+                    name: i.title,
+                    description: "Select on canvas · " + limits[i.kind][0],
+                    icon: <ItemIcon aria-hidden="true" />,
+                  };
+                }),
+              ]}
+              commands={shortcuts}
+              onPick={(key, rest) => {
+                const target = t.items.find((i) => i.id === key);
+                if (target) {
+                  const { w, h } = viewport();
+                  setFocus("");
+                  edit(
+                    {
+                      selected: [target.id],
+                      draft: rest,
+                      x: w / 2 - (target.x + target.w / 2) * t.z,
+                      y: h / 2 - (target.y + target.h / 2) * t.z,
+                    },
+                    false,
+                  );
+                } else {
+                  const tool = availableTools.find((k) => k.key === key);
+                  if (tool) {
+                    edit({ draft: rest }, false);
+                    add(tool.key);
+                  }
+                }
+              }}
+              toolbar={
+                <>
+                  {bitsEnabled ? (
+                    <WarmTooltip
+                      content="Choose a local model"
+                      side="top"
+                      surfaceColor="var(--surface)"
+                      inkColor="var(--ink)"
+                    >
+                      <button
+                        type="button"
+                        className="ghost model-picker"
+                        aria-label={p.model}
+                        aria-haspopup="dialog"
+                        aria-expanded={menu === "model"}
+                        onClick={() => void discover()}
+                      >
+                        {streaming ? (
+                          <span aria-hidden="true" className="inline-flex">
+                            <SignalOrb
+                              state="thinking"
+                              color="#a2cc16"
+                              highlight="#d9f99d"
+                              size={20}
+                            />
+                          </span>
+                        ) : (
+                          <span className="dot" aria-hidden="true" />
+                        )}
+                        <span>{p.model}</span>
+                        <ChevronDown aria-hidden="true" />
+                      </button>
+                    </WarmTooltip>
+                  ) : (
+                    <button
+                      type="button"
+                      className="ghost model-picker"
+                      title="Choose a local model"
+                      aria-label={p.model}
+                      aria-haspopup="dialog"
+                      aria-expanded={menu === "model"}
+                      onClick={() => void discover()}
+                    >
+                      <span className="dot" aria-hidden="true" />
+                      <span>{p.model}</span>
+                      <ChevronDown aria-hidden="true" />
+                    </button>
+                  )}
+                  {s && <small className="scope">{s.title}</small>}
+                </>
+              }
+            />
+          </div>
+          {t.draft.length >= 1000 &&
+            (bitsEnabled ? (
+              <ContextMeter
+                limit={4000}
+                items={[
+                  { label: "Prompt", tokens: t.draft.length, color: "#a2cc16" },
+                ]}
+                title="Command length"
+                surfaceColor="var(--surface)"
+                color="var(--ink)"
+              />
+            ) : (
+              <small className="status-chip" data-tone="muted">
+                {t.draft.length} / 4000 characters
+              </small>
+            ))}
+          {toast &&
+            (bitsEnabled ? (
+              <SwipeToast
+                key={toast}
+                title={toast}
+                onClose={() => notify("")}
+                icon={<Check aria-hidden="true" />}
+                background="var(--surface)"
+                color="var(--ink)"
+                fuseColor="var(--accent)"
+                closeButton
+              />
+            ) : (
+              <div className="response row" role="status">
+                <Check aria-hidden="true" />
+                <span>{toast}</span>
+                <Btn name="Dismiss" side="top" onClick={() => notify("")}>
+                  <X aria-hidden="true" />
+                </Btn>
+              </div>
+            ))}
+          {blank && !streaming && (
+            <div className="quick-actions">
+              <button
+                type="button"
+                className="ghost browse"
+                aria-haspopup="dialog"
+                aria-expanded={menu === "library"}
+                aria-keyshortcuts="/"
+                onClick={() => toggle("library")}
+              >
+                <LayoutGrid aria-hidden="true" /> Browse tools{" "}
+                <kbd aria-hidden="true">/</kbd>
+              </button>
+              {t.calc && t.answer === String(t.calc.value) && (
+                <button
+                  type="button"
+                  className="ghost"
+                  onClick={() =>
+                    add("calculator", { expression: t.calc?.expression })
+                  }
+                >
+                  <Calculator aria-hidden="true" /> Edit numbers
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+        {mode === "Present" && (
+          <button
+            type="button"
+            className="exit"
+            onClick={() => setMode("Work")}
+          >
+            Exit presentation
+          </button>
+        )}
+        {fault && (
+          <div className="fault fault-banner" role="alert">
+            <span className="fault-text">{fault}</span>
+            <div className="row fault-actions">
+              {bitsEnabled ? (
+                <SpecularButton
+                  type="button"
+                  size="sm"
+                  radius={9}
+                  tint={accentHex}
+                  tintOpacity={light ? 0.14 : 0.18}
+                  textColor={inkHex}
+                  lineColor={accentHex}
+                  baseColor={baseHex}
+                  onClick={() => download("omni.json", projectExport(p))}
+                >
+                  <Download aria-hidden="true" />
+                  Download backup
+                </SpecularButton>
+              ) : (
+                <Button
+                  type="button"
+                  variant="default"
+                  size="sm"
+                  onClick={() => download("omni.json", projectExport(p))}
+                >
+                  <Download aria-hidden="true" />
+                  Download backup
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+      {menu && (
+        <>
+          <div
+            aria-hidden="true"
+            className="scrim"
+            onClick={() => showMenu(null, true)}
+          />
+          <section
+            ref={drawerRef}
+            className="drawer float"
+            data-panel={menu}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="omni-drawer-title"
+            onKeyDown={trapDrawerTab}
+          >
+            <div className="row between drawer-header">
+              <div className="row">
+                <h2 id="omni-drawer-title">
+                  {
+                    {
+                      item: "Tool options",
+                      tabs: "Workspace",
+                      library: "Add a tool",
+                      model: "Model",
+                      objects: "Objects",
+                      artifacts: "Files",
+                      activity: "Activity",
+                      settings: "Settings",
+                      share: "Share",
+                    }[menu]
+                  }
+                </h2>
+                {menu === "objects" && (
+                  <span className="drawer-count badge-count">
+                    {bitsEnabled ? (
+                      <Counter
+                        value={t.items.length}
+                        fontSize={14}
+                        fontWeight={600}
+                        textColor="var(--accent)"
+                        intro={false}
+                      />
+                    ) : (
+                      t.items.length
+                    )}
+                  </span>
+                )}
+                {menu === "activity" && p.activity.length > 0 && (
+                  <span className="drawer-count badge-count">
+                    {p.activity.length}
+                  </span>
+                )}
+                {menu === "tabs" && (
+                  <span className="drawer-count badge-count">
+                    {p.tabs.length}
+                  </span>
+                )}
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                data-drawer-close=""
+                aria-label="Close menu"
+                title="Close menu"
+                onClick={() => showMenu(null, true)}
+              >
+                <X aria-hidden="true" />
+              </Button>
+            </div>
+            <div className="drawer-body">
+              {menu === "library" && (
+                <>
+                  <input
+                    type="search"
+                    className="drawer-search"
+                    aria-label="Filter tools"
+                    placeholder="Search tools or /command…"
+                    onKeyDown={(e) => {
+                      if (e.nativeEvent.isComposing) return;
+                      if (
+                        e.key === "ArrowDown" ||
+                        (e.key === "Enter" &&
+                          toolNeedle &&
+                          filteredGroups.length)
+                      ) {
+                        e.preventDefault();
+                        const first =
+                          drawerRef.current?.querySelector<HTMLButtonElement>(
+                            ".tool-entry",
+                          );
+                        if (e.key === "ArrowDown") first?.focus();
+                        else first?.click();
+                      }
+                    }}
+                    value={toolFilter}
+                    onChange={(e) => setToolFilter(e.target.value)}
+                  />
+                  {!filteredGroups.length ? (
+                    <div className="drawer-empty empty-card">
+                      <p>No tools match “{toolFilter}”.</p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setToolFilter("")}
+                      >
+                        Clear filter
+                      </Button>
+                    </div>
+                  ) : (
+                    filteredGroups.map((group) => (
+                      <div className="drawer-group" key={group.label}>
+                        <div className="drawer-group-title drawer-group-label">
+                          {group.label}
+                        </div>
+                        {group.items.map(({ key: k, hint }) => {
+                          const Icon = icons[k];
+                          return (
+                            <button
+                              type="button"
+                              className="entry tool-entry"
+                              key={k}
+                              onClick={() => add(k)}
+                              value={k}
+                            >
+                              <Icon aria-hidden="true" />
+                              <span className="tool-meta">
+                                <strong>{limits[k][0]}</strong>
+                                <small>{hint}</small>
+                              </span>
+                              <code className="tool-slash">/{k}</code>
+                              <ChevronRight aria-hidden="true" />
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ))
+                  )}
+                </>
+              )}
+              {menu === "tabs" && (
+                <>
+                  <div className="drawer-section doc">
+                    <label>
+                      Workspace name
+                      <input
+                        value={p.name}
+                        onChange={(e) => commit({ ...p, name: e.target.value })}
+                      />
+                    </label>
+                    <label>
+                      Tab name
+                      <input
+                        value={t.title}
+                        onChange={(e) => edit({ title: e.target.value })}
+                      />
+                    </label>
+                  </div>
+                  <div className="drawer-group">
+                    <div className="drawer-group-title drawer-group-label">
+                      Open tabs
+                    </div>
+                    {p.tabs.map((tabItem) => (
+                      <button
+                        type="button"
+                        key={tabItem.id}
+                        className="entry"
+                        aria-pressed={tabItem.id === p.active}
+                        onClick={() => switchTab(tabItem.id)}
+                      >
+                        <PanelTop aria-hidden="true" />
+                        <span className="tool-meta">
+                          <strong>{tabItem.title}</strong>
+                          <small>{tabItem.items.length} tools</small>
+                        </span>
+                        {tabItem.id === p.active && (
+                          <Check aria-hidden="true" />
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="drawer-section doc">
+                    <Button
+                      type="button"
+                      variant="subtle"
+                      onClick={() => newTab(true)}
+                    >
+                      <Copy aria-hidden="true" />
+                      Duplicate tab
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="danger"
+                      disabled={p.tabs.length < 2}
+                      onClick={() => {
+                        const tabs = p.tabs.filter((o) => o !== t);
+                        commit({ ...p, tabs, closed: t, active: tabs[0].id });
+                        showMenu(null);
+                        setFocus("");
+                      }}
+                    >
+                      Close tab
+                    </Button>
+                    {p.closed && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => {
+                          commit({
+                            ...p,
+                            tabs: [...p.tabs, p.closed!],
+                            active: p.closed!.id,
+                            closed: undefined,
+                          });
+                          showMenu(null);
+                        }}
+                      >
+                        Reopen closed tab
+                      </Button>
+                    )}
+                  </div>
+                </>
+              )}
+              {menu === "objects" && (
+                <>
+                  {!t.items.length ? (
+                    <div className="drawer-empty empty-card">
+                      <Layers aria-hidden="true" />
+                      <p>Your tools will appear here.</p>
+                      <Button
+                        type="button"
+                        variant="subtle"
+                        size="sm"
+                        onClick={() => showMenu("library")}
+                      >
+                        <Plus aria-hidden="true" />
+                        Add tool
+                      </Button>
+                    </div>
+                  ) : (
+                    <>
+                      {t.items.length > 4 && (
+                        <input
+                          type="search"
+                          className="drawer-search"
+                          aria-label="Filter objects"
+                          placeholder="Filter objects…"
+                          value={objectFilter}
+                          onChange={(e) => setObjectFilter(e.target.value)}
+                        />
+                      )}
+                      {filteredObjects.map((i) => {
+                        const ObjIcon = icons[i.kind];
+                        const isChosen = t.selected.includes(i.id);
+                        return (
+                          <div
+                            className="object-row"
+                            key={i.id}
+                            data-selected={isChosen ? "" : undefined}
+                          >
+                            <button
+                              type="button"
+                              className="object-main"
+                              aria-pressed={isChosen}
+                              onClick={() => {
+                                edit({ selected: [i.id] }, false);
+                                showMenu(null);
+                                setFocus(i.id);
+                              }}
+                            >
+                              <ObjIcon aria-hidden="true" />
+                              <span className="tool-meta">
+                                <strong>{i.title}</strong>
+                                <small>{limits[i.kind][0]}</small>
+                              </span>
+                              {i.locked && <Lock aria-hidden="true" />}
+                            </button>
+                            <div className="object-actions row">
+                              <Btn
+                                name={"Options for " + i.title}
+                                side="left"
+                                onClick={() => {
+                                  edit({ selected: [i.id] }, false);
+                                  showMenu("item");
+                                }}
+                              >
+                                <Ellipsis aria-hidden="true" />
+                              </Btn>
+                              <Btn
+                                name={"Remove " + i.title}
+                                side="left"
+                                onClick={() => {
+                                  edit({
+                                    items: t.items.filter(
+                                      (x) => x.id !== i.id && x.source !== i.id,
+                                    ),
+                                    selected: t.selected.filter(
+                                      (x) => x !== i.id,
+                                    ),
+                                  });
+                                  notify("Removed " + i.title);
+                                }}
+                              >
+                                <Trash2 aria-hidden="true" />
+                              </Btn>
+                            </div>
+                          </div>
+                        );
+                      })}
+                      {!filteredObjects.length && (
+                        <div className="drawer-empty empty-card">
+                          <p>No objects match “{objectFilter}”.</p>
+                        </div>
+                      )}
+                      {t.selected.length > 1 && (
+                        <Button
+                          type="button"
+                          variant="default"
+                          onClick={() => {
+                            const group = uid();
+                            edit({
+                              items: t.items.map((i) =>
+                                t.selected.includes(i.id) ? { ...i, group } : i,
+                              ),
+                            });
+                            notify("Grouped " + t.selected.length + " objects");
+                          }}
+                        >
+                          Group selection
+                        </Button>
+                      )}
+                    </>
+                  )}
+                </>
+              )}
+              {menu === "item" && s && (
+                <>
+                  <div className="drawer-section doc">
+                    <label>
+                      Title
+                      <input
+                        value={s.title}
+                        onChange={(e) =>
+                          patchItem(s.id, { title: e.target.value })
+                        }
+                      />
+                    </label>
+                    <div className="row wrap">
+                      <span className="status-chip" data-tone="accent">
+                        {limits[s.kind][0]}
+                      </span>
+                      <span className="status-chip" data-tone="muted">
+                        rev {s.rev}
+                      </span>
+                      <span className="status-chip" data-tone="muted">
+                        {s.source
+                          ? "Linked to " +
+                            t.items.find((i) => i.id === s.source)?.title
+                          : "Local object"}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="drawer-section doc">
+                    <div className="drawer-group-title drawer-group-label">
+                      Geometry
+                    </div>
+                    <div className="geometry-grid">
+                      {(["x", "y", "w", "h"] as const).map((key) => (
+                        <label key={key}>
+                          {key.toUpperCase()}
+                          <input
+                            type="number"
+                            value={Math.round(s[key])}
+                            onChange={(e) =>
+                              patchItem(s.id, {
+                                [key]: Math.max(
+                                  key === "w"
+                                    ? 280
+                                    : key === "h"
+                                      ? 170
+                                      : -100000,
+                                  Number(e.target.value),
+                                ),
+                              })
+                            }
+                          />
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="drawer-section doc">
+                    <Button
+                      type="button"
+                      variant="subtle"
+                      onClick={() => copyItem(s)}
+                    >
+                      <Copy aria-hidden="true" />
+                      Duplicate
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => patchItem(s.id, { locked: !s.locked })}
+                    >
+                      {s.locked ? (
+                        <Unlock aria-hidden="true" />
+                      ) : (
+                        <Lock aria-hidden="true" />
+                      )}
+                      {s.locked ? "Unlock" : "Lock position"}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() =>
+                        patchItem(s.id, {
+                          theme:
+                            (s.theme || p.theme) === "dark" ? "light" : "dark",
+                        })
+                      }
+                    >
+                      {(s.theme || p.theme) === "dark" ? (
+                        <Sun aria-hidden="true" />
+                      ) : (
+                        <Moon aria-hidden="true" />
+                      )}
+                      Change appearance
+                    </Button>
+                    {!confirmRemoveItem ? (
+                      <Button
+                        type="button"
+                        variant="danger"
+                        onClick={() => setConfirmRemoveItem(true)}
+                      >
+                        <Trash2 aria-hidden="true" />
+                        Remove from canvas
+                      </Button>
+                    ) : (
+                      <div
+                        className="inline-confirm"
+                        role="group"
+                        aria-label="Confirm removing tool"
+                      >
+                        <small>
+                          Remove “{s.title}” and linked views from this tab?
+                        </small>
+                        <div className="row wrap confirm-row">
+                          <Button
+                            type="button"
+                            variant="danger"
+                            size="sm"
+                            onClick={closeItem}
+                          >
+                            Confirm remove
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setConfirmRemoveItem(false)}
+                          >
+                            Cancel
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+              {menu === "settings" && (
+                <>
+                  <div className="drawer-section doc">
+                    <div className="row between">
+                      <div className="row">
+                        {bitsEnabled ? (
+                          <StatusMark
+                            status={saveStatus}
+                            label={null}
+                            size={16}
+                            color="var(--muted)"
+                            doneColor="var(--accent)"
+                            errorColor="var(--bad)"
+                            strike={false}
+                          />
+                        ) : (
+                          <Check aria-hidden="true" />
+                        )}
+                        <strong>Private to this browser</strong>
+                      </div>
+                      <span className="status-chip" data-tone={saveTone}>
+                        {save}
+                      </span>
+                    </div>
+                    {bitsEnabled ? (
+                      <SquishSwitch
+                        checked={p.compact}
+                        onChange={(next) => commit({ ...p, compact: next })}
+                        label="Compact layout"
+                        ariaLabel="Compact layout"
+                        width={56}
+                        height={30}
+                        radius={15}
+                        trackColor={light ? "#d6ded0" : "#222b30"}
+                        trackOnColor={accentHex}
+                        thumbColor={light ? "#111812" : "#e8eee2"}
+                        thumbOnColor={light ? "#ffffff" : "#0b1008"}
+                      />
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        aria-pressed={p.compact}
+                        onClick={() => commit({ ...p, compact: !p.compact })}
+                      >
+                        {p.compact ? "Comfortable" : "Compact"} layout
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        commit({ ...p, theme: light ? "dark" : "light" })
+                      }
+                    >
+                      {light ? (
+                        <Moon aria-hidden="true" />
+                      ) : (
+                        <Sun aria-hidden="true" />
+                      )}
+                      {light ? "Switch to dark theme" : "Switch to light theme"}
+                    </Button>
+                  </div>
+                  <div className="drawer-section doc">
+                    <label>
+                      Project memory
+                      <textarea
+                        value={p.memory}
+                        placeholder="Preferences stored on this device"
+                        onChange={(e) =>
+                          commit({ ...p, memory: e.target.value })
+                        }
+                      />
+                    </label>
+                    {bitsEnabled ? (
+                      <SpecularButton
+                        type="button"
+                        size="sm"
+                        radius={10}
+                        tint={accentHex}
+                        tintOpacity={light ? 0.14 : 0.18}
+                        textColor={inkHex}
+                        lineColor={accentHex}
+                        baseColor={baseHex}
+                        onClick={() => download("omni.json", projectExport(p))}
+                      >
+                        <Download aria-hidden="true" />
+                        Download workspace
+                      </SpecularButton>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="default"
+                        onClick={() => download("omni.json", projectExport(p))}
+                      >
+                        <Download aria-hidden="true" />
+                        Download workspace
+                      </Button>
+                    )}
+                    <small>
+                      The download contains private drafts and data. It excludes
+                      server access links and media files.
+                    </small>
+                  </div>
+                  <Recovery
+                    project={p}
+                    restore={(saved) => {
+                      pending.current?.abort();
+                      setFocus("");
+                      showMenu(null);
+                      commit(
+                        restoreViews(live.current!, saved),
+                        true,
+                        "Restored layout and tools from revision " + saved.rev,
+                      );
+                    }}
+                  />
+                  <div className="drawer-section doc">
+                    <div className="drawer-group-title drawer-group-label">
+                      Keyboard shortcuts
+                    </div>
+                    <div className="shortcut-grid">
+                      <span>Focus command</span>
+                      <kbd className="shortcut-key">Ctrl K</kbd>
+                      <span>Undo edit</span>
+                      <kbd className="shortcut-key">Ctrl Z</kbd>
+                      <span>Fit canvas</span>
+                      <kbd className="shortcut-key">0</kbd>
+                      <span>Close / return</span>
+                      <kbd className="shortcut-key">Esc</kbd>
+                      <span>Remove selected</span>
+                      <kbd className="shortcut-key">Del</kbd>
+                      <span>Pan canvas</span>
+                      <kbd className="shortcut-key">Space</kbd>
+                    </div>
+                    <small>Shift-click tool titles to select several.</small>
+                  </div>
+                </>
+              )}
+              {menu === "artifacts" && <Artifacts theme={p.theme} />}
+              {menu === "activity" && (
+                <>
+                  {!p.activity.length ? (
+                    <div className="drawer-empty empty-card">
+                      <Activity aria-hidden="true" />
+                      <p>No activity yet.</p>
+                    </div>
+                  ) : (
+                    p.activity.map((event, i) => {
+                      const split = event.indexOf(" · ");
+                      const stamp = split > 0 ? event.slice(0, split) : "";
+                      const msg = split > 0 ? event.slice(split + 3) : event;
+                      return (
+                        <div className="activity-row" key={i}>
+                          {stamp && (
+                            <span className="activity-time">{stamp}</span>
+                          )}
+                          <p>{msg}</p>
+                        </div>
+                      );
+                    })
+                  )}
+                </>
+              )}
+              {menu === "model" && (
+                <>
+                  <div className="drawer-group">
+                    <button
+                      type="button"
+                      className="entry model-option"
+                      aria-label="Local · on device"
+                      aria-describedby="local-model-info"
+                      aria-pressed={p.model === "Local"}
+                      onClick={() => switchModel("Local")}
+                    >
+                      <span className="tool-meta">
+                        <strong>Local · on device</strong>
+                        <small id="local-model-info">
+                          Calculations, filters and local tools
+                        </small>
+                      </span>
+                      {p.model === "Local" && (
+                        <span className="model-check">
+                          <Check aria-hidden="true" />
+                        </span>
+                      )}
+                    </button>
+                    {models.map((m, index) => (
+                      <button
+                        type="button"
+                        className="entry model-option"
+                        key={m}
+                        aria-label={m}
+                        aria-describedby={"server-model-" + index}
+                        aria-pressed={p.model === m}
+                        onClick={() => switchModel(m)}
+                      >
+                        <span className="tool-meta">
+                          <strong>{m}</strong>
+                          <small id={"server-model-" + index}>
+                            Local server model
+                          </small>
+                        </span>
+                        {p.model === m && (
+                          <span className="model-check">
+                            <Check aria-hidden="true" />
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="drawer-section doc">
+                    {modelInfo === "Checking local models…" ? (
+                      <div className="row">
+                        <StatusMark
+                          status="running"
+                          label={null}
+                          size={16}
+                          color="var(--accent)"
+                          strike={false}
+                        />
+                        <p>{modelInfo}</p>
+                      </div>
+                    ) : (
+                      <p>{modelInfo}</p>
+                    )}
+                    <small>
+                      Local calculations, filters and edits stay in this
+                      browser.
+                    </small>
+                  </div>
+                </>
+              )}
+            </div>
+          </section>
+        </>
+      )}
+    </main>
+  );
+  return bitsEnabled ? (
+    <WarmTooltipGroup delay={320} warmWindow={260}>
+      {workspaceNode}
+    </WarmTooltipGroup>
+  ) : (
+    workspaceNode
+  );
+}
