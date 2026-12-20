@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
-import { createPortal } from 'react-dom';
+import {scopedPortal as createPortal} from '../Air';
 
 export interface TargetCursorProps {
   targetSelector?: string;
