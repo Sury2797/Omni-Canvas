@@ -25,8 +25,9 @@ try {
     await command.fill(text);
     await command.press("Enter");
   };
+  const output=process.env.AIR_EVIDENCE_DIR||"../qa/evidence/";
   const shot = (name) =>
-    page.screenshot({ path: "../qa/evidence/" + name + ".png" });
+    page.screenshot({ path: output + name + ".png" });
   await shot("start");
   await command.waitFor();
   page.on("request", (r) => requests.push(r.url()));
@@ -92,7 +93,7 @@ try {
   };
   console.log(evidence);
   writeFileSync(
-    "../qa/evidence/workspace.json",
+    output+"workspace.json",
     JSON.stringify(evidence, null, 2),
   );
 } finally {
