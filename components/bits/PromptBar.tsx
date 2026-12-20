@@ -130,7 +130,7 @@ const pathAt = (a: number[], b: number[], t: number) => {
 };
 
 const parseToken = (draft: string): Token | null => {
-  const m = /(^|\s)([@/])([\p{L}\p{M}\p{N}_-]*)$/u.exec(draft);
+  const m = /(^|\s)(@)([\p{L}\p{M}\p{N}_-]*)$/u.exec(draft);
   if (!m) return null;
   return { kind: m[2] === '@' ? 'at' : 'slash', query: m[3].toLowerCase(), start: m.index + m[1].length };
 };
