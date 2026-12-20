@@ -16,6 +16,7 @@ import React, {
   type ReactElement,
   type ReactNode
 } from 'react';
+import {TooltipScope} from '../Air';
 import { createPortal } from 'react-dom';
 import {
   AnimatePresence,
@@ -424,7 +425,7 @@ export const WarmTooltipGroup = forwardRef<WarmTooltipGroupHandle, WarmTooltipGr
       {children}
       {state !== 'closed' && current && canPortal
         ? createPortal(
-            <motion.span
+            <TooltipScope trigger={current.trigger}><motion.span
               id={id}
               role="tooltip"
               className="pointer-events-none fixed top-0 left-0 z-[9999] block [font-family:inherit]"
@@ -481,7 +482,7 @@ export const WarmTooltipGroup = forwardRef<WarmTooltipGroupHandle, WarmTooltipGr
                   />
                 ) : null}
               </motion.span>
-            </motion.span>,
+            </motion.span></TooltipScope>,
             document.body
           )
         : null}
@@ -693,8 +694,8 @@ const WarmTooltip: React.FC<WarmTooltipProps> = ({
   side = 'top',
   delay,
   warmWindow,
-  surfaceColor = 'light-dark(#fff, #252528)',
-  inkColor = 'light-dark(#18181b, #fafafa)',
+  surfaceColor = 'var(--surface)',
+  inkColor = 'var(--ink)',
   size = 'md',
   radius = 10,
   gap = 8,
