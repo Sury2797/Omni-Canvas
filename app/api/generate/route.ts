@@ -1,4 +1,7 @@
+import { authorize, hosted, limited } from "../../../lib/access";
+import { providers, routeStream } from "../../../lib/cloudRouter";
 import { z } from "zod";
+import { mergeProgram } from "../../../lib/program";
 import { prompt } from "../../../lib/generator";
 const endpoint = "http://127.0.0.1:11434";
 async function models() {
@@ -13,26 +16,34 @@ async function models() {
     .parse(await res.json());
   return list.models.map((m) => m.name).slice(0, 24);
 }
-export async function GET() {
-  try {
-    return Response.json({ models: await models() });
-  } catch {
-    return Response.json({
-      models: [],
-      error:
-        "Local model server unavailable. Start Ollama with a text model to enable generation.",
-    });
-  }
+const auto = "Auto cloud";
+export async function GET(req: Request) {
+  if (!(await authorize(req))) return new Response(null, { status: 403 });
+  const names = providers().map((r) => r.name);
+  const local = hosted ? [] : await models().catch(() => []);
+  return Response.json(
+    {
+      models: [...(names.length ? [auto, ...names] : []), ...local],
+      cloud: names,
+      error: names.length
+        ? "Cloud sends your request and selected layout to " +
+          names.join(", ") +
+          ". Auto may forward an interrupted draft. Avoid private data. Keys are checked on use."
+        : local.length
+          ? undefined
+          : "No models configured. Check server settings or start Ollama.",
+    },
+    { headers: { "Cache-Control": "no-store" } },
+  );
 }
 export async function POST(req: Request) {
   try {
     if (
-      !req.headers.get("content-type")?.startsWith("application/json") ||
-      new URL(req.headers.get("origin") || "").host !==
-        req.headers.get("host") ||
-      !["127.0.0.1", "localhost"].includes(new URL(req.url).hostname)
+      !(await authorize(req)) ||
+      !req.headers.get("content-type")?.startsWith("application/json")
     )
-      throw Error();
+      return new Response(null, { status: 403 });
+    if (limited()) return new Response(null, { status: 429 });
     const { model, text, base } = z
       .object({
         model: z.string(),
@@ -41,6 +52,12 @@ export async function POST(req: Request) {
       })
       .strict()
       .parse(await req.json());
+    const routes = providers().filter(
+      (r) => model === auto || model === r.name,
+    );
+    if (routes.length)
+      return routeStream(routes, prompt(text, base), req.signal, fetch, code => { mergeProgram(base,code,0,0) });
+    if (hosted) throw Error();
     if (!(await models()).includes(model) || /:cloud$|-cloud$/i.test(model))
       throw Error();
     const res = await fetch(endpoint + "/v1/chat/completions", {
