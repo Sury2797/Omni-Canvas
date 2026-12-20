@@ -1,6 +1,10 @@
-# OMNI Canvas · local alpha
+# OmniCanvas · local alpha
 
-OMNI turns a request into working controls you can edit, connect and reopen. The workspace runs on one trusted computer. Use a current desktop Chrome browser and Node 24 (tested with 24.14.1 and npm 11.11).
+OmniCanvas turns a request into working controls you can edit, connect and reopen. The workspace runs on one trusted computer. Use a current desktop Chrome browser and Node 24 (tested with 24.14.1 and npm 11.11).
+
+## Private cloud beta
+
+See [HOSTING.md](HOSTING.md) for optional provider routing, owner authentication and separate Render deployment. The loopback instructions below describe Local mode.
 
 ## Run
 
@@ -20,7 +24,7 @@ Try these paths in the command bar.
 
 Keep the same browser profile, protocol, hostname and port. The canvas and local assets use IndexedDB and browser storage. Forms, rooms, service operations and monitors use SQLite under .data relative to this directory. A workspace export alone cannot restore every file, server record or capability. Preserve the browser profile and back up .data with the server and monitor stopped. Treat all backups as private. Chrome profiles on different origins have separate workspaces.
 
-Wait for Saved locally before closing the browser. When a page navigates during a write, OMNI tries to preserve the pending revision in that tab's session storage and reconcile it on reload. Storage quotas, process crashes and closing the tab can prevent recovery. If another window has saved changes, use Download backup in the older window before reloading. Keep one editing window open per workspace. This version uses the original v1 storage format with an optional writer ID. Back up the profile and .data before switching versions.
+Wait for Saved locally before closing the browser. When a page navigates during a write, OmniCanvas tries to preserve the pending revision in that tab's session storage and reconcile it on reload. Storage quotas, process crashes and closing the tab can prevent recovery. If another window has saved changes, use Download backup in the older window before reloading. Keep one editing window open per workspace. This version uses the original v1 storage format with an optional writer ID. Back up the profile and .data before switching versions.
 
 Use only on loopback. There is no production account system, tenant isolation or encrypted cloud backup. Phone dimensions can be tested locally. A physical phone cannot use the laptop's loopback URL. Do not expose the server publicly. Calendar files do not write events to a provider. Imported mail and HTML are snapshots. Drafting does not send mail, place orders or publish content.
 
@@ -61,3 +65,37 @@ The browser requests NDJSON from /api/services for interactive operations. A str
 Performance snapshot on an i7-6600U, Chrome 146.0.7680.178, production loopback, empty profile, 1440 by 900. The 127-entry build measured 1,141,584 decoded initial JavaScript bytes. With all 239 installed, a follow-up measured 1,362,238. Static JS files on disk totaled about 8.26 MB across 332 files versus 2,417,834 bytes before integration. This includes lazy code. Initial pre-integration load, sustained frame rate, leaks and real model and Monid latency remain unmeasured.
 
 Run node tests/presentation.mjs on production for a Chrome preference-switch check and timing sample. In one run, the 95th percentile for 30 alternating programmatic choices to the next animation frame was 25.9 ms with reduced motion enabled. This is a local scheduling measurement, excluding model and provider latency, physical input and presentation to the display.
+
+## Air extensions
+
+Use Lucide for new interface icons. The full Iconify collection is pinned in `@iconify-json/lucide`. The server renders only the small symbol list from `lib/context-icon.ts` through `components/IconSymbols.tsx`. Keep the license in `public/Lucide-LICENSE.txt`. Use `FieldCaption` for controls, `AirIcon` for fixed categories and `ItemGlyph` for canvas objects. Leave labels readable and vendor animations intact. Derive icons from validated labels and types only. Keep values, model markup and remote URLs out of the resolver. Check the first fragment and saved view with `tests/air-browser.mjs` and run `tests/settings-icons.mjs` against production.
+
+OmniCanvas uses one Air theme for the editor, new work, incremental previews, existing objects, linked views, sharing and system-authored exports. The source of color roles is `lib/Air.palette.json`. `lib/air.ts` publishes CSS custom properties before paint, converts color roles for graphics and owns the public name. `app/air.css` supplies type, spacing, motion, glass, borders, focus and contrast. Use semantic HTML, native labels and existing controls. Pick a role such as `--ink`, `--muted`, `--surface`, `--focus` or `--action` instead of a swatch. Use `useAir()` for imperative drawing. Preserve the colors in the user's media and intentional artwork.
+
+1. Register a typed component in its owning OpenUI library. Import `Renderer` from `components/Air`. Keep actions in trusted handlers. Accept only bounded structured values. The provider has no CSS, raw markup, executable code or permission to grant itself access. For a model-facing node also extend the grammar in `lib/program.ts`, the backend registry in `lib/generator.ts`, the incremental parser, committed renderer and tests. The provider prompt derives the input and text treatment inventory from the registry. Other effects are included when requested by name or already present. Review provider safety before exposing a component.
+2. Use the inherited theme for normal descendants. For an explicit object override, bind both the closest DOM `data-theme` and `AirScope` to the same resolved value. Use `scopedPortal` for overlays. Never key fields or views on theme, output text, token count or array index. Use stable IDs, validate the base revision and preserve confirmed state on rejection.
+3. Keep the installed React Bits component, motion, input model and fallback. Supply real values and options from the owning object. Register the pinned source in `scripts/bits-lock.json`, classify it in `scripts/adapt.mjs`, and map supported semantic properties in `components/AirBit.tsx`. Explicit compatible props take precedence. Review non-string colors, portals, shaders and unusual controls individually. Keep PromptBar transformations in `scripts/prompt-bar.mjs`. In the full workspace run `node scripts/adapt.mjs --check` against the local pinned `../qa/bits` cache. The source archive includes the adapted components and builds without the regeneration cache. Review any drift before regenerating.
+4. Run `npm run icons` after changing `components/InfinityMark.tsx`. Keep technical IDs, storage names, contracts and existing user titles stable. User-visible wording uses OmniCanvas.
+
+### Minimal extension example
+
+The test in `tests/air-workspace.mjs` registers a component with no palette or screen CSS. This abbreviated example shows how the shared renderer supplies the visual behavior.
+
+```tsx
+import { createLibrary, defineComponent } from "@openuidev/react-lang"
+import { z } from "zod"
+import { Renderer } from "./Air"
+
+const Note = defineComponent({
+  name: "Note",
+  description: "A short annotation",
+  props: z.object({ body: z.string().max(240) }),
+  component: ({ props }) => <p>{props.body}</p>
+})
+const library = createLibrary({ root: "Note", components: [Note] })
+export function Annotation({ response }: { response: string }) {
+  return <Renderer library={library} response={response} />
+}
+```
+
+Update the inventory assertion in `tests/air.test.ts` when adding approved capabilities. Run `npm test`, `npm run check`, `npm run lint` and `npm run build`. Point `BASE_URL` at an isolated loopback production instance with separate test databases before `npm run test:air`. This writes synthetic data and captures under `../qa/air`. It needs installed Chrome. Set `AIR_VIDEO=1` with FFmpeg to record the local SSE fixture. Verify the initial fragment, subsequent edits, cancellation, theme flips, keyboard focus, narrow layouts, reload, reduced motion and an opposite-theme object with a portal. Keep synthetic evidence separate from live-provider evidence.
