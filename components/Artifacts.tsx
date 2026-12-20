@@ -1,4 +1,5 @@
 "use client";
+import {air} from "../lib/air";
 import { get, update } from "idb-keyval";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Download, FolderOpen, Trash2 } from "lucide-react";
@@ -44,10 +45,7 @@ export default function Artifacts({ theme = "dark" }: { theme?: string }) {
   const [removing, setRemoving] = useState(false);
 
   const bits = process.env.NEXT_PUBLIC_OMNI_BITS !== "off";
-  const light = theme === "light";
-  const accentHex = light ? "#4d6b00" : "#a2cc16";
-  const baseHex = light ? "#b6c2a2" : "#3a4526";
-  const inkHex = light ? "#111812" : "#f4f8eb";
+  const {action:accentHex,selected:baseHex,ink:inkHex}=air(theme);
 
   useEffect(() => {
     let active = true;
@@ -231,7 +229,7 @@ export default function Artifacts({ theme = "dark" }: { theme?: string }) {
                   size="sm"
                   radius={10}
                   tint={accentHex}
-                  tintOpacity={light ? 0.14 : 0.18}
+                  tintOpacity={theme==="light" ? 0.14 : 0.18}
                   textColor={inkHex}
                   lineColor={accentHex}
                   baseColor={baseHex}
