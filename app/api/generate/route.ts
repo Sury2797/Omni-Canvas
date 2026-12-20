@@ -1,7 +1,11 @@
+import { guestRequest, reserveGuest } from "../../../lib/guestQuota";
+function testerRoutes() {
+  return providers().filter((r) => r.name === "Gemini" || r.name === "Groq");
+}
 import { authorize, hosted, limited } from "../../../lib/access";
 import { providers, routeStream } from "../../../lib/cloudRouter";
 import { z } from "zod";
-import { mergeProgram } from "../../../lib/program";
+import { validateGeneration, validateGridEdit } from "../../../lib/program";
 import { prompt } from "../../../lib/generator";
 const endpoint = "http://127.0.0.1:11434";
 async function models() {
@@ -18,17 +22,22 @@ async function models() {
 }
 const auto = "Auto cloud";
 export async function GET(req: Request) {
-  if (!(await authorize(req))) return new Response(null, { status: 403 });
-  const names = providers().map((r) => r.name);
+  const guest = hosted && guestRequest(req);
+  if (!guest && !(await authorize(req)))
+    return new Response(null, { status: 403 });
+  const names = (guest ? testerRoutes() : providers()).map((r) => r.name);
   const local = hosted ? [] : await models().catch(() => []);
   return Response.json(
     {
-      models: [...(names.length ? [auto, ...names] : []), ...local],
+      models: [
+        ...(names.some((n) => n !== "Nebius") ? [auto, ...names] : names),
+        ...local,
+      ],
       cloud: names,
       error: names.length
         ? "Cloud sends your request and selected layout to " +
           names.join(", ") +
-          ". Auto may forward an interrupted draft. Avoid private data. Keys are checked on use."
+          ". Auto only uses free routes and may retry a draft once for repair. Leave private data out of prompts."
         : local.length
           ? undefined
           : "No models configured. Check server settings or start Ollama.",
@@ -38,25 +47,55 @@ export async function GET(req: Request) {
 }
 export async function POST(req: Request) {
   try {
+    const guest = hosted && guestRequest(req);
     if (
-      !(await authorize(req)) ||
+      (!guest && !(await authorize(req))) ||
       !req.headers.get("content-type")?.startsWith("application/json")
     )
       return new Response(null, { status: 403 });
-    if (limited()) return new Response(null, { status: 429 });
-    const { model, text, base } = z
+    if (!guest && limited()) return new Response(null, { status: 429 });
+    if (
+      guest &&
+      (!req.headers.has("content-length") ||
+        Number(req.headers.get("content-length")) > 32000)
+    )
+      return new Response(null, { status: 413 });
+    const { model, text, base, columns } = z
       .object({
         model: z.string(),
         text: z.string().min(1).max(4000),
         base: z.string().max(20000),
+        columns: z.array(z.string().min(1).max(80)).min(1).max(20).optional(),
       })
       .strict()
       .parse(await req.json());
-    const routes = providers().filter(
-      (r) => model === auto || model === r.name,
+    if (guest && (text.length > 1200 || base.length > 8000))
+      return new Response(null, { status: 413 });
+    const routes = (guest ? testerRoutes() : providers()).filter((r) =>
+      model === auto ? r.name !== "Nebius" : model === r.name,
     );
+    if (guest) {
+      if (!routes.length) return new Response(null, { status: 403 });
+      const retry = reserveGuest(req);
+      if (retry)
+        return new Response(null, {
+          status: 429,
+          headers: { "Retry-After": String(retry) },
+        });
+    }
+    if (columns && base) return new Response(null, { status: 400 });
     if (routes.length)
-      return routeStream(routes, prompt(text, base), req.signal, fetch, code => { mergeProgram(base,code,0,0) });
+      return routeStream(
+        routes,
+        prompt(text, base, columns),
+        req.signal,
+        fetch,
+        (code) => {
+          if (columns) validateGridEdit(code, columns);
+          else validateGeneration(text, base, code);
+        },
+        guest ? { tokens: 1500 } : undefined,
+      );
     if (hosted) throw Error();
     if (!(await models()).includes(model) || /:cloud$|-cloud$/i.test(model))
       throw Error();
@@ -66,7 +105,7 @@ export async function POST(req: Request) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         model,
-        messages: prompt(text, base),
+        messages: prompt(text, base, columns),
         stream: true,
         stream_options: { include_usage: true },
         max_tokens: 1800,
@@ -81,7 +120,9 @@ export async function POST(req: Request) {
         "Cache-Control": "no-store",
       },
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof z.ZodError || error instanceof SyntaxError)
+      return new Response(null, { status: 400 });
     return Response.json(
       {
         error: "Model unavailable. Check the local server or switch to Local.",
