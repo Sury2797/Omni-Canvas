@@ -1,3 +1,4 @@
+import { guest } from "./guest";
 import { get, update, set } from "idb-keyval";
 import type { Calculation } from "./local";
 export const kinds = [
@@ -40,6 +41,7 @@ export type Item = {
   group?: string;
 };
 export type Tab = {
+  fitItem?: string;
   id: string;
   title: string;
   items: Item[];
@@ -49,6 +51,9 @@ export type Tab = {
   z: number;
   draft: string;
   answer?: string;
+  clarification?: {request:string;question:string;options:string[];target?:string;revision?:number};
+  retryText?: string;
+  context?: {request:string;reply:string};
   calc?: Calculation;
 };
 export type Project = {
@@ -86,7 +91,7 @@ export function empty(): Project {
     active: t.id,
     tabs: [t],
     theme: typeof matchMedia==="function" && matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark",
-    model: "Local",
+    model: process.env.NEXT_PUBLIC_OMNI_AUTO==="yes"?"Auto cloud":"Local",
     compact: false,
     memory: "",
     activity: [],
@@ -178,7 +183,7 @@ function journal() {
   }
 }
 export async function loadProject(): Promise<Project> {
- if(process.env.NEXT_PUBLIC_OMNI_HOSTED==="yes")return (await import("./host")).load()
+ if(!guest.active && process.env.NEXT_PUBLIC_OMNI_HOSTED==="yes")return (await import("./host")).load()
   let raw: string | null = null;
   try {
     raw = sessionStorage.getItem(journalKey);
@@ -225,7 +230,7 @@ export async function loadProject(): Promise<Project> {
   return stored ?? empty();
 }
 export async function saveProject(p: Project, previous: number) {
- if(process.env.NEXT_PUBLIC_OMNI_HOSTED==="yes")return (await import("./host")).save(p,previous)
+ if(!guest.active && process.env.NEXT_PUBLIC_OMNI_HOSTED==="yes")return (await import("./host")).save(p,previous)
   const next = { ...p, writer: (writer ??= uid()) };
   if (!pending.size) window.addEventListener("pagehide", journal);
   pending.set(next.rev, next);
