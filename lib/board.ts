@@ -1,3 +1,4 @@
+import {product} from "./air";
 import Papa from "papaparse";
 
 type Fields = Record<string, string>;
@@ -478,7 +479,7 @@ export function calendar(plan: Plan) {
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//OMNI//Study Plan//EN",
+    "PRODID:-//"+product+"//Study Plan//EN",
   ];
   plan.tasks.forEach((text, i) => {
     const time = localInstant(start + 86400000 * i, plan.zone);

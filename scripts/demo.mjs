@@ -21,7 +21,7 @@ try {
   };
   let peer = await open("about:blank");
   await peer.setContent(
-    '<body style="background:#151818;color:#a3efcd;font:22px Arial;display:grid;place-items:center">Guest view</body>',
+    '<body style="background:#11192b;color:#92b6ff;font:22px Arial;display:grid;place-items:center">Guest view</body>',
   );
   const click = (p, name) =>
     p.getByRole("button", { name, exact: typeof name === "string" }).click();
@@ -141,7 +141,7 @@ try {
 const filter =
   "[0:v][1:v]hstack=inputs=2,pad=1480:960:0:80:color=0x101516," +
   filters.join(",") +
-  ",drawtext=fontfile='C\\:/Windows/Fonts/arial.ttf':text='OMNI     /     LOCAL DEMO     /     SAMPLE TRACKS     /     EDITED FOR TIME     /     SILENT':fontcolor=0xA3EFCD:fontsize=16:x=36:y=932,fps=24,format=yuv420p";
+  ",drawtext=fontfile='C\\:/Windows/Fonts/arial.ttf':text='OmniCanvas     /     LOCAL DEMO     /     SAMPLE TRACKS     /     EDITED FOR TIME     /     SILENT':fontcolor=0xA3EFCD:fontsize=16:x=36:y=932,fps=24,format=yuv420p";
 writeFileSync(out + "/filter.txt", filter);
 const run = spawnSync(
   "ffmpeg",

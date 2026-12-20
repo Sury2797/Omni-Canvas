@@ -1,10 +1,14 @@
 "use client";
-import { createContext, useContext } from "react";
 import {
-  Renderer,
-  defineComponent,
-  createLibrary,
-} from "@openuidev/react-lang";
+  createContext,
+  useContext,
+  memo,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from "react";
+import { defineComponent, createLibrary } from "@openuidev/react-lang";
+import { Renderer } from "./Air";
 import { z } from "zod";
 import dynamic from "next/dynamic";
 import { makeBoard, type BoardData } from "../lib/board";
@@ -79,7 +83,14 @@ export function Answer({ text }: { text: string }) {
     />
   );
 }
-export default function Tools(props: Host) {
+const ToolView = memo(function ToolView(props: Host) {
+  if (!kinds.includes(props.item.kind))
+    return (
+      <div className="empty-card" role="alert">
+        Unsupported tool. Keep this object and open it in a compatible version,
+        or download a backup from Settings.
+      </div>
+    );
   return (
     <Context.Provider value={props}>
       <Renderer
@@ -91,6 +102,24 @@ export default function Tools(props: Host) {
       />
     </Context.Provider>
   );
+});
+
+// A keystroke or stream fragment should not rebuild unrelated tables and players.
+// Keep their dispatchers current even while the rendered records are unchanged.
+export default function Tools(props: Host) {
+  const latest = useRef(props);
+  useLayoutEffect(() => {
+    latest.current = props;
+  });
+  const handlers = useMemo<Pick<Host, "add" | "answer" | "patch">>(
+    () => ({
+      patch: (...args) => latest.current.patch(...args),
+      add: (...args) => latest.current.add(...args),
+      answer: (...args) => latest.current.answer(...args),
+    }),
+    [],
+  );
+  return <ToolView item={props.item} source={props.source} {...handlers} />;
 }
 function Body({ kind }: { kind: Kind }) {
   const host = useContext(Context)!;
@@ -287,7 +316,9 @@ function DocumentTool({ item, patch }: Host) {
   const taskIndexes = lines
     .map((line, i) => (line.trim() ? i : -1))
     .filter((i) => i >= 0);
-  const doneCount = taskIndexes.filter((i) => /^- \[x\]/i.test(lines[i])).length;
+  const doneCount = taskIndexes.filter((i) =>
+    /^- \[x\]/i.test(lines[i]),
+  ).length;
   const wordCount = body.trim() ? body.trim().split(/\s+/).length : 0;
   const toggleTask = (i: number, checked: boolean) => {
     const next = [...lines];
@@ -530,11 +561,7 @@ function DocumentTool({ item, patch }: Host) {
               name="task"
               placeholder="Add a task and press Enter"
             />
-            <button
-              type="submit"
-              aria-label="Add task"
-              className="shrink-0"
-            >
+            <button type="submit" aria-label="Add task" className="shrink-0">
               <Plus size={15} aria-hidden="true" />
               Add
             </button>

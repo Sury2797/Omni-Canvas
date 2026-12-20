@@ -1,3 +1,4 @@
+import { product, air, rgbBytes } from "../../../lib/air";
 import ExcelJS from "exceljs";
 import {
   PDFDocument,
@@ -40,7 +41,7 @@ async function excel(data: Snapshot) {
   sheet.getRow(1).fill = {
     type: "pattern",
     pattern: "solid",
-    fgColor: { argb: "FF16493D" },
+    fgColor: { argb: "FF" + air().action.slice(1) },
   };
   headings.forEach(
     (key, index) =>
@@ -93,11 +94,16 @@ async function pdf(data: Snapshot) {
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const supported = new Set(font.getCharacterSet());
-  const title = "OMNI   /   Board export";
+  const title = product + "   /   Board export";
   doc.setTitle(title);
+  doc.setCreator(product);
   doc.setSubject(data.ids.join(","));
-  const ink = rgb(0.1, 0.16, 0.2),
-    accent = rgb(0.04, 0.35, 0.27);
+  const color = (hex: string) => {
+    const [r, g, b] = rgbBytes(hex);
+    return rgb(r / 255, g / 255, b / 255);
+  };
+  const ink = color(air().ink),
+    accent = color(air().link);
   let page: PDFPage;
   let y = 0;
   function nextPage() {

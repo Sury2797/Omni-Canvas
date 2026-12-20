@@ -1,0 +1,43 @@
+services:
+  - type: web
+    name: omnicanvas-beta
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: node node_modules/next/dist/bin/next start -H 0.0.0.0 -p $PORT
+    envVars:
+      - key: NODE_VERSION
+        value: 24.14.1
+      - key: NEXT_PUBLIC_OMNI_HOSTED
+        value: "yes"
+      - key: NEXT_PUBLIC_SUPABASE_URL
+        sync: false
+      - key: NEXT_PUBLIC_SUPABASE_ANON_KEY
+        sync: false
+      - key: OMNI_OWNER_ID
+        sync: false
+      - key: OMNI_OPENROUTER_KEY
+        sync: false
+      - key: MONID_MAX_USD
+        value: "0"
+
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_FREE_ONLY
+        sync: false
+      - key: GEMINI_MODEL
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_FREE_ONLY
+        sync: false
+      - key: GROQ_MODEL
+        sync: false
+      - key: OPENROUTER_MODEL
+        sync: false
+      - key: NEBIUS_API_KEY
+        sync: false
+      - key: NEBIUS_MODEL
+        sync: false
+      - key: NEBIUS_CREDIT_ONLY
+        sync: false

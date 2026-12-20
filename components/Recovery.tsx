@@ -1,7 +1,8 @@
 "use client";
 import { get, set, del } from "idb-keyval";
-import { useState, useEffect } from "react";
-import { History, RotateCcw, Save, Trash2 } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { RotateCcw, Trash2 } from "lucide-react";
+import { AirIcon } from "./ContextIcon";
 import type { Project } from "../lib/workspace";
 import { Button } from "./Button";
 import StatusMark from "./bits/StatusMark";
@@ -16,9 +17,12 @@ export function Recovery({
   restore: (p: Project) => void;
 }) {
   const key = "snapshot." + project.id;
+  const saveButton = useRef<HTMLButtonElement>(null);
   const [copy, view] = useState<Snapshot>(),
     [error, tell] = useState(""),
-    [status, setStatus] = useState<"idle" | "saving" | "saved" | "removed">("idle"),
+    [status, setStatus] = useState<"idle" | "saving" | "saved" | "removed">(
+      "idle",
+    ),
     [confirmRemove, setConfirmRemove] = useState(false);
 
   const bits = process.env.NEXT_PUBLIC_OMNI_BITS !== "off";
@@ -36,14 +40,6 @@ export function Recovery({
       active = false;
     };
   }, [key]);
-
-  const markStatus = error
-    ? "failed"
-    : status === "saving"
-      ? "running"
-      : copy
-        ? "done"
-        : "pending";
 
   async function savePoint() {
     setStatus("saving");
@@ -67,67 +63,50 @@ export function Recovery({
       view(undefined);
       setConfirmRemove(false);
       setStatus("removed");
+      saveButton.current?.focus();
     } catch {
       tell("Could not remove restore point.");
     }
   }
 
   return (
-    <section className="doc drawer-section recovery-card" aria-label="Local restore point">
-      <div className="row between recovery-head">
-        <div className="row">
-          {bits ? (
-            <StatusMark
-              status={markStatus}
-              label={null}
-              size={18}
-              color="var(--muted)"
-              doneColor="var(--accent)"
-              errorColor="var(--bad)"
-              strike={false}
-            />
-          ) : (
-            <History aria-hidden="true" />
-          )}
-          <h3>Local restore point</h3>
-        </div>
-        {copy && (
-          <span className="status-chip" data-tone="accent">Revision {copy.project.rev}</span>
-        )}
-      </div>
-
-      <small>
-        Save a single view of all tabs, records and drafts. Links, responses,
-        media playback, schedules and provider actions stay current.
+    <section className="settings-recovery" aria-label="Local restore point">
+      <button
+        ref={saveButton}
+        type="button"
+        className="settings-action"
+        aria-describedby="snapshot-note"
+        disabled={status === "saving"}
+        onClick={() => void savePoint()}
+      >
+        <AirIcon name="history" />
+        {status === "saving"
+          ? "Saving…"
+          : copy
+            ? "Replace restore point"
+            : "Save restore point"}
+      </button>
+      <small id="snapshot-note">
+        Keeps one local copy of tabs, records and drafts.
       </small>
-
-      <div className="row wrap recovery-actions">
-        <Button
-          type="button"
-          variant={copy ? "outline" : "subtle"}
-          size="sm"
-          disabled={status === "saving"}
-          onClick={() => void savePoint()}
-        >
-          <Save aria-hidden="true" />
-          {status === "saving"
-            ? "Saving…"
-            : copy
-              ? "Replace restore point"
-              : "Save restore point"}
-        </Button>
-      </div>
-
-      {status === "saved" && (
-        <small aria-live="polite">Restore point saved locally.</small>
-      )}
-      {status === "removed" && (
-        <small aria-live="polite">Restore point removed.</small>
-      )}
+      <span className="sr-only" role="status">
+        {status === "saved"
+          ? "Restore point saved locally."
+          : status === "removed"
+            ? "Restore point removed."
+            : ""}
+      </span>
 
       {copy && (
         <div className="recovery-meta">
-          <p>{new Date(copy.created).toLocaleString()}</p>
+          <p>
+            Revision {copy.project.rev} ·{" "}
+            {new Date(copy.created).toLocaleString()}
+          </p>
+          <small>
+            Links, responses, playback, schedules and provider actions stay
+            current.
+          </small>
           <div className="recovery-tabs">
             {copy.project.tabs.map((t) => {
               const changed = t.items.filter(
@@ -139,15 +118,10 @@ export function Recovery({
               return (
                 <div className="row between recovery-tab-row" key={t.id}>
                   <small>
-                    {t.title} · {t.items.length} tools
+                    {t.title} · {t.items.length}{" "}
+                    {t.items.length === 1 ? "tool" : "tools"}
                   </small>
-                  <span
-                    className="status-chip recovery-diff"
-                    data-tone={changed > 0 ? "warn" : "ok"}
-                    data-changed={changed > 0 ? "" : undefined}
-                  >
-                    {changed} changed or removed
-                  </span>
+                  {changed > 0 && <small>{changed} changed or removed</small>}
                 </div>
               );
             })}
@@ -156,7 +130,7 @@ export function Recovery({
           <div className="row wrap recovery-actions">
             <Button
               type="button"
-              variant="default"
+              variant="outline"
               size="sm"
               onClick={() => restore(copy.project)}
             >
@@ -166,7 +140,7 @@ export function Recovery({
             {!confirmRemove && (
               <Button
                 type="button"
-                variant="danger"
+                variant="ghost"
                 size="sm"
                 onClick={() => setConfirmRemove(true)}
               >

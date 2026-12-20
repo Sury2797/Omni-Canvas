@@ -1,4 +1,5 @@
 import test from "node:test";
+import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
@@ -6,6 +7,8 @@ test(
   "board import, filters, private comparison, download, selection reload, calendar and linked totals",
   { skip: !process.env.BOARD_BROWSER },
   async () => {
+    const evidence = process.env.EVIDENCE_DIR || "../qa/air/";
+    mkdirSync(evidence, { recursive: true });
     const browser = await chromium.launch({ channel: "chrome" });
     try {
       const page = await browser.newPage({
@@ -50,7 +53,7 @@ test(
       for (let i = 0; i < 20; i++) await button("Remote only").click();
       assert.deepEqual(requests, []);
       await page.getByLabel("Select visible rows").check();
-      await page.screenshot({ path: "../qa/evidence/board-preview.png" });
+      await page.screenshot({ path: evidence + "board-preview.png" });
       await button("Compare CV").click();
       await page.getByLabel("CV text").fill("Kotlin and private phone 012345");
       await button("Compare privately").click();
@@ -58,7 +61,7 @@ test(
         .getByText("Jetpack Compose", { exact: true })
         .first()
         .waitFor();
-      await page.screenshot({ path: "../qa/evidence/board-comparison.png" });
+      await page.screenshot({ path: evidence + "board-comparison.png" });
       await button("Rows").click();
       await page.reload({ waitUntil: "networkidle", timeout: 90000 });
       await page.getByText("3 selected", { exact: true }).first().waitFor();
@@ -87,7 +90,7 @@ test(
       await page.waitForTimeout(900);
       const bounds = await folder.boundingBox();
       assert.ok(bounds && bounds.height < 200 && bounds.width < 300);
-      await page.screenshot({ path: "../qa/evidence/saved-exports.png" });
+      await page.screenshot({ path: evidence + "saved-exports.png" });
       await button("Close menu").click();
       await button("14-day plan").click();
       const events = page.waitForEvent("download");
@@ -97,10 +100,10 @@ test(
       await button("Link chart").click();
       await page.getByLabel("Group rows by").waitFor();
       await button("Fit canvas").click();
-      await page.screenshot({ path: "../qa/evidence/board-chart.png" });
+      await page.screenshot({ path: evidence + "board-chart.png" });
       await page.setViewportSize({ width: 380, height: 780 });
       await button("Fit canvas").click();
-      await page.screenshot({ path: "../qa/evidence/board-phone.png" });
+      await page.screenshot({ path: evidence + "board-phone.png" });
       assert.deepEqual(errors, []);
     } finally {
       await browser.close();

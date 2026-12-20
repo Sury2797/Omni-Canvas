@@ -1,4 +1,5 @@
 "use client";
+import {product} from "../lib/air";
 import { useMemo, useState, lazy, type ComponentType } from "react";
 import { effects, type Effect } from "../lib/effects";
 import { loaders } from "./effects";
@@ -7,7 +8,7 @@ import { MediaBit } from "./MediaBit";
 const StackItem = lazy(() =>
   import("./bits/ScrollStack").then((m) => ({ default: m.ScrollStackItem })),
 );
-const accent = "#76efcc";
+const accent = "var(--link)";
 
 function saveText(text: string) {
   const a = document.createElement("a");
@@ -15,7 +16,7 @@ function saveText(text: string) {
     new Blob([text], { type: "text/plain;charset=utf-8" }),
   );
   a.href = url;
-  a.download = "OMNI-note.txt";
+  a.download = product+"-note.txt";
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -115,7 +116,7 @@ function Actions({
           children: "Hold to download",
           doneLabel: "Download requested",
           onHold: download,
-          fillColor: "#10716a",
+          fillColor: "var(--action)",
         };
       case "Shredder":
         return {
@@ -215,7 +216,7 @@ function Actions({
       case "CardNav":
         return {
           logo: "/icon.svg",
-          logoAlt: "OMNI",
+          logoAlt: product,
           items: [{ label: "Note actions", links: actions }],
           cta: null,
           defaultOpen: true,
@@ -233,7 +234,7 @@ function Actions({
       case "PillNav":
         return {
           items: actions,
-          logoAlt: "OMNI",
+          logoAlt: product,
           logo: "/icon.svg",
           collapse: false,
         };
@@ -269,7 +270,7 @@ function Actions({
       <small
         role="status"
         aria-live="polite"
-        className={message ? "text-[#d5e7e5]" : "sr-only"}
+        className={message ? "text-[var(--muted)]" : "sr-only"}
       >
         {message}
       </small>
@@ -316,7 +317,7 @@ export function InteractiveBit({
       );
     if (!active)
       return (
-        <div className="flex flex-wrap items-center justify-center gap-3 px-2 text-[#edfff8]">
+        <div className="flex flex-wrap items-center justify-center gap-3 px-2 text-[var(--ink)]">
           <span>{text}</span>
           <button type="button" onClick={() => saveText(text)}>
             Download text
@@ -425,7 +426,7 @@ export function InteractiveBit({
           <View
             name={first}
             role={labels[1] || "Canvas note"}
-            badge="OMNI"
+            badge={product}
             status="Local"
             idLabel="Characters"
             idValue={String(text.length)}
@@ -475,7 +476,7 @@ export function InteractiveBit({
             sources={labels.map((title, i) => ({
               title,
               href: "#section-" + i,
-              publisher: "OMNI · local note",
+              publisher: product+" · local note",
               excerpt: title,
             }))}
             label="Note references"
@@ -496,9 +497,9 @@ export function InteractiveBit({
               download
               href="/omni.obj"
               className="text-[13px] font-medium underline underline-offset-4"
-              style={{ color: "#81e6ca" }}
+              style={{ color: "var(--link)" }}
             >
-              Download OMNI knot · OBJ
+              Download {product} knot · OBJ
             </a>
           </div>
         );
@@ -523,7 +524,7 @@ export function InteractiveBit({
         <div
           role="status"
           aria-live="polite"
-          className="row wrap mt-2 justify-center gap-2 text-[#edfff8]"
+          className="row wrap mt-2 justify-center gap-2 text-[var(--ink)]"
         >
           <span className="text-[13px]">{result}</span>
           <button type="button" onClick={() => saveText(result)}>

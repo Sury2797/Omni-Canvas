@@ -462,10 +462,10 @@ export default function MailTool({ item, patch, add }: Host) {
             padding: "8px 10px",
             borderRadius: 10,
             border: hasError
-              ? "1px solid color-mix(in srgb, #e57640 45%, var(--line))"
+              ? "1px solid color-mix(in srgb, var(--bad) 45%, var(--line))"
               : "1px solid var(--line)",
             background: hasError
-              ? "color-mix(in srgb, #e57640 10%, var(--soft))"
+              ? "color-mix(in srgb, var(--bad) 10%, var(--soft))"
               : "var(--soft)",
             fontSize: 12.5,
           }}
@@ -476,7 +476,7 @@ export default function MailTool({ item, patch, add }: Host) {
               size={15}
               color="var(--accent)"
               doneColor="var(--accent)"
-              errorColor="#e57640"
+              errorColor="var(--bad)"
               strike={false}
             />
           ) : null}

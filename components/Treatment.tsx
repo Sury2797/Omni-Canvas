@@ -11,7 +11,8 @@ import {
 import { effects, type Effect } from "../lib/effects";
 import { loaders } from "./effects";
 import { InteractiveBit } from "./InteractiveBit";
-import type { controlTypes } from "../lib/program";
+import { controlTypes } from "../lib/program";
+import { FieldCaption } from "./ContextIcon";
 
 class Guard extends Component<{ fallback: ReactNode; children: ReactNode }> {
   state = { failed: false };
@@ -206,7 +207,6 @@ export function ControlBit({
                           options: options.split("|"),
                           value,
                           onChange: change,
-                          accentColor: "#66dfc2",
                         }
                       : name === "RubberSegment" || name === "JellyRadio"
                         ? { items: options.split("|"), value, onChange: change }
@@ -237,7 +237,7 @@ export function ControlBit({
       <div data-control={name} className="bit-control">
         {!["SpringCheck", "SquishSwitch"].includes(name) && (
           <span className="text-[13px] font-medium text-[var(--muted)]">
-            {label}
+            <FieldCaption label={label} kind={controlTypes[name]} />
           </span>
         )}
         <C {...props} />

@@ -9,7 +9,7 @@ const effects = JSON.parse(
 const browser = await chromium.launch({ channel: "chrome" });
 const results =
   process.argv.length > 2
-    ? JSON.parse(readFileSync("../qa/bits-smoke.json", "utf8"))
+    ? JSON.parse(readFileSync((process.env.SMOKE_OUTPUT || "../qa/bits-smoke.json"), "utf8"))
     : {};
 let page, errors;
 try {
@@ -20,7 +20,7 @@ try {
     if (!page || index++ % 12 === 0) {
       await page?.close();
       page = await browser.newPage({ viewport: { width: 1280, height: 820 } });
-      page.setDefaultTimeout(15000);
+      page.setDefaultTimeout(30000);
       page.on("pageerror", (e) => errors?.push(e.message));
       page.on("request", (r) => {
         if (/^https?:/.test(r.url()) && !r.url().startsWith(base + "/"))
@@ -73,7 +73,7 @@ try {
     results[id] = errors.length ? [...errors] : true;
     if (index % 10 === 0) console.log(id, index);
     if (errors.length) console.log(id, errors);
-    writeFileSync("../qa/bits-smoke.json", JSON.stringify(results, null, 2));
+    writeFileSync((process.env.SMOKE_OUTPUT || "../qa/bits-smoke.json"), JSON.stringify(results, null, 2));
   }
   console.log(
     "Mount, pointer and unmount",

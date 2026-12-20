@@ -88,7 +88,7 @@ const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 page.setDefaultTimeout(17000);
 const shot = (name) =>
-  page.screenshot({ path: "../qa/evidence/" + name + ".png" });
+  page.screenshot({ path: (process.env.EVIDENCE_DIR || "../qa/evidence/") + name + ".png" });
 try {
   await page.addInitScript((url) => {
     const original = window.fetch;
@@ -117,6 +117,8 @@ try {
     0,
   );
   await shot("fixture-stages");
+  await click(/Toggle theme/);
+  await shot("fixture-stages-dark");
   releaseRun();
   await page
     .getByText(/fixture01/)

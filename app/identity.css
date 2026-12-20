@@ -62,13 +62,12 @@
   .drawer .tool-slash {
     font-size: 12px;
   }
-  /* Transparent centering host: lets PromptBar render its own 20px surface & lime WebGL spark glow natively. */
   .composer {
     position: relative;
     isolation: isolate;
     text-align: left;
     width: 100%;
-    max-width: 520px;
+    max-width: 100%;
     margin-inline: auto;
     padding: 0;
     border: 0;
@@ -161,11 +160,11 @@
     min-height: 170px;
   }
   .note-actions p {
-    color: #f4f7f2;
+    color: var(--ink);
   }
   .note-actions small,
   .picture-tool small {
-    color: #b8c4bc;
+    color: var(--muted);
   }
   .picture-tool {
     width: 100%;
@@ -204,7 +203,7 @@
     padding: 7px 13px;
     background: rgb(255 255 255 / 12%);
     border: 1px solid rgb(255 255 255 / 20%);
-    color: #f4f7f2;
+    color: var(--ink);
     border-radius: 9px;
     font-size: 13px;
     font-weight: 500;
@@ -215,7 +214,7 @@
   }
   .pick-photo:hover {
     background: rgb(255 255 255 / 18%);
-    border-color: rgb(162 204 22 / 50%);
+    border-color: var(--focus);
   }
   .pick-photo:focus-within {
     outline: 2px solid var(--spark);
@@ -223,8 +222,8 @@
   }
   .interactive .paper {
     padding: 18px 20px;
-    background: #f4f6f2;
-    color: #111812;
+    background: var(--surface);
+    color: var(--ink);
     border-radius: 12px;
   }
   .treatment[data-treatment="ScrollStack"] .interactive,

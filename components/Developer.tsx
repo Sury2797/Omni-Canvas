@@ -3,9 +3,9 @@ import {
   action,
   createLibrary,
   defineComponent,
-  Renderer,
   useTriggerAction,
 } from "@openuidev/react-lang";
+import {Renderer} from "./Air";
 import { Check, Copy } from "lucide-react";
 import { useMemo, useState } from "react";
 import { z } from "zod";
@@ -547,7 +547,7 @@ export default function Developer({ item, add, patch, answer }: Host) {
                       ? "var(--muted)"
                       : valid
                         ? "var(--accent)"
-                        : "#e57640",
+                        : "var(--bad)",
                   }}
                 >
                   {BITS ? (
@@ -556,7 +556,7 @@ export default function Developer({ item, add, patch, answer }: Host) {
                       size={13}
                       color="var(--muted)"
                       doneColor="var(--accent)"
-                      errorColor="#e57640"
+                      errorColor="var(--bad)"
                       strike={false}
                     />
                   ) : null}
@@ -596,7 +596,6 @@ export default function Developer({ item, add, patch, answer }: Host) {
               }}
             >
               <Renderer
-                key={text}
                 library={library}
                 response={controls}
                 publishObservability={false}
@@ -614,10 +613,10 @@ export default function Developer({ item, add, patch, answer }: Host) {
             <div
               role="status"
               style={{
-                border: "1px solid color-mix(in srgb, #e57640 40%, var(--line))",
+                border: "1px solid color-mix(in srgb, var(--bad) 40%, var(--line))",
                 borderRadius: 10,
                 padding: "8px 12px",
-                background: "color-mix(in srgb, #e57640 10%, var(--soft))",
+                background: "color-mix(in srgb, var(--bad) 10%, var(--soft))",
                 fontSize: 12.5,
               }}
             >
@@ -647,11 +646,11 @@ export default function Developer({ item, add, patch, answer }: Host) {
         <div
           role="alert"
           style={{
-            border: "1px solid color-mix(in srgb, #e57640 45%, var(--line))",
-            borderLeft: "3px solid #e57640",
+            border: "1px solid color-mix(in srgb, var(--bad) 45%, var(--line))",
+            borderLeft: "3px solid var(--bad)",
             borderRadius: 10,
             padding: "8px 12px",
-            background: "color-mix(in srgb, #e57640 10%, var(--soft))",
+            background: "color-mix(in srgb, var(--bad) 10%, var(--soft))",
             fontSize: 13,
           }}
         >

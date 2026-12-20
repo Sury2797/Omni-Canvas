@@ -31,7 +31,7 @@
   color: inherit;
 }
 .board a {
-  color: var(--accent);
+  color: var(--link);
   text-decoration: underline;
   text-underline-offset: 3px;
   display: inline-flex;
@@ -80,7 +80,7 @@
 .board button[aria-pressed="true"] {
   border-color: var(--accent-ring);
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--link);
 }
 
 .tools,
@@ -330,7 +330,7 @@
   padding: 0;
 }
 .grid td .open:hover {
-  color: var(--accent);
+  color: var(--link);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -380,7 +380,7 @@
 .bar i {
   display: block;
   height: 11px;
-  background: linear-gradient(90deg, var(--accent), var(--strand));
+  background: linear-gradient(90deg, var(--accent), var(--chart-end));
   border-radius: 999px;
 }
 .bar b {

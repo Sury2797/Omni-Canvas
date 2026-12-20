@@ -16,7 +16,7 @@ export async function POST(req: Request) {
     const b = JSON.parse(text);
     if (!store) {
       mkdirSync(".data", { recursive: true });
-      store = new Forms(new DatabaseSync(".data/forms.sqlite"));
+      store = new Forms(new DatabaseSync(process.env.OMNI_FORMS_DB || ".data/forms.sqlite"));
     }
     if (b.action === "view")
       return Response.json({ code: store.view(z.uuid().parse(b.token)) });

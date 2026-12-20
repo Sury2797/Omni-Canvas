@@ -1,5 +1,16 @@
 "use client";
-import { useEffect, useLayoutEffect, useState, useRef, type PointerEvent as Point } from "react";
+import { AirScope } from "../components/Air";
+import { AirIcon, FieldCaption } from "../components/ContextIcon";
+import { contextIcon } from "../lib/context-icon";
+import { InfinityMark, type Phase } from "../components/InfinityMark";
+import { product, air } from "../lib/air";
+import {
+  useEffect,
+  useLayoutEffect,
+  useState,
+  useRef,
+  type PointerEvent as Point,
+} from "react";
 import {
   Mail,
   Globe,
@@ -60,7 +71,6 @@ const SignalOrb = dynamic(() => import("../components/bits/SignalOrb"), {
   ssr: false,
 });
 const SwipeToast = dynamic(() => import("../components/bits/SwipeToast"));
-const GradientText = dynamic(() => import("../components/bits/GradientText"));
 const SquishSwitch = dynamic(() => import("../components/bits/SquishSwitch"));
 const Counter = dynamic(() => import("../components/bits/Counter"));
 const SpecularButton = dynamic(
@@ -93,9 +103,6 @@ import {
   resumeAnswers,
   type PendingAnswers,
 } from "../lib/draft";
-const Ribbon = dynamic(() => import("../components/bits/Strands"), {
-  ssr: false,
-});
 const Artifacts = dynamic(() => import("../components/Artifacts"), {
   ssr: false,
 });
@@ -125,6 +132,11 @@ import {
   type BoardData,
 } from "../lib/board";
 
+const panelIcons = {
+  settings: "settings-2", tabs: "panel-top", library: "layout-grid",
+  model: "cpu", objects: "layers", artifacts: "folder-open",
+  activity: "activity", share: "share-2", item: "sliders-horizontal",
+};
 const icons = {
   mail: Mail,
   pages: Globe,
@@ -147,6 +159,12 @@ const icons = {
   remote: MonitorPlay,
   generated: LayoutGrid,
 };
+function ItemGlyph({ item }: { item: Item }) {
+  if (item.kind === "generated")
+    return <AirIcon name={contextIcon(item.title, "generated")} />;
+  const Icon = icons[item.kind] ?? LayoutGrid;
+  return <Icon aria-hidden="true" />;
+}
 const toolGroups: {
   label: string;
   items: { key: Kind; hint: string }[];
@@ -225,85 +243,6 @@ type Menu =
 const formatTime = () =>
   new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
-function Mark() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 48 48">
-      <g
-        transform="rotate(32 24 24)"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="6"
-      >
-        <ellipse cx="24" cy="24" rx="16.5" ry="20.5" />
-        <ellipse cx="24" cy="24" rx="6.5" ry="20.5" />
-      </g>
-    </svg>
-  );
-}
-const ribbonColorsDark = ["#a2cc16", "#cade9d", "#84a524"];
-const ribbonColorsLight = ["#6a8c12", "#b2ce64", "#90a874"];
-function WelcomeRibbon({ light }: { light: boolean }) {
-  const [enabled, show] = useState(false);
-  useEffect(() => {
-    const query = matchMedia(
-      "(min-width:760px) and (min-height:600px) and (prefers-reduced-motion:no-preference) and (forced-colors:none)",
-    );
-    const sync = () => show(query.matches && !document.hidden);
-    sync();
-    query.addEventListener("change", sync);
-    document.addEventListener("visibilitychange", sync);
-    return () => {
-      query.removeEventListener("change", sync);
-      document.removeEventListener("visibilitychange", sync);
-    };
-  }, []);
-  return enabled ? (
-    <div aria-hidden="true" className="omni-ribbon">
-      <Ribbon
-        colors={light ? ribbonColorsLight : ribbonColorsDark}
-        count={6}
-        maxDevicePixelRatio={1}
-        interactive={false}
-        speed={0.34}
-        lightMode={light}
-      />
-    </div>
-  ) : null;
-}
-
-// Each section follows the same tilted loop as the small workspace mark.
-const halo = (
-  <svg
-    aria-hidden="true"
-    className="halo"
-    viewBox="-130 -106 260 212"
-    fill="none"
-  >
-    <defs>
-      <linearGradient id="rim" x1=".1" y1=".1" x2=".75" y2=".95">
-        <stop stopColor="var(--pearl)" />
-        <stop offset=".24" stopColor="var(--strand)" />
-        <stop offset=".5" stopColor="var(--shadow-rim)" />
-        <stop offset=".74" stopColor="var(--accent)" />
-        <stop offset="1" stopColor="var(--pearl)" />
-      </linearGradient>
-    </defs>
-    <g transform="rotate(-26)" stroke="url(#rim)" strokeWidth="1.35">
-      {Array.from({ length: 96 }, (_, i) => {
-        const angle = (i * Math.PI) / 48;
-        const tilt = 48 * Math.sin(angle + 0.65);
-        return (
-          <ellipse
-            key={i}
-            rx={21 + 10 * Math.cos(2 * angle)}
-            ry={35}
-            transform={`translate(${(76 * Math.cos(angle)).toFixed(2)} ${(51 * Math.sin(angle)).toFixed(2)}) rotate(${tilt.toFixed(2)})`}
-          />
-        );
-      })}
-    </g>
-  </svg>
-);
 function Btn({
   name,
   onClick,
@@ -335,6 +274,14 @@ function Btn({
       }
       title={bitsEnabled ? undefined : name}
       aria-label={name}
+      onMouseDown={
+        className === "theme-toggle"
+          ? (e) => {
+              if (document.activeElement?.matches("input,textarea"))
+                e.preventDefault();
+            }
+          : undefined
+      }
       aria-pressed={pressed}
       disabled={disabled}
       onClick={onClick}
@@ -356,7 +303,34 @@ function Btn({
     </WarmTooltip>
   );
 }
-export default function Page() {
+const hosted=process.env.NEXT_PUBLIC_OMNI_HOSTED==="yes"
+const Access=dynamic(()=>import("../components/Access"),{ssr:false})
+async function authHeaders(){return hosted?(await import("../lib/host")).headers():{}}
+export default function Page(){return hosted?<Access><Workspace/></Access>:<Workspace/>}
+function Workspace() {
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const root = document.documentElement;
+    const clear = () => {
+      root.style.removeProperty("--air-height");
+      root.style.removeProperty("--air-offset");
+    };
+    const sync = () => {
+      if (viewport.scale === 1 && viewport.height < innerHeight - 90) {
+        root.style.setProperty("--air-height", viewport.height + "px");
+        root.style.setProperty("--air-offset", viewport.offsetTop + "px");
+      } else clear();
+    };
+    sync();
+    viewport.addEventListener("resize", sync);
+    viewport.addEventListener("scroll", sync);
+    return () => {
+      viewport.removeEventListener("resize", sync);
+      viewport.removeEventListener("scroll", sync);
+      clear();
+    };
+  }, []);
   const [project, setProject] = useState<Project>(),
     live = useRef<Project | undefined>(undefined),
     history = useRef<Project[]>([]),
@@ -370,7 +344,8 @@ export default function Page() {
     [fitItem, setFitItem] = useState(""),
     [run, setRun] = useState(""),
     [toast, notify] = useState("");
-  const [models, setModels] = useState<string[]>([]),
+  const [cloud,setCloud]=useState<string[]>([]),
+    [models, setModels] = useState<string[]>([]),
     [modelInfo, setModelInfo] = useState(""),
     [preview, setPreview] = useState("");
   const [toolFilter, setToolFilter] = useState(""),
@@ -399,13 +374,17 @@ export default function Page() {
         observer.disconnect();
         return;
       }
-      const target = article.querySelector<HTMLInputElement | HTMLTextAreaElement>(
-        `:is(input, textarea)[data-statement="${CSS.escape(caret.field)}"]`,
-      );
+      const target = article.querySelector<
+        HTMLInputElement | HTMLTextAreaElement
+      >(`:is(input, textarea)[data-statement="${CSS.escape(caret.field)}"]`);
       if (!target) return;
       observer.disconnect();
       target.focus({ preventScroll: true });
-      if (caret.start !== null && caret.end !== null && target.selectionStart != null)
+      if (
+        caret.start !== null &&
+        caret.end !== null &&
+        target.selectionStart != null
+      )
         target.setSelectionRange(caret.start, caret.end);
     };
     const observer = new MutationObserver(restore);
@@ -477,7 +456,7 @@ export default function Page() {
         if (open) {
           live.current = p;
           setProject(p);
-          setSave("Saved locally");
+          setSave(hosted?"Saved to cloud":"Saved locally");
         }
       })
       .catch(() =>
@@ -514,7 +493,7 @@ export default function Page() {
     setSave("Saving…");
     saveProject(next, old.rev)
       .then(() => {
-        if (live.current === next) setSave("Saved locally");
+        if (live.current === next) setSave(hosted?"Saved to cloud":"Saved locally");
       })
       .catch((err) => {
         setFault(err.message || "Unable to save. Download a backup.");
@@ -567,8 +546,10 @@ export default function Page() {
     const empty = el.closest(".empty");
     const reserve = empty
       ? (empty.querySelector(".composer")?.clientHeight ?? 112) +
-        (empty.querySelector(".canvas-actions")?.clientHeight ?? 0) +
-        24
+        (matchMedia("(min-width:1100px) and (min-height:640px)").matches
+          ? 40
+          : (empty.querySelector(".canvas-actions")?.clientHeight ?? 0)) +
+        54
       : 0;
     return { w: el.clientWidth, h: Math.max(100, el.clientHeight - reserve) };
   }
@@ -707,19 +688,21 @@ export default function Page() {
   }
   async function discover() {
     showMenu("model");
-    setModelInfo("Checking local models…");
+    setModelInfo("Checking models…");
     try {
-      const r = await (await fetch("/api/generate")).json();
+      const r = await (await fetch("/api/generate",{headers:await authHeaders()})).json();
+      setCloud(r.cloud||[]);
       setModels(r.models || []);
       setModelInfo(
         r.error ||
           "Only your request and the selected form layout go to the local server. Answers and files stay private.",
       );
     } catch {
-      setModelInfo("Unable to check local models.");
+      setModelInfo("Unable to check models.");
     }
   }
   function switchModel(model: string) {
+    if (pending.current) setPhase("interrupted");
     pending.current?.abort();
     setRun("");
     setPreview("");
@@ -732,12 +715,35 @@ export default function Page() {
   }
   const draftValues = useRef<Record<string, string>>({});
   const retry = useRef(new Map<string, PendingAnswers>());
+  const [phase, setPhase] = useState<Phase>("idle");
+  const originalRequest = useRef("");
+  useEffect(() => {
+    const root = document.documentElement;
+    const pause = () => root.classList.toggle("air-paused", document.hidden);
+    pause();
+    document.addEventListener("visibilitychange", pause);
+    return () => {
+      document.removeEventListener("visibilitychange", pause);
+      root.classList.remove("air-paused");
+    };
+  }, []);
+  useEffect(() => {
+    if (!["complete", "failed", "interrupted"].includes(phase)) return;
+    const timer = setTimeout(
+      () => setPhase("idle"),
+      phase === "complete" ? 700 : 2400,
+    );
+    return () => clearTimeout(timer);
+  }, [phase]);
   const [runTab, setRunTab] = useState("");
+  const [draftTarget, setDraftTarget] = useState<string>();
   const [draftMode, setDraftMode] = useState("");
   async function generate(text: string, p: Project, t: Tab, item?: Item) {
     pending.current?.abort();
     const ctrl = new AbortController();
     pending.current = ctrl;
+    originalRequest.current = text;
+    setPhase("processing");
     const saved = retry.current.get(t.id) ?? readPending(p.id, t.id);
     const draft: PendingAnswers = {
       tab: t.id,
@@ -760,6 +766,7 @@ export default function Page() {
     }
     ctrl.signal.addEventListener("abort", keepAnswers, { once: true });
     window.addEventListener("pagehide", keepAnswers);
+    setDraftTarget(item?.id);
     setDraftMode(item ? "" : crypto.randomUUID());
     let raf = 0,
       latest = "";
@@ -774,10 +781,11 @@ export default function Page() {
       const { collect } = await import("../lib/stream");
       const res = await fetch("/api/generate", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json",...await authHeaders() },
         body: JSON.stringify({ text, base, model: p.model }),
         signal: ctrl.signal,
       });
+      let serving=p.model;
       const result = await collect(res, ctrl.signal, (partial) => {
         if (ctrl.signal.aborted || pending.current !== ctrl) return;
         latest = partial;
@@ -785,7 +793,8 @@ export default function Page() {
           raf = requestAnimationFrame(() => {
             raf = 0;
             if (!ctrl.signal.aborted && pending.current === ctrl) {
-              setRun("Receiving · " + latest.length + " characters");
+              setPhase("streaming");
+              setRun(serving+" · Receiving · " + latest.length + " characters");
               const schema = previewFields(latest);
               if (schema !== draft.schema) {
                 draft.schema = schema;
@@ -797,10 +806,39 @@ export default function Page() {
               }
             }
           });
+      },name=>{
+        if(ctrl.signal.aborted||pending.current!==ctrl)return;
+        if(raf)cancelAnimationFrame(raf);
+        raf=0; serving=name;
+        setRun("Connecting · "+name);
       });
+
+      // Leave an active IME in place until the user accepts or leaves its composition.
+      const composing = document.activeElement;
+      if (
+        composing?.matches(".draft-fields [data-composing]") &&
+        !ctrl.signal.aborted
+      )
+        await new Promise<void>((resolve) => {
+          const finish = () => {
+            composing.removeEventListener("compositionend", finish);
+            composing.removeEventListener("blur", finish);
+            ctrl.signal.removeEventListener("abort", finish);
+            queueMicrotask(resolve);
+          };
+          composing.addEventListener("compositionend", finish);
+          composing.addEventListener("blur", finish);
+          ctrl.signal.addEventListener("abort", finish);
+        });
       const current = live.current!,
         tab = current.tabs.find((a) => a.id === t.id);
-      if (ctrl.signal.aborted || !tab || p.model !== current.model) return;
+      if (
+        ctrl.signal.aborted ||
+        pending.current !== ctrl ||
+        !tab ||
+        p.model !== current.model
+      )
+        return;
       const code = mergeProgram(
         base,
         result.code,
@@ -901,9 +939,11 @@ export default function Page() {
           Math.round(performance.now() - start) +
           " ms · " +
           (result.usage || "unreported") +
-          " tokens · local",
+          " tokens · "+(result.provider||"local"),
       );
+      setPhase("complete");
     } catch (e) {
+      if (!ctrl.signal.aborted && pending.current === ctrl) setPhase("failed");
       keepAnswers();
       if (!ctrl.signal.aborted)
         changeTab(
@@ -951,8 +991,13 @@ export default function Page() {
       !!t.calc && (!s || t.answer === String(t.calc.value)),
     );
     if (action === "cancel") {
+      if (runTab !== t.id) {
+        answer("Stop generation from its original tab.");
+        return;
+      }
       pending.current?.abort();
-      const running = !!pending.current;
+      const running = !!pending.current && runTab === t.id;
+      if (running) setPhase("interrupted");
       setRun("");
       setPreview("");
       if (running)
@@ -962,7 +1007,7 @@ export default function Page() {
             draft:
               t.draft && t.draft !== "cancel"
                 ? t.draft
-                : (retry.current.get(t.id)?.request ?? ""),
+                : originalRequest.current,
           },
           false,
         );
@@ -1306,7 +1351,7 @@ export default function Page() {
           s
             ? s.title +
                 " is a " +
-                limits[s.kind][0].toLowerCase() +
+                (limits[s.kind]?.[0] ?? "Unsupported tool").toLowerCase() +
                 (s.source
                   ? " linked to " +
                     t.items.find((i) => i.id === s.source)?.title
@@ -1524,7 +1569,7 @@ export default function Page() {
           status={fault ? "error" : "working"}
           errorLabel={fault}
           pattern="orbit"
-          color="#a2cc16"
+          color="var(--link)"
         />
       </main>
     );
@@ -1534,9 +1579,10 @@ export default function Page() {
     streaming = !!run && runTab === t.id,
     blank = !t.items.length,
     light = p.theme === "light",
-    accentHex = light ? "#4d6b00" : "#a2cc16",
-    baseHex = light ? "#b6c2a2" : "#3a4526",
-    inkHex = light ? "#111812" : "#f4f8eb";
+    colors = air(p.theme),
+    accentHex = colors.action,
+    baseHex = colors.selected,
+    inkHex = colors.ink;
   const saveTone =
     save === "Saving…"
       ? "accent"
@@ -1580,7 +1626,9 @@ export default function Page() {
     (i) =>
       !objectNeedle ||
       i.title.toLowerCase().includes(objectNeedle) ||
-      limits[i.kind][0].toLowerCase().includes(objectNeedle),
+      (limits[i.kind]?.[0] ?? "Unsupported tool")
+        .toLowerCase()
+        .includes(objectNeedle),
   );
   function trapDrawerTab(e: React.KeyboardEvent<HTMLElement>) {
     if (
@@ -1615,7 +1663,7 @@ export default function Page() {
     if (!panel) return;
     const focusable = Array.from(
       panel.querySelectorAll<HTMLElement>(
-        'a[href], button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])',
+        'a[href], summary, button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])',
       ),
     ).filter((el) => el.offsetParent !== null);
     if (!focusable.length) return;
@@ -1640,1456 +1688,1460 @@ export default function Page() {
       </Btn>
     </div>
   );
+  const draftTheme =
+    t.items.find((i) => i.id === draftTarget)?.theme || p.theme;
   const workspaceNode = (
-    <main
-      data-theme={p.theme}
-      className={
-        "workspace " +
-        (p.compact ? "compact " : "") +
-        (blank ? "empty " : "") +
-        (highlight ? "focused " : "") +
-        (mode === "Present" ? "present" : "")
-      }
-    >
-      <div className="workspace-body" inert={!!menu}>
-        <header className="top">
-          <button
-            type="button"
-            className="project ghost"
-            aria-label={"OMNI · " + (p.name || "Workspace")}
-            aria-haspopup="dialog"
-            aria-expanded={menu === "tabs"}
-            onClick={() => toggle("tabs")}
-          >
-            <span className="brand row" aria-hidden="true">
-              <Mark />
-              <span>OMNI</span>
-            </span>
-            <span className="project-label">{p.name || "Workspace"}</span>
-            <ChevronDown aria-hidden="true" />
-          </button>
-          <div className="tabs">
-            <div
-              role="tablist"
-              aria-label="Canvas tabs"
-              onKeyDown={(e) => {
-                const tabs = Array.from(
-                  e.currentTarget.querySelectorAll<HTMLButtonElement>(
-                    '[role="tab"]',
-                  ),
-                );
-                const index = tabs.indexOf(e.target as HTMLButtonElement);
-                const next = {
-                  ArrowLeft: (index - 1 + tabs.length) % tabs.length,
-                  ArrowRight: (index + 1) % tabs.length,
-                  Home: 0,
-                  End: tabs.length - 1,
-                }[e.key];
-                if (next === undefined) return;
-                e.preventDefault();
-                tabs[next].focus();
-                switchTab(p.tabs[next].id);
-              }}
+    <AirScope theme={p.theme}>
+      <main
+        data-theme={p.theme}
+        className={
+          "workspace " +
+          (p.compact ? "compact " : "") +
+          (blank ? "empty " : "") +
+          (highlight ? "focused " : "") +
+          (mode === "Present" ? "present" : "")
+        }
+      >
+        <div className="workspace-body" inert={!!menu}>
+          <header className="top">
+            <button
+              type="button"
+              className="project ghost"
+              aria-label={product + " · " + (p.name || "Workspace")}
+              aria-haspopup="dialog"
+              aria-expanded={menu === "tabs"}
+              onClick={() => toggle("tabs")}
             >
-              {p.tabs.map((tab, index) => (
-                <button
-                  type="button"
-                  role="tab"
-                  id={"tab-" + tab.id}
-                  aria-controls={"panel-" + tab.id}
-                  key={tab.id}
-                  aria-selected={tab.id === p.active}
-                  tabIndex={tab.id === p.active ? 0 : -1}
-                  className="ghost"
-                  title={tab.title || "Canvas " + (index + 1)}
-                  onClick={() => {
-                    if (tab.id !== p.active) switchTab(tab.id);
-                  }}
-                  onDoubleClick={() => toggle("tabs")}
-                >
-                  <PanelTop aria-hidden="true" />
-                  <span>{tab.title || "Canvas " + (index + 1)}</span>
-                </button>
-              ))}
-            </div>
-            <Btn name="New tab" onClick={() => newTab()}>
-              <Plus aria-hidden="true" />
-            </Btn>
-            {!blank && <div className="small-history">{historyControls}</div>}
-          </div>
-          <div className="row utilities">
-            <small className="saved" aria-live="polite" data-tone={saveTone}>
-              {bitsEnabled ? (
-                <StatusMark
-                  status={saveStatus}
-                  label={null}
-                  size={14}
-                  color="var(--muted)"
-                  doneColor="var(--accent)"
-                  errorColor="var(--bad)"
-                  strike={false}
-                />
-              ) : (
-                <Check aria-hidden="true" />
-              )}
-              {save}
-            </small>
-            <Btn name="Saved exports" onClick={() => toggle("artifacts")}>
-              <FolderOpen aria-hidden="true" />
-            </Btn>
-            <Btn name="Activity" onClick={() => toggle("activity")}>
-              <Activity aria-hidden="true" />
-            </Btn>
-            <Btn name="Settings" onClick={() => toggle("settings")}>
-              <Settings2 aria-hidden="true" />
-            </Btn>
-            <Btn
-              name="Toggle theme"
-              className="theme-toggle"
-              wrapClassName="theme-toggle"
-              onClick={() => commit({ ...p, theme: light ? "dark" : "light" })}
-            >
-              {light ? <Moon aria-hidden="true" /> : <Sun aria-hidden="true" />}
-            </Btn>
-          </div>
-        </header>
-        <div className="canvas-actions" inert={blank}>
-          <aside className="rail row" aria-label="Workspace tools">
-            <Btn
-              name="Select"
-              pressed={!pan}
-              side="bottom"
-              wrapClassName="rail-secondary"
-              onClick={() => setPan(false)}
-            >
-              <MousePointer2 aria-hidden="true" />
-            </Btn>
-            <Btn
-              name="Pan"
-              pressed={pan}
-              side="bottom"
-              wrapClassName="rail-secondary"
-              onClick={() => setPan(!pan)}
-            >
-              <Hand aria-hidden="true" />
-            </Btn>
-            <hr className="rail-divider rail-secondary" />
-            <Btn
-              name="Add tool"
-              pressed={menu === "library"}
-              side="bottom"
-              wrapClassName="rail-primary"
-              onClick={() => toggle("library")}
-            >
-              <LayoutGrid aria-hidden="true" />
-            </Btn>
-            <Btn
-              name="Objects"
-              pressed={menu === "objects"}
-              side="bottom"
-              wrapClassName="rail-primary"
-              onClick={() => toggle("objects")}
-            >
-              <Layers aria-hidden="true" />
-            </Btn>
-          </aside>
-          <nav className="modes" aria-label="Workspace mode">
-            {modes.map(([name, Icon]) => (
-              <button
-                type="button"
-                className="ghost"
-                key={name}
-                aria-label={name}
-                title={name}
-                aria-pressed={mode === name}
-                onClick={() => {
-                  setMode(name);
-                  setFocus("");
-                  if (name === "Wiring") requestAnimationFrame(() => zoom());
+              <span className="brand row" aria-hidden="true">
+                <InfinityMark small />
+                <span>{product}</span>
+              </span>
+              <span className="project-label">{p.name || "Workspace"}</span>
+              <ChevronDown aria-hidden="true" />
+            </button>
+            <div className="tabs">
+              <div
+                role="tablist"
+                aria-label="Canvas tabs"
+                onKeyDown={(e) => {
+                  const tabs = Array.from(
+                    e.currentTarget.querySelectorAll<HTMLButtonElement>(
+                      '[role="tab"]',
+                    ),
+                  );
+                  const index = tabs.indexOf(e.target as HTMLButtonElement);
+                  const next = {
+                    ArrowLeft: (index - 1 + tabs.length) % tabs.length,
+                    ArrowRight: (index + 1) % tabs.length,
+                    Home: 0,
+                    End: tabs.length - 1,
+                  }[e.key];
+                  if (next === undefined) return;
+                  e.preventDefault();
+                  tabs[next].focus();
+                  switchTab(p.tabs[next].id);
                 }}
               >
-                <Icon aria-hidden="true" />
-                <span>{name}</span>
-              </button>
-            ))}
-          </nav>
-
-          <div className="view-actions row">
-            <div className="zoom-actions row">
-              <Btn
-                name="Zoom out"
-                wrapClassName="zoom-step"
-                side="bottom"
-                onClick={() => zoom(t.z / 1.2)}
-              >
-                <Minus aria-hidden="true" />
-              </Btn>
-              <button
-                type="button"
-                className="ghost percent"
-                aria-label="Reset zoom to 100%"
-                onClick={() => zoom(1)}
-              >
-                {Math.round(t.z * 100)}%
-              </button>
-              <Btn
-                name="Zoom in"
-                wrapClassName="zoom-step"
-                side="bottom"
-                onClick={() => zoom(t.z * 1.2)}
-              >
+                {p.tabs.map((tab, index) => (
+                  <button
+                    type="button"
+                    role="tab"
+                    id={"tab-" + tab.id}
+                    aria-controls={"panel-" + tab.id}
+                    key={tab.id}
+                    aria-selected={tab.id === p.active}
+                    tabIndex={tab.id === p.active ? 0 : -1}
+                    className="ghost"
+                    title={tab.title || "Canvas " + (index + 1)}
+                    onClick={() => {
+                      if (tab.id !== p.active) switchTab(tab.id);
+                    }}
+                    onDoubleClick={() => toggle("tabs")}
+                  >
+                    <PanelTop aria-hidden="true" />
+                    <span>{tab.title || "Canvas " + (index + 1)}</span>
+                  </button>
+                ))}
+              </div>
+              <Btn name="New tab" onClick={() => newTab()}>
                 <Plus aria-hidden="true" />
               </Btn>
-              <Btn name="Fit canvas" side="bottom" onClick={() => zoom()}>
-                <Maximize aria-hidden="true" />
-              </Btn>
+              {!blank && <div className="small-history">{historyControls}</div>}
             </div>
-
-            {historyControls}
-          </div>
-        </div>
-        <div
-          ref={plane}
-          className={"plane " + (pan ? "pan" : "")}
-          style={{
-            backgroundPosition: t.x + "px " + t.y + "px",
-            backgroundSize: 24 * t.z + "px " + 24 * t.z + "px",
-          }}
-          onPointerDown={(e) => {
-            if (menu) showMenu(null);
-            if (e.target === e.currentTarget || pan || space.current) begin(e);
-          }}
-          onPointerMove={(e) => moving(e)}
-          onPointerUp={(e) => moving(e, true)}
-          onPointerCancel={() => {
-            drag.current = null;
-            setProject(live.current);
-          }}
-          onWheel={(e) => {
-            if (e.target === e.currentTarget && !highlight)
-              zoom(t.z * Math.exp(-e.deltaY * 0.001));
-          }}
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
-            e.preventDefault();
-            const id = e.dataTransfer.getData("application/omni-remote");
-            if (t.items.some((i) => i.id === id && i.kind === "room"))
-              add("remote", {}, id);
-          }}
-        >
-          {p.tabs.map((a) => (
-            <div
-              key={a.id}
-              className={
-                a.items.length === 1 && fitItem === a.items[0].id && !highlight
-                  ? "world refit"
-                  : "world"
-              }
-              role="tabpanel"
-              id={"panel-" + a.id}
-              aria-labelledby={"tab-" + a.id}
-              hidden={a.id !== p.active}
-              style={{
-                transform: highlight
-                  ? "none"
-                  : "translate(" + a.x + "px," + a.y + "px) scale(" + a.z + ")",
-              }}
-            >
-              {mode === "Wiring" &&
-                a.items.map((i) => {
-                  const b = a.items.find((k) => k.id === i.source);
-                  return (
-                    b && (
-                      <svg className="wire" key={i.id} aria-hidden="true">
-                        <path
-                          d={
-                            "M" +
-                            (b.x + b.w) +
-                            " " +
-                            (b.y + b.h / 2) +
-                            " C " +
-                            (b.x + b.w + 52) +
-                            " " +
-                            (b.y + b.h / 2) +
-                            " " +
-                            (i.x - 52) +
-                            " " +
-                            (i.y + i.h / 2) +
-                            " " +
-                            i.x +
-                            " " +
-                            (i.y + i.h / 2)
-                          }
-                        />
-                      </svg>
-                    )
-                  );
-                })}
-              {a.items.map((i) => {
-                const Glyph = icons[i.kind],
-                  source = a.items.find((k) => k.id === i.source);
-                const chosen = a.selected.includes(i.id);
-                return (
-                  <article
-                    key={i.id}
-                    data-id={i.id}
-                    data-theme={i.theme || p.theme}
-                    hidden={!!highlight && highlight !== i.id}
-                    aria-label={i.title}
-                    className={chosen ? "chosen" : ""}
-                    style={{
-                      left: i.x,
-                      top: i.y,
-                      width: i.w,
-                      height: i.h,
-                      zIndex: chosen ? 3 : 1,
-                    }}
-                    onPointerDown={(e) => {
-                      if (
-                        !chosen &&
-                        (e.target as HTMLElement).closest(".content")
-                      )
-                        changeTab((o) => ({ ...o, selected: [i.id] }), false);
-                    }}
-                    onFocus={() => {
-                      if (!chosen && a.id === p.active)
-                        edit({ selected: [i.id] }, false);
-                    }}
-                  >
-                    <div
-                      className="handle"
-                      onPointerDown={(e) => begin(e, i.id)}
-                      onDoubleClick={() => setFocus(focus ? "" : i.id)}
-                    >
-                      <Glyph aria-hidden="true" />
-                      <b>{i.title}</b>
-                      {i.locked && (
-                        <span
-                          className="status-chip drawer-badge"
-                          data-tone="warn"
-                          aria-label="Locked"
-                        >
-                          <Lock aria-hidden="true" />
-                        </span>
-                      )}
-                      <div className="handle-actions row">
-                        <Btn
-                          name="Focus"
-                          pressed={focus === i.id}
-                          onClick={() => setFocus(focus ? "" : i.id)}
-                        >
-                          <Focus aria-hidden="true" />
-                        </Btn>
-                        <Btn
-                          name="Tool options"
-                          onClick={() => {
-                            edit({ selected: [i.id] }, false);
-                            toggle("item");
-                          }}
-                        >
-                          <Ellipsis aria-hidden="true" />
-                        </Btn>
-                      </div>
-                    </div>
-                    {mode === "Wiring" && (
-                      <div className="binding">
-                        {source
-                          ? "Linked to " + source.title
-                          : "Source · " + i.kind}{" "}
-                        · v{i.rev}
-                      </div>
-                    )}
-                    <div className="content">
-                      <Tools
-                        item={i}
-                        source={source}
-                        answer={answer}
-                        patch={(delta, linked) => {
-                          const id = linked ? i.source : i.id;
-                          const current = live.current?.tabs
-                            .find((o) => o.id === a.id)
-                            ?.items.find((o) => o.id === id);
-                          if (current)
-                            patchItem(
-                              current.id,
-                              { data: { ...current.data, ...delta } },
-                              true,
-                              a.id,
-                            );
-                        }}
-                        add={(kind, data, link, title) =>
-                          add(kind, data, link, title, a.id)
-                        }
-                      />
-                    </div>
-                    <div
-                      className="grip"
-                      aria-hidden="true"
-                      onPointerDown={(e) => begin(e, i.id, true)}
-                    >
-                      <GripVertical />
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          ))}
-        </div>
-        {welcome && bitsEnabled && <WelcomeRibbon light={light} />}
-        {blank && (canUndo || canRedo) && historyControls}
-        <div className="dock">
-          {welcome && (
-            <div className="welcome">
-              {halo}
-              <h1 className="hero-title">
+            <div className="row utilities">
+              <small className="saved" aria-live="polite" data-tone={saveTone}>
                 {bitsEnabled ? (
-                  <GradientText
-                    colors={
-                      light
-                        ? ["#101312", "#465139", "#101312"]
-                        : ["#ffffff", "#d5dfc9", "#ffffff"]
-                    }
-                    animationSpeed={9}
-                    variant="linear"
-                  >
-                    What will you build?
-                  </GradientText>
-                ) : (
-                  "What will you build?"
-                )}
-              </h1>
-            </div>
-          )}
-          {streaming && (
-            <div className="response row stream">
-              <div>
-                <div className="row stream-header">
                   <StatusMark
-                    status="running"
+                    status={saveStatus}
                     label={null}
-                    size={20}
-                    color="var(--accent)"
+                    size={14}
+                    color="var(--muted)"
+                    doneColor="var(--accent)"
+                    errorColor="var(--bad)"
                     strike={false}
                   />
-                  <span role="status">
-                    <ThoughtLine
-                      label={
-                        preview
-                          ? "Building your tool"
-                          : "Generating with " + p.model
-                      }
-                      working
-                      steps={[]}
-                      glyph="none"
-                      showTimer={false}
-                    />
-                  </span>
-                  <small className="stream-meta">{run}</small>
-                </div>
-                {preview && (
-                  <DraftFields
-                    key={draftMode}
-                    answers={draftMode ? draftValues : undefined}
-                    code={preview}
-                  />
+                ) : (
+                  <Check aria-hidden="true" />
                 )}
-              </div>
-            </div>
-          )}
-          {t.answer !== undefined && (
-            <div
-              className="response row answer-bar"
-              role="status"
-              data-testid="answer"
-            >
-              <Answer text={t.answer} />
-              <div className="row answer-actions">
-                <Btn
-                  name="Pin answer"
-                  side="top"
-                  onClick={() => command("pin")}
-                >
-                  <Pin aria-hidden="true" />
-                </Btn>
-                <Btn
-                  name="Dismiss"
-                  side="top"
-                  onClick={() => edit({ answer: undefined }, false)}
-                >
-                  <X aria-hidden="true" />
-                </Btn>
-              </div>
-            </div>
-          )}
-          <div className="composer">
-            <input
-              ref={file}
-              type="file"
-              hidden
-              onChange={async (e) => {
-                const f = e.target.files?.[0];
-                if (f && f.size < 2000000) {
-                  try {
-                    const body = await f.text();
-                    if (f.name.toLowerCase().endsWith(".csv"))
-                      add(
-                        "table",
-                        {
-                          board: parseCSV(
-                            body,
-                            f.name,
-                            /stock|inventory/i.test(body.split("\n")[0])
-                              ? "inventory"
-                              : "table",
-                          ),
-                        },
-                        undefined,
-                        f.name,
-                      );
-                    else add("note", { body }, undefined, f.name);
-                    notify("Imported " + f.name);
-                  } catch {
-                    answer("Unable to read this file. Check its format.");
-                  }
-                } else answer("Choose a text file under 2 MB.");
-                e.target.value = "";
-              }}
-              accept=".md,.txt,.json,.csv"
-            />
-            <PromptBar
-              editorRef={bar}
-              value={t.draft}
-              onValueChange={(draft) => edit({ draft }, false)}
-              placeholder={
-                s
-                  ? "Ask about " + s.title + "…"
-                  : "Ask OMNI, or type / for tools"
-              }
-              background={light ? "#ffffff" : "#17181b"}
-              color={light ? "#111812" : "#ffffff"}
-              menuBackground={light ? "#ffffff" : "#1b1c20"}
-              sparkColor="#a2cc16"
-              sparkBoost={1.5}
-              glowMode="always"
-              width={520}
-              radius={20}
-              squash={0.3}
-              className="omni-prompt"
-              busy={streaming}
-              onSend={command}
-              onStop={() => command("cancel")}
-              onAttach={() => file.current?.click()}
-              sources={[
-                {
-                  key: "file",
-                  name: "Attach file",
-                  description: "CSV, text, JSON or Markdown",
-                  attach: true,
-                  icon: <Paperclip aria-hidden="true" />,
-                },
-                ...t.items.map((i) => {
-                  const ItemIcon = icons[i.kind];
-                  return {
-                    key: i.id,
-                    name: i.title,
-                    description: "Select on canvas · " + limits[i.kind][0],
-                    icon: <ItemIcon aria-hidden="true" />,
-                  };
-                }),
-              ]}
-              commands={shortcuts}
-              onPick={(key, rest) => {
-                const target = t.items.find((i) => i.id === key);
-                if (target) {
-                  const { w, h } = viewport();
-                  setFocus("");
-                  edit(
-                    {
-                      selected: [target.id],
-                      draft: rest,
-                      x: w / 2 - (target.x + target.w / 2) * t.z,
-                      y: h / 2 - (target.y + target.h / 2) * t.z,
-                    },
-                    false,
-                  );
-                } else {
-                  const tool = availableTools.find((k) => k.key === key);
-                  if (tool) {
-                    edit({ draft: rest }, false);
-                    add(tool.key);
-                  }
+                {save}
+              </small>
+              <Btn name="Saved exports" onClick={() => toggle("artifacts")}>
+                <FolderOpen aria-hidden="true" />
+              </Btn>
+              <Btn name="Activity" onClick={() => toggle("activity")}>
+                <Activity aria-hidden="true" />
+              </Btn>
+              <Btn name="Settings" onClick={() => toggle("settings")}>
+                <Settings2 aria-hidden="true" />
+              </Btn>
+              <Btn
+                name="Toggle theme"
+                className="theme-toggle"
+                wrapClassName="theme-toggle"
+                onClick={() =>
+                  commit({ ...p, theme: light ? "dark" : "light" })
                 }
-              }}
-              toolbar={
-                <>
-                  {bitsEnabled ? (
-                    <WarmTooltip
-                      content="Choose a local model"
-                      side="top"
-                      surfaceColor="var(--surface)"
-                      inkColor="var(--ink)"
+              >
+                {light ? (
+                  <Moon aria-hidden="true" />
+                ) : (
+                  <Sun aria-hidden="true" />
+                )}
+              </Btn>
+            </div>
+          </header>
+          <div className="canvas-actions" inert={blank}>
+            <aside className="rail row" aria-label="Workspace tools">
+              <Btn
+                name="Select"
+                pressed={!pan}
+                side="bottom"
+                wrapClassName="rail-secondary"
+                onClick={() => setPan(false)}
+              >
+                <MousePointer2 aria-hidden="true" />
+              </Btn>
+              <Btn
+                name="Pan"
+                pressed={pan}
+                side="bottom"
+                wrapClassName="rail-secondary"
+                onClick={() => setPan(!pan)}
+              >
+                <Hand aria-hidden="true" />
+              </Btn>
+              <hr className="rail-divider rail-secondary" />
+              <Btn
+                name="Add tool"
+                pressed={menu === "library"}
+                side="bottom"
+                wrapClassName="rail-primary"
+                onClick={() => toggle("library")}
+              >
+                <LayoutGrid aria-hidden="true" />
+              </Btn>
+              <Btn
+                name="Objects"
+                pressed={menu === "objects"}
+                side="bottom"
+                wrapClassName="rail-primary"
+                onClick={() => toggle("objects")}
+              >
+                <Layers aria-hidden="true" />
+              </Btn>
+            </aside>
+            <nav className="modes" aria-label="Workspace mode">
+              {modes.map(([name, Icon]) => (
+                <button
+                  type="button"
+                  className="ghost"
+                  key={name}
+                  aria-label={name}
+                  title={name}
+                  aria-pressed={mode === name}
+                  onClick={() => {
+                    setMode(name);
+                    setFocus("");
+                    if (name === "Wiring") requestAnimationFrame(() => zoom());
+                  }}
+                >
+                  <Icon aria-hidden="true" />
+                  <span>{name}</span>
+                </button>
+              ))}
+            </nav>
+
+            <div className="view-actions row">
+              <div className="zoom-actions row">
+                <Btn
+                  name="Zoom out"
+                  wrapClassName="zoom-step"
+                  side="bottom"
+                  onClick={() => zoom(t.z / 1.2)}
+                >
+                  <Minus aria-hidden="true" />
+                </Btn>
+                <button
+                  type="button"
+                  className="ghost percent"
+                  aria-label="Reset zoom to 100%"
+                  onClick={() => zoom(1)}
+                >
+                  {Math.round(t.z * 100)}%
+                </button>
+                <Btn
+                  name="Zoom in"
+                  wrapClassName="zoom-step"
+                  side="bottom"
+                  onClick={() => zoom(t.z * 1.2)}
+                >
+                  <Plus aria-hidden="true" />
+                </Btn>
+                <Btn name="Fit canvas" side="bottom" onClick={() => zoom()}>
+                  <Maximize aria-hidden="true" />
+                </Btn>
+              </div>
+
+              {historyControls}
+            </div>
+          </div>
+          <div
+            ref={plane}
+            className={"plane " + (pan ? "pan" : "")}
+            style={{
+              backgroundPosition: t.x + "px " + t.y + "px",
+              backgroundSize: 24 * t.z + "px " + 24 * t.z + "px",
+            }}
+            onPointerDown={(e) => {
+              if (menu) showMenu(null);
+              if (e.target === e.currentTarget || pan || space.current)
+                begin(e);
+            }}
+            onPointerMove={(e) => moving(e)}
+            onPointerUp={(e) => moving(e, true)}
+            onPointerCancel={() => {
+              drag.current = null;
+              setProject(live.current);
+            }}
+            onWheel={(e) => {
+              if (e.target === e.currentTarget && !highlight)
+                zoom(t.z * Math.exp(-e.deltaY * 0.001));
+            }}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              const id = e.dataTransfer.getData("application/omni-remote");
+              if (t.items.some((i) => i.id === id && i.kind === "room"))
+                add("remote", {}, id);
+            }}
+          >
+            {p.tabs.map((a) => (
+              <div
+                key={a.id}
+                className={
+                  a.items.length === 1 &&
+                  fitItem === a.items[0].id &&
+                  !highlight
+                    ? "world refit"
+                    : "world"
+                }
+                role="tabpanel"
+                id={"panel-" + a.id}
+                aria-labelledby={"tab-" + a.id}
+                hidden={a.id !== p.active}
+                style={{
+                  transform: highlight
+                    ? "none"
+                    : "translate(" +
+                      a.x +
+                      "px," +
+                      a.y +
+                      "px) scale(" +
+                      a.z +
+                      ")",
+                }}
+              >
+                {mode === "Wiring" &&
+                  a.items.map((i) => {
+                    const b = a.items.find((k) => k.id === i.source);
+                    return (
+                      b && (
+                        <svg className="wire" key={i.id} aria-hidden="true">
+                          <path
+                            d={
+                              "M" +
+                              (b.x + b.w) +
+                              " " +
+                              (b.y + b.h / 2) +
+                              " C " +
+                              (b.x + b.w + 52) +
+                              " " +
+                              (b.y + b.h / 2) +
+                              " " +
+                              (i.x - 52) +
+                              " " +
+                              (i.y + i.h / 2) +
+                              " " +
+                              i.x +
+                              " " +
+                              (i.y + i.h / 2)
+                            }
+                          />
+                        </svg>
+                      )
+                    );
+                  })}
+                {a.items.map((i) => {
+                  const source = a.items.find((k) => k.id === i.source);
+                  const chosen = a.selected.includes(i.id);
+                  return (
+                    <article
+                      key={i.id}
+                      data-id={i.id}
+                      data-theme={i.theme || p.theme}
+                      hidden={!!highlight && highlight !== i.id}
+                      aria-label={i.title}
+                      className={chosen ? "chosen" : ""}
+                      style={{
+                        left: i.x,
+                        top: i.y,
+                        width: i.w,
+                        height: i.h,
+                        zIndex: chosen ? 3 : 1,
+                      }}
+                      onPointerDown={(e) => {
+                        if (
+                          !chosen &&
+                          (e.target as HTMLElement).closest(".content")
+                        )
+                          changeTab((o) => ({ ...o, selected: [i.id] }), false);
+                      }}
+                      onFocus={() => {
+                        if (!chosen && a.id === p.active)
+                          edit({ selected: [i.id] }, false);
+                      }}
                     >
+                      <div
+                        className="handle"
+                        onPointerDown={(e) => begin(e, i.id)}
+                        onDoubleClick={() => setFocus(focus ? "" : i.id)}
+                      >
+                        <ItemGlyph item={i} />
+                        <b>{i.title}</b>
+                        {i.locked && (
+                          <span
+                            className="status-chip drawer-badge"
+                            data-tone="warn"
+                            aria-label="Locked"
+                          >
+                            <Lock aria-hidden="true" />
+                          </span>
+                        )}
+                        <div className="handle-actions row">
+                          <Btn
+                            name="Focus"
+                            pressed={focus === i.id}
+                            onClick={() => setFocus(focus ? "" : i.id)}
+                          >
+                            <Focus aria-hidden="true" />
+                          </Btn>
+                          <Btn
+                            name="Tool options"
+                            onClick={() => {
+                              edit({ selected: [i.id] }, false);
+                              toggle("item");
+                            }}
+                          >
+                            <Ellipsis aria-hidden="true" />
+                          </Btn>
+                        </div>
+                      </div>
+                      {mode === "Wiring" && (
+                        <div className="binding">
+                          {source
+                            ? "Linked to " + source.title
+                            : "Source · " + i.kind}{" "}
+                          · v{i.rev}
+                        </div>
+                      )}
+                      <div className="content">
+                        <AirScope theme={i.theme || p.theme}>
+                          <Tools
+                            item={i}
+                            source={source}
+                            answer={answer}
+                            patch={(delta, linked) => {
+                              const id = linked ? i.source : i.id;
+                              const current = live.current?.tabs
+                                .find((o) => o.id === a.id)
+                                ?.items.find((o) => o.id === id);
+                              if (current)
+                                patchItem(
+                                  current.id,
+                                  { data: { ...current.data, ...delta } },
+                                  true,
+                                  a.id,
+                                );
+                            }}
+                            add={(kind, data, link, title) =>
+                              add(kind, data, link, title, a.id)
+                            }
+                          />
+                        </AirScope>
+                      </div>
+                      <div
+                        className="grip"
+                        aria-hidden="true"
+                        onPointerDown={(e) => begin(e, i.id, true)}
+                      >
+                        <GripVertical />
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+
+          {blank && (canUndo || canRedo) && historyControls}
+          <div className="dock">
+            {welcome && (
+              <div className="welcome">
+                <h1 className="hero-title">What will you build?</h1>
+              </div>
+            )}
+            {streaming && (
+              <div className="response row stream" data-theme={draftTheme}>
+                <div>
+                  <div className="row stream-header">
+                    <StatusMark
+                      status="running"
+                      label={null}
+                      size={20}
+                      color="var(--accent)"
+                      strike={false}
+                    />
+                    <span role="status">
+                      <ThoughtLine
+                        label={
+                          preview
+                            ? "Building your tool"
+                            : "Generating with " + p.model
+                        }
+                        working
+                        steps={[]}
+                        glyph="none"
+                        showTimer={false}
+                      />
+                    </span>
+                    <small className="stream-meta">{run}</small>
+                  </div>
+                  {preview && (
+                    <AirScope theme={draftTheme}>
+                      <DraftFields
+                        key={draftMode}
+                        answers={draftMode ? draftValues : undefined}
+                        code={preview}
+                      />
+                    </AirScope>
+                  )}
+                </div>
+              </div>
+            )}
+            {t.answer !== undefined && (
+              <div
+                className="response row answer-bar"
+                role="status"
+                data-testid="answer"
+              >
+                <Answer text={t.answer} />
+                <div className="row answer-actions">
+                  <Btn
+                    name="Pin answer"
+                    side="top"
+                    onClick={() => command("pin")}
+                  >
+                    <Pin aria-hidden="true" />
+                  </Btn>
+                  <Btn
+                    name="Dismiss"
+                    side="top"
+                    onClick={() => edit({ answer: undefined }, false)}
+                  >
+                    <X aria-hidden="true" />
+                  </Btn>
+                </div>
+              </div>
+            )}
+            <InfinityMark phase={runTab === t.id ? phase : "idle"} />
+            <div className="composer">
+              <input
+                ref={file}
+                type="file"
+                hidden
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  if (f && f.size < 2000000) {
+                    try {
+                      const body = await f.text();
+                      if (f.name.toLowerCase().endsWith(".csv"))
+                        add(
+                          "table",
+                          {
+                            board: parseCSV(
+                              body,
+                              f.name,
+                              /stock|inventory/i.test(body.split("\n")[0])
+                                ? "inventory"
+                                : "table",
+                            ),
+                          },
+                          undefined,
+                          f.name,
+                        );
+                      else add("note", { body }, undefined, f.name);
+                      notify("Imported " + f.name);
+                    } catch {
+                      answer("Unable to read this file. Check its format.");
+                    }
+                  } else answer("Choose a text file under 2 MB.");
+                  e.target.value = "";
+                }}
+                accept=".md,.txt,.json,.csv"
+              />
+              <PromptBar
+                editorRef={bar}
+                value={t.draft}
+                onValueChange={(draft) => edit({ draft }, false)}
+                placeholder={
+                  s
+                    ? "Ask about " + s.title + "…"
+                    : "Ask " + product + ", or type / for tools"
+                }
+                background={colors.surface}
+                color={colors.ink}
+                menuBackground={colors.surface}
+                sparkColor={colors.action}
+                sparkBoost={0.6}
+                glowMode="always"
+                width={900}
+                radius={28}
+                squash={0.3}
+                className="omni-prompt"
+                busy={streaming}
+                onSend={command}
+                onStop={() => command("cancel")}
+                onAttach={() => file.current?.click()}
+                sources={[
+                  {
+                    key: "file",
+                    name: "Attach file",
+                    description: "CSV, text, JSON or Markdown",
+                    attach: true,
+                    icon: <Paperclip aria-hidden="true" />,
+                  },
+                  ...t.items.map((i) => {
+                    return {
+                      key: i.id,
+                      name: i.title,
+                      description:
+                        "Select on canvas · " +
+                        (limits[i.kind]?.[0] ?? "Unsupported tool"),
+                      icon: <ItemGlyph item={i} />,
+                    };
+                  }),
+                ]}
+                commands={shortcuts}
+                onPick={(key, rest) => {
+                  const target = t.items.find((i) => i.id === key);
+                  if (target) {
+                    const { w, h } = viewport();
+                    setFocus("");
+                    edit(
+                      {
+                        selected: [target.id],
+                        draft: rest,
+                        x: w / 2 - (target.x + target.w / 2) * t.z,
+                        y: h / 2 - (target.y + target.h / 2) * t.z,
+                      },
+                      false,
+                    );
+                  } else {
+                    const tool = availableTools.find((k) => k.key === key);
+                    if (tool) {
+                      edit({ draft: rest }, false);
+                      add(tool.key);
+                    }
+                  }
+                }}
+                toolbar={
+                  <>
+                    {bitsEnabled ? (
+                      <WarmTooltip
+                        content="Choose a model"
+                        side="top"
+                        surfaceColor="var(--surface)"
+                        inkColor="var(--ink)"
+                      >
+                        <button
+                          type="button"
+                          className="ghost model-picker"
+                          aria-label={p.model}
+                          aria-haspopup="dialog"
+                          aria-expanded={menu === "model"}
+                          onClick={() => void discover()}
+                        >
+                          {streaming ? (
+                            <span aria-hidden="true" className="inline-flex">
+                              <SignalOrb
+                                state="thinking"
+                                color={colors.action}
+                                highlight={colors.spark}
+                                size={20}
+                              />
+                            </span>
+                          ) : (
+                            <span className="dot" aria-hidden="true" />
+                          )}
+                          <span>{p.model}</span>
+                          <ChevronDown aria-hidden="true" />
+                        </button>
+                      </WarmTooltip>
+                    ) : (
                       <button
                         type="button"
                         className="ghost model-picker"
+                        title="Choose a model"
                         aria-label={p.model}
                         aria-haspopup="dialog"
                         aria-expanded={menu === "model"}
                         onClick={() => void discover()}
                       >
-                        {streaming ? (
-                          <span aria-hidden="true" className="inline-flex">
-                            <SignalOrb
-                              state="thinking"
-                              color="#a2cc16"
-                              highlight="#d9f99d"
-                              size={20}
-                            />
-                          </span>
-                        ) : (
-                          <span className="dot" aria-hidden="true" />
-                        )}
+                        <span className="dot" aria-hidden="true" />
                         <span>{p.model}</span>
                         <ChevronDown aria-hidden="true" />
                       </button>
-                    </WarmTooltip>
-                  ) : (
-                    <button
-                      type="button"
-                      className="ghost model-picker"
-                      title="Choose a local model"
-                      aria-label={p.model}
-                      aria-haspopup="dialog"
-                      aria-expanded={menu === "model"}
-                      onClick={() => void discover()}
-                    >
-                      <span className="dot" aria-hidden="true" />
-                      <span>{p.model}</span>
-                      <ChevronDown aria-hidden="true" />
-                    </button>
-                  )}
-                  {s && <small className="scope">{s.title}</small>}
-                </>
-              }
-            />
-          </div>
-          {t.draft.length >= 1000 &&
-            (bitsEnabled ? (
-              <ContextMeter
-                limit={4000}
-                items={[
-                  { label: "Prompt", tokens: t.draft.length, color: "#a2cc16" },
-                ]}
-                title="Command length"
-                surfaceColor="var(--surface)"
-                color="var(--ink)"
+                    )}
+                    {s && (
+                      <button
+                        className="scope"
+                        type="button"
+                        aria-label={"Clear scope · " + s.title}
+                        onClick={() => edit({ selected: [] }, false)}
+                      >
+                        <span>{s.title}</span>
+                        <X size={14} aria-hidden="true" />
+                      </button>
+                    )}
+                  </>
+                }
               />
-            ) : (
-              <small className="status-chip" data-tone="muted">
-                {t.draft.length} / 4000 characters
-              </small>
-            ))}
-          {toast &&
-            (bitsEnabled ? (
-              <SwipeToast
-                key={toast}
-                title={toast}
-                onClose={() => notify("")}
-                icon={<Check aria-hidden="true" />}
-                background="var(--surface)"
-                color="var(--ink)"
-                fuseColor="var(--accent)"
-                closeButton
-              />
-            ) : (
-              <div className="response row" role="status">
-                <Check aria-hidden="true" />
-                <span>{toast}</span>
-                <Btn name="Dismiss" side="top" onClick={() => notify("")}>
-                  <X aria-hidden="true" />
-                </Btn>
-              </div>
-            ))}
-          {blank && !streaming && (
-            <div className="quick-actions">
-              <button
-                type="button"
-                className="ghost browse"
-                aria-haspopup="dialog"
-                aria-expanded={menu === "library"}
-                aria-keyshortcuts="/"
-                onClick={() => toggle("library")}
-              >
-                <LayoutGrid aria-hidden="true" /> Browse tools{" "}
-                <kbd aria-hidden="true">/</kbd>
-              </button>
-              {t.calc && t.answer === String(t.calc.value) && (
+            </div>
+            {t.draft.length >= 1000 &&
+              (bitsEnabled ? (
+                <ContextMeter
+                  limit={4000}
+                  items={[
+                    {
+                      label: "Prompt",
+                      tokens: t.draft.length,
+                      color: colors.link,
+                    },
+                  ]}
+                  title="Command length"
+                  surfaceColor="var(--surface)"
+                  color="var(--ink)"
+                />
+              ) : (
+                <small className="status-chip" data-tone="muted">
+                  {t.draft.length} / 4000 characters
+                </small>
+              ))}
+            {toast &&
+              (bitsEnabled ? (
+                <SwipeToast
+                  inline
+                  className="air-toast"
+                  key={toast}
+                  title={toast}
+                  onClose={() => notify("")}
+                  icon={<Check aria-hidden="true" />}
+                  background="var(--surface)"
+                  color="var(--ink)"
+                  fuseColor="var(--accent)"
+                  closeButton
+                />
+              ) : (
+                <div className="response row" role="status">
+                  <Check aria-hidden="true" />
+                  <span>{toast}</span>
+                  <Btn name="Dismiss" side="top" onClick={() => notify("")}>
+                    <X aria-hidden="true" />
+                  </Btn>
+                </div>
+              ))}
+            {blank && !streaming && (
+              <div className="quick-actions">
                 <button
                   type="button"
-                  className="ghost"
-                  onClick={() =>
-                    add("calculator", { expression: t.calc?.expression })
-                  }
+                  className="ghost browse"
+                  aria-haspopup="dialog"
+                  aria-expanded={menu === "library"}
+                  aria-keyshortcuts="/"
+                  onClick={() => toggle("library")}
                 >
-                  <Calculator aria-hidden="true" /> Edit numbers
+                  <LayoutGrid aria-hidden="true" /> Browse tools{" "}
+                  <kbd aria-hidden="true">/</kbd>
                 </button>
-              )}
+                {t.calc && t.answer === String(t.calc.value) && (
+                  <button
+                    type="button"
+                    className="ghost"
+                    onClick={() =>
+                      add("calculator", { expression: t.calc?.expression })
+                    }
+                  >
+                    <Calculator aria-hidden="true" /> Edit numbers
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+          {mode === "Present" && (
+            <button
+              type="button"
+              className="exit"
+              onClick={() => setMode("Work")}
+            >
+              Exit presentation
+            </button>
+          )}
+          {fault && (
+            <div className="fault fault-banner" role="alert">
+              <span className="fault-text">{fault}</span>
+              <div className="row fault-actions">
+                {bitsEnabled ? (
+                  <SpecularButton
+                    type="button"
+                    size="sm"
+                    radius={9}
+                    tint={accentHex}
+                    tintOpacity={light ? 0.14 : 0.18}
+                    textColor={inkHex}
+                    lineColor={accentHex}
+                    baseColor={baseHex}
+                    onClick={() => download("omni.json", projectExport(p))}
+                  >
+                    <Download aria-hidden="true" />
+                    Download backup
+                  </SpecularButton>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="default"
+                    size="sm"
+                    onClick={() => download("omni.json", projectExport(p))}
+                  >
+                    <Download aria-hidden="true" />
+                    Download backup
+                  </Button>
+                )}
+              </div>
             </div>
           )}
         </div>
-        {mode === "Present" && (
-          <button
-            type="button"
-            className="exit"
-            onClick={() => setMode("Work")}
-          >
-            Exit presentation
-          </button>
-        )}
-        {fault && (
-          <div className="fault fault-banner" role="alert">
-            <span className="fault-text">{fault}</span>
-            <div className="row fault-actions">
-              {bitsEnabled ? (
-                <SpecularButton
-                  type="button"
-                  size="sm"
-                  radius={9}
-                  tint={accentHex}
-                  tintOpacity={light ? 0.14 : 0.18}
-                  textColor={inkHex}
-                  lineColor={accentHex}
-                  baseColor={baseHex}
-                  onClick={() => download("omni.json", projectExport(p))}
-                >
-                  <Download aria-hidden="true" />
-                  Download backup
-                </SpecularButton>
-              ) : (
+        {menu && (
+          <>
+            <div
+              aria-hidden="true"
+              className="scrim"
+              onClick={() => showMenu(null, true)}
+            />
+            <section
+              ref={drawerRef}
+              className="drawer float"
+              data-theme={menu === "item" ? s?.theme || p.theme : p.theme}
+              data-panel={menu}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="omni-drawer-title"
+              onKeyDown={trapDrawerTab}
+            >
+              <div className="row between drawer-header">
+                <div className="row">
+                  <AirIcon name={panelIcons[menu]} />
+                  <h2 id="omni-drawer-title">
+                    {
+                      {
+                        item: "Tool options",
+                        tabs: "Workspace",
+                        library: "Add a tool",
+                        model: "Model",
+                        objects: "Objects",
+                        artifacts: "Files",
+                        activity: "Activity",
+                        settings: "Settings",
+                        share: "Share",
+                      }[menu]
+                    }
+                  </h2>
+                  {menu === "objects" && (
+                    <span className="drawer-count badge-count">
+                      {bitsEnabled ? (
+                        <Counter
+                          value={t.items.length}
+                          fontSize={14}
+                          fontWeight={600}
+                          textColor="var(--accent)"
+                          intro={false}
+                        />
+                      ) : (
+                        t.items.length
+                      )}
+                    </span>
+                  )}
+                  {menu === "activity" && p.activity.length > 0 && (
+                    <span className="drawer-count badge-count">
+                      {p.activity.length}
+                    </span>
+                  )}
+                  {menu === "tabs" && (
+                    <span className="drawer-count badge-count">
+                      {p.tabs.length}
+                    </span>
+                  )}
+                </div>
                 <Button
                   type="button"
-                  variant="default"
-                  size="sm"
-                  onClick={() => download("omni.json", projectExport(p))}
+                  variant="ghost"
+                  size="icon"
+                  data-drawer-close=""
+                  aria-label="Close menu"
+                  title="Close menu"
+                  onClick={() => showMenu(null, true)}
                 >
-                  <Download aria-hidden="true" />
-                  Download backup
+                  <X aria-hidden="true" />
                 </Button>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
-      {menu && (
-        <>
-          <div
-            aria-hidden="true"
-            className="scrim"
-            onClick={() => showMenu(null, true)}
-          />
-          <section
-            ref={drawerRef}
-            className="drawer float"
-            data-panel={menu}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="omni-drawer-title"
-            onKeyDown={trapDrawerTab}
-          >
-            <div className="row between drawer-header">
-              <div className="row">
-                <h2 id="omni-drawer-title">
-                  {
-                    {
-                      item: "Tool options",
-                      tabs: "Workspace",
-                      library: "Add a tool",
-                      model: "Model",
-                      objects: "Objects",
-                      artifacts: "Files",
-                      activity: "Activity",
-                      settings: "Settings",
-                      share: "Share",
-                    }[menu]
-                  }
-                </h2>
-                {menu === "objects" && (
-                  <span className="drawer-count badge-count">
-                    {bitsEnabled ? (
-                      <Counter
-                        value={t.items.length}
-                        fontSize={14}
-                        fontWeight={600}
-                        textColor="var(--accent)"
-                        intro={false}
-                      />
+              </div>
+              <div className="drawer-body">
+                {menu === "library" && (
+                  <>
+                    <input
+                      type="search"
+                      className="drawer-search"
+                      aria-label="Filter tools"
+                      placeholder="Search tools or /command…"
+                      onKeyDown={(e) => {
+                        if (e.nativeEvent.isComposing) return;
+                        if (
+                          e.key === "ArrowDown" ||
+                          (e.key === "Enter" &&
+                            toolNeedle &&
+                            filteredGroups.length)
+                        ) {
+                          e.preventDefault();
+                          const first =
+                            drawerRef.current?.querySelector<HTMLButtonElement>(
+                              ".tool-entry",
+                            );
+                          if (e.key === "ArrowDown") first?.focus();
+                          else first?.click();
+                        }
+                      }}
+                      value={toolFilter}
+                      onChange={(e) => setToolFilter(e.target.value)}
+                    />
+                    {!filteredGroups.length ? (
+                      <div className="drawer-empty empty-card">
+                        <p>No tools match “{toolFilter}”.</p>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setToolFilter("")}
+                        >
+                          Clear filter
+                        </Button>
+                      </div>
                     ) : (
-                      t.items.length
+                      filteredGroups.map((group) => (
+                        <div className="drawer-group" key={group.label}>
+                          <div className="drawer-group-title drawer-group-label">
+                            {group.label}
+                          </div>
+                          {group.items.map(({ key: k, hint }) => {
+                            const Icon = icons[k];
+                            return (
+                              <button
+                                type="button"
+                                className="entry tool-entry"
+                                key={k}
+                                onClick={() => add(k)}
+                                value={k}
+                              >
+                                <Icon aria-hidden="true" />
+                                <span className="tool-meta">
+                                  <strong>{limits[k][0]}</strong>
+                                  <small>{hint}</small>
+                                </span>
+                                <code className="tool-slash">/{k}</code>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ))
                     )}
-                  </span>
-                )}
-                {menu === "activity" && p.activity.length > 0 && (
-                  <span className="drawer-count badge-count">
-                    {p.activity.length}
-                  </span>
+                  </>
                 )}
                 {menu === "tabs" && (
-                  <span className="drawer-count badge-count">
-                    {p.tabs.length}
-                  </span>
-                )}
-              </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                data-drawer-close=""
-                aria-label="Close menu"
-                title="Close menu"
-                onClick={() => showMenu(null, true)}
-              >
-                <X aria-hidden="true" />
-              </Button>
-            </div>
-            <div className="drawer-body">
-              {menu === "library" && (
-                <>
-                  <input
-                    type="search"
-                    className="drawer-search"
-                    aria-label="Filter tools"
-                    placeholder="Search tools or /command…"
-                    onKeyDown={(e) => {
-                      if (e.nativeEvent.isComposing) return;
-                      if (
-                        e.key === "ArrowDown" ||
-                        (e.key === "Enter" &&
-                          toolNeedle &&
-                          filteredGroups.length)
-                      ) {
-                        e.preventDefault();
-                        const first =
-                          drawerRef.current?.querySelector<HTMLButtonElement>(
-                            ".tool-entry",
-                          );
-                        if (e.key === "ArrowDown") first?.focus();
-                        else first?.click();
-                      }
-                    }}
-                    value={toolFilter}
-                    onChange={(e) => setToolFilter(e.target.value)}
-                  />
-                  {!filteredGroups.length ? (
-                    <div className="drawer-empty empty-card">
-                      <p>No tools match “{toolFilter}”.</p>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setToolFilter("")}
-                      >
-                        Clear filter
-                      </Button>
+                  <>
+                    <div className="drawer-section doc">
+                      <label>
+                        Workspace name
+                        <input
+                          value={p.name}
+                          onChange={(e) =>
+                            commit({ ...p, name: e.target.value })
+                          }
+                        />
+                      </label>
+                      <label>
+                        Tab name
+                        <input
+                          value={t.title}
+                          onChange={(e) => edit({ title: e.target.value })}
+                        />
+                      </label>
                     </div>
-                  ) : (
-                    filteredGroups.map((group) => (
-                      <div className="drawer-group" key={group.label}>
-                        <div className="drawer-group-title drawer-group-label">
-                          {group.label}
-                        </div>
-                        {group.items.map(({ key: k, hint }) => {
-                          const Icon = icons[k];
-                          return (
-                            <button
-                              type="button"
-                              className="entry tool-entry"
-                              key={k}
-                              onClick={() => add(k)}
-                              value={k}
-                            >
-                              <Icon aria-hidden="true" />
-                              <span className="tool-meta">
-                                <strong>{limits[k][0]}</strong>
-                                <small>{hint}</small>
-                              </span>
-                              <code className="tool-slash">/{k}</code>
-                              <ChevronRight aria-hidden="true" />
-                            </button>
-                          );
-                        })}
+                    <div className="drawer-group">
+                      <div className="drawer-group-title drawer-group-label">
+                        Open tabs
                       </div>
-                    ))
-                  )}
-                </>
-              )}
-              {menu === "tabs" && (
-                <>
-                  <div className="drawer-section doc">
-                    <label>
-                      Workspace name
-                      <input
-                        value={p.name}
-                        onChange={(e) => commit({ ...p, name: e.target.value })}
-                      />
-                    </label>
-                    <label>
-                      Tab name
-                      <input
-                        value={t.title}
-                        onChange={(e) => edit({ title: e.target.value })}
-                      />
-                    </label>
-                  </div>
-                  <div className="drawer-group">
-                    <div className="drawer-group-title drawer-group-label">
-                      Open tabs
+                      {p.tabs.map((tabItem) => (
+                        <button
+                          type="button"
+                          key={tabItem.id}
+                          className="entry"
+                          aria-pressed={tabItem.id === p.active}
+                          onClick={() => switchTab(tabItem.id)}
+                        >
+                          <PanelTop aria-hidden="true" />
+                          <span className="tool-meta">
+                            <strong>{tabItem.title}</strong>
+                            <small>{tabItem.items.length} tools</small>
+                          </span>
+                          {tabItem.id === p.active && (
+                            <Check aria-hidden="true" />
+                          )}
+                        </button>
+                      ))}
                     </div>
-                    {p.tabs.map((tabItem) => (
-                      <button
-                        type="button"
-                        key={tabItem.id}
-                        className="entry"
-                        aria-pressed={tabItem.id === p.active}
-                        onClick={() => switchTab(tabItem.id)}
-                      >
-                        <PanelTop aria-hidden="true" />
-                        <span className="tool-meta">
-                          <strong>{tabItem.title}</strong>
-                          <small>{tabItem.items.length} tools</small>
-                        </span>
-                        {tabItem.id === p.active && (
-                          <Check aria-hidden="true" />
-                        )}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="drawer-section doc">
-                    <Button
-                      type="button"
-                      variant="subtle"
-                      onClick={() => newTab(true)}
-                    >
-                      <Copy aria-hidden="true" />
-                      Duplicate tab
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="danger"
-                      disabled={p.tabs.length < 2}
-                      onClick={() => {
-                        const tabs = p.tabs.filter((o) => o !== t);
-                        commit({ ...p, tabs, closed: t, active: tabs[0].id });
-                        showMenu(null);
-                        setFocus("");
-                      }}
-                    >
-                      Close tab
-                    </Button>
-                    {p.closed && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => {
-                          commit({
-                            ...p,
-                            tabs: [...p.tabs, p.closed!],
-                            active: p.closed!.id,
-                            closed: undefined,
-                          });
-                          showMenu(null);
-                        }}
-                      >
-                        Reopen closed tab
-                      </Button>
-                    )}
-                  </div>
-                </>
-              )}
-              {menu === "objects" && (
-                <>
-                  {!t.items.length ? (
-                    <div className="drawer-empty empty-card">
-                      <Layers aria-hidden="true" />
-                      <p>Your tools will appear here.</p>
+                    <div className="drawer-section doc">
                       <Button
                         type="button"
                         variant="subtle"
-                        size="sm"
-                        onClick={() => showMenu("library")}
+                        onClick={() => newTab(true)}
                       >
-                        <Plus aria-hidden="true" />
-                        Add tool
+                        <Copy aria-hidden="true" />
+                        Duplicate tab
                       </Button>
-                    </div>
-                  ) : (
-                    <>
-                      {t.items.length > 4 && (
-                        <input
-                          type="search"
-                          className="drawer-search"
-                          aria-label="Filter objects"
-                          placeholder="Filter objects…"
-                          value={objectFilter}
-                          onChange={(e) => setObjectFilter(e.target.value)}
-                        />
-                      )}
-                      {filteredObjects.map((i) => {
-                        const ObjIcon = icons[i.kind];
-                        const isChosen = t.selected.includes(i.id);
-                        return (
-                          <div
-                            className="object-row"
-                            key={i.id}
-                            data-selected={isChosen ? "" : undefined}
-                          >
-                            <button
-                              type="button"
-                              className="object-main"
-                              aria-pressed={isChosen}
-                              onClick={() => {
-                                edit({ selected: [i.id] }, false);
-                                showMenu(null);
-                                setFocus(i.id);
-                              }}
-                            >
-                              <ObjIcon aria-hidden="true" />
-                              <span className="tool-meta">
-                                <strong>{i.title}</strong>
-                                <small>{limits[i.kind][0]}</small>
-                              </span>
-                              {i.locked && <Lock aria-hidden="true" />}
-                            </button>
-                            <div className="object-actions row">
-                              <Btn
-                                name={"Options for " + i.title}
-                                side="left"
-                                onClick={() => {
-                                  edit({ selected: [i.id] }, false);
-                                  showMenu("item");
-                                }}
-                              >
-                                <Ellipsis aria-hidden="true" />
-                              </Btn>
-                              <Btn
-                                name={"Remove " + i.title}
-                                side="left"
-                                onClick={() => {
-                                  edit({
-                                    items: t.items.filter(
-                                      (x) => x.id !== i.id && x.source !== i.id,
-                                    ),
-                                    selected: t.selected.filter(
-                                      (x) => x !== i.id,
-                                    ),
-                                  });
-                                  notify("Removed " + i.title);
-                                }}
-                              >
-                                <Trash2 aria-hidden="true" />
-                              </Btn>
-                            </div>
-                          </div>
-                        );
-                      })}
-                      {!filteredObjects.length && (
-                        <div className="drawer-empty empty-card">
-                          <p>No objects match “{objectFilter}”.</p>
-                        </div>
-                      )}
-                      {t.selected.length > 1 && (
-                        <Button
-                          type="button"
-                          variant="default"
-                          onClick={() => {
-                            const group = uid();
-                            edit({
-                              items: t.items.map((i) =>
-                                t.selected.includes(i.id) ? { ...i, group } : i,
-                              ),
-                            });
-                            notify("Grouped " + t.selected.length + " objects");
-                          }}
-                        >
-                          Group selection
-                        </Button>
-                      )}
-                    </>
-                  )}
-                </>
-              )}
-              {menu === "item" && s && (
-                <>
-                  <div className="drawer-section doc">
-                    <label>
-                      Title
-                      <input
-                        value={s.title}
-                        onChange={(e) =>
-                          patchItem(s.id, { title: e.target.value })
-                        }
-                      />
-                    </label>
-                    <div className="row wrap">
-                      <span className="status-chip" data-tone="accent">
-                        {limits[s.kind][0]}
-                      </span>
-                      <span className="status-chip" data-tone="muted">
-                        rev {s.rev}
-                      </span>
-                      <span className="status-chip" data-tone="muted">
-                        {s.source
-                          ? "Linked to " +
-                            t.items.find((i) => i.id === s.source)?.title
-                          : "Local object"}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="drawer-section doc">
-                    <div className="drawer-group-title drawer-group-label">
-                      Geometry
-                    </div>
-                    <div className="geometry-grid">
-                      {(["x", "y", "w", "h"] as const).map((key) => (
-                        <label key={key}>
-                          {key.toUpperCase()}
-                          <input
-                            type="number"
-                            value={Math.round(s[key])}
-                            onChange={(e) =>
-                              patchItem(s.id, {
-                                [key]: Math.max(
-                                  key === "w"
-                                    ? 280
-                                    : key === "h"
-                                      ? 170
-                                      : -100000,
-                                  Number(e.target.value),
-                                ),
-                              })
-                            }
-                          />
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="drawer-section doc">
-                    <Button
-                      type="button"
-                      variant="subtle"
-                      onClick={() => copyItem(s)}
-                    >
-                      <Copy aria-hidden="true" />
-                      Duplicate
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => patchItem(s.id, { locked: !s.locked })}
-                    >
-                      {s.locked ? (
-                        <Unlock aria-hidden="true" />
-                      ) : (
-                        <Lock aria-hidden="true" />
-                      )}
-                      {s.locked ? "Unlock" : "Lock position"}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() =>
-                        patchItem(s.id, {
-                          theme:
-                            (s.theme || p.theme) === "dark" ? "light" : "dark",
-                        })
-                      }
-                    >
-                      {(s.theme || p.theme) === "dark" ? (
-                        <Sun aria-hidden="true" />
-                      ) : (
-                        <Moon aria-hidden="true" />
-                      )}
-                      Change appearance
-                    </Button>
-                    {!confirmRemoveItem ? (
                       <Button
                         type="button"
                         variant="danger"
-                        onClick={() => setConfirmRemoveItem(true)}
+                        disabled={p.tabs.length < 2}
+                        onClick={() => {
+                          const tabs = p.tabs.filter((o) => o !== t);
+                          commit({ ...p, tabs, closed: t, active: tabs[0].id });
+                          showMenu(null);
+                          setFocus("");
+                        }}
                       >
-                        <Trash2 aria-hidden="true" />
-                        Remove from canvas
+                        Close tab
                       </Button>
-                    ) : (
-                      <div
-                        className="inline-confirm"
-                        role="group"
-                        aria-label="Confirm removing tool"
-                      >
-                        <small>
-                          Remove “{s.title}” and linked views from this tab?
-                        </small>
-                        <div className="row wrap confirm-row">
-                          <Button
-                            type="button"
-                            variant="danger"
-                            size="sm"
-                            onClick={closeItem}
-                          >
-                            Confirm remove
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setConfirmRemoveItem(false)}
-                          >
-                            Cancel
-                          </Button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </>
-              )}
-              {menu === "settings" && (
-                <>
-                  <div className="drawer-section doc">
-                    <div className="row between">
-                      <div className="row">
-                        {bitsEnabled ? (
-                          <StatusMark
-                            status={saveStatus}
-                            label={null}
-                            size={16}
-                            color="var(--muted)"
-                            doneColor="var(--accent)"
-                            errorColor="var(--bad)"
-                            strike={false}
-                          />
-                        ) : (
-                          <Check aria-hidden="true" />
-                        )}
-                        <strong>Private to this browser</strong>
-                      </div>
-                      <span className="status-chip" data-tone={saveTone}>
-                        {save}
-                      </span>
+                      {p.closed && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => {
+                            commit({
+                              ...p,
+                              tabs: [...p.tabs, p.closed!],
+                              active: p.closed!.id,
+                              closed: undefined,
+                            });
+                            showMenu(null);
+                          }}
+                        >
+                          Reopen closed tab
+                        </Button>
+                      )}
                     </div>
-                    {bitsEnabled ? (
-                      <SquishSwitch
-                        checked={p.compact}
-                        onChange={(next) => commit({ ...p, compact: next })}
-                        label="Compact layout"
-                        ariaLabel="Compact layout"
-                        width={56}
-                        height={30}
-                        radius={15}
-                        trackColor={light ? "#d6ded0" : "#222b30"}
-                        trackOnColor={accentHex}
-                        thumbColor={light ? "#111812" : "#e8eee2"}
-                        thumbOnColor={light ? "#ffffff" : "#0b1008"}
-                      />
+                  </>
+                )}
+                {menu === "objects" && (
+                  <>
+                    {!t.items.length ? (
+                      <div className="drawer-empty empty-card">
+                        <Layers aria-hidden="true" />
+                        <p>Your tools will appear here.</p>
+                        <Button
+                          type="button"
+                          variant="subtle"
+                          size="sm"
+                          onClick={() => showMenu("library")}
+                        >
+                          <Plus aria-hidden="true" />
+                          Add tool
+                        </Button>
+                      </div>
                     ) : (
+                      <>
+                        {t.items.length > 4 && (
+                          <input
+                            type="search"
+                            className="drawer-search"
+                            aria-label="Filter objects"
+                            placeholder="Filter objects…"
+                            value={objectFilter}
+                            onChange={(e) => setObjectFilter(e.target.value)}
+                          />
+                        )}
+                        {filteredObjects.map((i) => {
+                          const isChosen = t.selected.includes(i.id);
+                          return (
+                            <div
+                              className="object-row"
+                              key={i.id}
+                              data-selected={isChosen ? "" : undefined}
+                            >
+                              <button
+                                type="button"
+                                className="object-main"
+                                aria-pressed={isChosen}
+                                onClick={() => {
+                                  edit({ selected: [i.id] }, false);
+                                  showMenu(null);
+                                  setFocus(i.id);
+                                }}
+                              >
+                                <ItemGlyph item={i} />
+                                <span className="tool-meta">
+                                  <strong>{i.title}</strong>
+                                  <small>
+                                    {limits[i.kind]?.[0] ?? "Unsupported tool"}
+                                  </small>
+                                </span>
+                                {i.locked && <Lock aria-hidden="true" />}
+                              </button>
+                              <div className="object-actions row">
+                                <Btn
+                                  name={"Options for " + i.title}
+                                  side="left"
+                                  onClick={() => {
+                                    edit({ selected: [i.id] }, false);
+                                    showMenu("item");
+                                  }}
+                                >
+                                  <Ellipsis aria-hidden="true" />
+                                </Btn>
+                                <Btn
+                                  name={"Remove " + i.title}
+                                  side="left"
+                                  onClick={() => {
+                                    edit({
+                                      items: t.items.filter(
+                                        (x) =>
+                                          x.id !== i.id && x.source !== i.id,
+                                      ),
+                                      selected: t.selected.filter(
+                                        (x) => x !== i.id,
+                                      ),
+                                    });
+                                    notify("Removed " + i.title);
+                                  }}
+                                >
+                                  <Trash2 aria-hidden="true" />
+                                </Btn>
+                              </div>
+                            </div>
+                          );
+                        })}
+                        {!filteredObjects.length && (
+                          <div className="drawer-empty empty-card">
+                            <p>No objects match “{objectFilter}”.</p>
+                          </div>
+                        )}
+                        {t.selected.length > 1 && (
+                          <Button
+                            type="button"
+                            variant="default"
+                            onClick={() => {
+                              const group = uid();
+                              edit({
+                                items: t.items.map((i) =>
+                                  t.selected.includes(i.id)
+                                    ? { ...i, group }
+                                    : i,
+                                ),
+                              });
+                              notify(
+                                "Grouped " + t.selected.length + " objects",
+                              );
+                            }}
+                          >
+                            Group selection
+                          </Button>
+                        )}
+                      </>
+                    )}
+                  </>
+                )}
+                {menu === "item" && s && (
+                  <>
+                    <div className="drawer-section doc">
+                      <label>
+                        Title
+                        <input
+                          value={s.title}
+                          onChange={(e) =>
+                            patchItem(s.id, { title: e.target.value })
+                          }
+                        />
+                      </label>
+                      <div className="row wrap">
+                        <span className="status-chip" data-tone="accent">
+                          {limits[s.kind]?.[0] ?? "Unsupported tool"}
+                        </span>
+                        <span className="status-chip" data-tone="muted">
+                          rev {s.rev}
+                        </span>
+                        <span className="status-chip" data-tone="muted">
+                          {s.source
+                            ? "Linked to " +
+                              t.items.find((i) => i.id === s.source)?.title
+                            : "Local object"}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="drawer-section doc">
+                      <div className="drawer-group-title drawer-group-label">
+                        Geometry
+                      </div>
+                      <div className="geometry-grid">
+                        {(["x", "y", "w", "h"] as const).map((key) => (
+                          <label key={key}>
+                            {key.toUpperCase()}
+                            <input
+                              type="number"
+                              value={Math.round(s[key])}
+                              onChange={(e) =>
+                                patchItem(s.id, {
+                                  [key]: Math.max(
+                                    key === "w"
+                                      ? 280
+                                      : key === "h"
+                                        ? 170
+                                        : -100000,
+                                    Number(e.target.value),
+                                  ),
+                                })
+                              }
+                            />
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="drawer-section doc">
+                      <Button
+                        type="button"
+                        variant="subtle"
+                        onClick={() => copyItem(s)}
+                      >
+                        <Copy aria-hidden="true" />
+                        Duplicate
+                      </Button>
                       <Button
                         type="button"
                         variant="outline"
-                        aria-pressed={p.compact}
-                        onClick={() => commit({ ...p, compact: !p.compact })}
+                        onClick={() => patchItem(s.id, { locked: !s.locked })}
                       >
-                        {p.compact ? "Comfortable" : "Compact"} layout
+                        {s.locked ? (
+                          <Unlock aria-hidden="true" />
+                        ) : (
+                          <Lock aria-hidden="true" />
+                        )}
+                        {s.locked ? "Unlock" : "Lock position"}
                       </Button>
-                    )}
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        commit({ ...p, theme: light ? "dark" : "light" })
-                      }
-                    >
-                      {light ? (
-                        <Moon aria-hidden="true" />
-                      ) : (
-                        <Sun aria-hidden="true" />
-                      )}
-                      {light ? "Switch to dark theme" : "Switch to light theme"}
-                    </Button>
-                  </div>
-                  <div className="drawer-section doc">
-                    <label>
-                      Project memory
-                      <textarea
-                        value={p.memory}
-                        placeholder="Preferences stored on this device"
-                        onChange={(e) =>
-                          commit({ ...p, memory: e.target.value })
-                        }
-                      />
-                    </label>
-                    {bitsEnabled ? (
-                      <SpecularButton
-                        type="button"
-                        size="sm"
-                        radius={10}
-                        tint={accentHex}
-                        tintOpacity={light ? 0.14 : 0.18}
-                        textColor={inkHex}
-                        lineColor={accentHex}
-                        baseColor={baseHex}
-                        onClick={() => download("omni.json", projectExport(p))}
-                      >
-                        <Download aria-hidden="true" />
-                        Download workspace
-                      </SpecularButton>
-                    ) : (
                       <Button
                         type="button"
-                        variant="default"
-                        onClick={() => download("omni.json", projectExport(p))}
+                        variant="outline"
+                        onClick={() =>
+                          patchItem(s.id, {
+                            theme:
+                              (s.theme || p.theme) === "dark"
+                                ? "light"
+                                : "dark",
+                          })
+                        }
                       >
-                        <Download aria-hidden="true" />
-                        Download workspace
+                        {(s.theme || p.theme) === "dark" ? (
+                          <Sun aria-hidden="true" />
+                        ) : (
+                          <Moon aria-hidden="true" />
+                        )}
+                        Change appearance
                       </Button>
-                    )}
-                    <small>
-                      The download contains private drafts and data. It excludes
-                      server access links and media files.
+                      {!confirmRemoveItem ? (
+                        <Button
+                          type="button"
+                          variant="danger"
+                          onClick={() => setConfirmRemoveItem(true)}
+                        >
+                          <Trash2 aria-hidden="true" />
+                          Remove from canvas
+                        </Button>
+                      ) : (
+                        <div
+                          className="inline-confirm"
+                          role="group"
+                          aria-label="Confirm removing tool"
+                        >
+                          <small>
+                            Remove “{s.title}” and linked views from this tab?
+                          </small>
+                          <div className="row wrap confirm-row">
+                            <Button
+                              type="button"
+                              variant="danger"
+                              size="sm"
+                              onClick={closeItem}
+                            >
+                              Confirm remove
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setConfirmRemoveItem(false)}
+                            >
+                              Cancel
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
+                {menu === "settings" && (
+                  <div className="settings-list">
+                    <div className="preference-row">
+                      <FieldCaption label="Theme" />
+                      <div className="theme-options" role="group" aria-label="Theme">
+                        {(["light", "dark"] as const).map((theme) => (
+                          <button key={theme} type="button"
+                            aria-pressed={p.theme === theme}
+                            onClick={() => { if (p.theme !== theme) commit({ ...p, theme }); }}>
+                            {theme === "light" ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+                            {theme === "light" ? "Light" : "Dark"}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="preference-row">
+                      <span className="field-caption"><AirIcon name="rows-3" />Compact layout</span>
+                      {bitsEnabled ? (
+                        <SquishSwitch
+                          checked={p.compact}
+                          onChange={(next) => commit({ ...p, compact: next })}
+                          label=""
+                          ariaLabel="Compact layout"
+                          width={44}
+                          height={24}
+                          radius={12}
+                          trackColor={colors.controlEdge}
+                          trackOnColor={accentHex}
+                          thumbColor={colors.ink}
+                          thumbOnColor={colors.onAction}
+                        />
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          aria-label="Compact layout"
+                          aria-pressed={p.compact}
+                          onClick={() => commit({ ...p, compact: !p.compact })}
+                        >
+                          {p.compact ? "On" : "Off"}
+                        </Button>
+                      )}
+                    </div>
+                    <label className="memory-field">
+                        <span className="field-caption"><AirIcon name="user" />Project memory</span>
+                        <textarea
+                          rows={2}
+                          value={p.memory}
+                          placeholder="Preferences for this workspace"
+                          onChange={(e) =>
+                            commit({ ...p, memory: e.target.value })
+                          }
+                        />
+                    </label>
+                    <div className="settings-backups">
+                      <button type="button" className="settings-action"
+                        aria-describedby="export-note"
+                        onClick={() => download("omni.json", projectExport(p))}>
+                        <AirIcon name="download" />Download workspace
+                      </button>
+                      <small id="export-note">Includes private drafts and data. Excludes access links and media files.</small>
+                    {hosted&&<button className="settings-action" onClick={async()=>{
+const {error}=await (await import("../lib/host")).db().storage.from("omni-private").upload("backup-"+crypto.randomUUID()+".json",new Blob([projectExport(p)],{type:"application/json"}))
+setSave(error?"Backup failed":"Cloud backup saved")
+}}><AirIcon name="cloud-upload" />Back up workspace to private storage</button>}
+{hosted&&<button className="settings-action" onClick={async()=>{await (await import("../lib/host")).db().auth.signOut();location.reload()}}><AirIcon name="log-out" />Sign out</button>}
+                    <Recovery
+                      project={p}
+                      restore={(saved) => {
+                        pending.current?.abort();
+                        setFocus("");
+                        showMenu(null);
+                        commit(
+                          restoreViews(live.current!, saved),
+                          true,
+                          "Restored layout and tools from revision " +
+                            saved.rev,
+                        );
+                      }}
+                    />
+                    </div>
+                    <details className="settings-keys">
+                      <summary>
+                        <AirIcon name="keyboard" />Keyboard shortcuts
+                        <ChevronRight aria-hidden="true" />
+                      </summary>
+                      <div className="shortcut-grid">
+                        <span>Focus command</span>
+                        <kbd className="shortcut-key">Ctrl K</kbd>
+                        <span>Undo edit</span>
+                        <kbd className="shortcut-key">Ctrl Z</kbd>
+                        <span>Fit canvas</span>
+                        <kbd className="shortcut-key">0</kbd>
+                        <span>Close / return</span>
+                        <kbd className="shortcut-key">Esc</kbd>
+                        <span>Remove selected</span>
+                        <kbd className="shortcut-key">Del</kbd>
+                        <span>Pan canvas</span>
+                        <kbd className="shortcut-key">Space</kbd>
+                      </div>
+                      <small>Shift-click tool titles to select several.</small>
+                    </details>
+                    <small className="settings-storage" data-tone={saveTone}>
+                      <AirIcon name={hosted ? "cloud-upload" : "lock"} />
+                      {save}
                     </small>
                   </div>
-                  <Recovery
-                    project={p}
-                    restore={(saved) => {
-                      pending.current?.abort();
-                      setFocus("");
-                      showMenu(null);
-                      commit(
-                        restoreViews(live.current!, saved),
-                        true,
-                        "Restored layout and tools from revision " + saved.rev,
-                      );
-                    }}
-                  />
-                  <div className="drawer-section doc">
-                    <div className="drawer-group-title drawer-group-label">
-                      Keyboard shortcuts
-                    </div>
-                    <div className="shortcut-grid">
-                      <span>Focus command</span>
-                      <kbd className="shortcut-key">Ctrl K</kbd>
-                      <span>Undo edit</span>
-                      <kbd className="shortcut-key">Ctrl Z</kbd>
-                      <span>Fit canvas</span>
-                      <kbd className="shortcut-key">0</kbd>
-                      <span>Close / return</span>
-                      <kbd className="shortcut-key">Esc</kbd>
-                      <span>Remove selected</span>
-                      <kbd className="shortcut-key">Del</kbd>
-                      <span>Pan canvas</span>
-                      <kbd className="shortcut-key">Space</kbd>
-                    </div>
-                    <small>Shift-click tool titles to select several.</small>
-                  </div>
-                </>
-              )}
-              {menu === "artifacts" && <Artifacts theme={p.theme} />}
-              {menu === "activity" && (
-                <>
-                  {!p.activity.length ? (
-                    <div className="drawer-empty empty-card">
-                      <Activity aria-hidden="true" />
-                      <p>No activity yet.</p>
-                    </div>
-                  ) : (
-                    p.activity.map((event, i) => {
-                      const split = event.indexOf(" · ");
-                      const stamp = split > 0 ? event.slice(0, split) : "";
-                      const msg = split > 0 ? event.slice(split + 3) : event;
-                      return (
-                        <div className="activity-row" key={i}>
-                          {stamp && (
-                            <span className="activity-time">{stamp}</span>
-                          )}
-                          <p>{msg}</p>
-                        </div>
-                      );
-                    })
-                  )}
-                </>
-              )}
-              {menu === "model" && (
-                <>
-                  <div className="drawer-group">
-                    <button
-                      type="button"
-                      className="entry model-option"
-                      aria-label="Local · on device"
-                      aria-describedby="local-model-info"
-                      aria-pressed={p.model === "Local"}
-                      onClick={() => switchModel("Local")}
-                    >
-                      <span className="tool-meta">
-                        <strong>Local · on device</strong>
-                        <small id="local-model-info">
-                          Calculations, filters and local tools
-                        </small>
-                      </span>
-                      {p.model === "Local" && (
-                        <span className="model-check">
-                          <Check aria-hidden="true" />
-                        </span>
-                      )}
-                    </button>
-                    {models.map((m, index) => (
+                )}
+                {menu === "artifacts" && <Artifacts theme={p.theme} />}
+                {menu === "activity" && (
+                  <>
+                    {!p.activity.length ? (
+                      <div className="drawer-empty empty-card">
+                        <Activity aria-hidden="true" />
+                        <p>No activity yet.</p>
+                      </div>
+                    ) : (
+                      p.activity.map((event, i) => {
+                        const split = event.indexOf(" · ");
+                        const stamp = split > 0 ? event.slice(0, split) : "";
+                        const msg = split > 0 ? event.slice(split + 3) : event;
+                        return (
+                          <div className="activity-row" key={i}>
+                            {stamp && (
+                              <span className="activity-time">{stamp}</span>
+                            )}
+                            <p>{msg}</p>
+                          </div>
+                        );
+                      })
+                    )}
+                  </>
+                )}
+                {menu === "model" && (
+                  <>
+                    <div className="drawer-group">
                       <button
                         type="button"
                         className="entry model-option"
-                        key={m}
-                        aria-label={m}
-                        aria-describedby={"server-model-" + index}
-                        aria-pressed={p.model === m}
-                        onClick={() => switchModel(m)}
+                        aria-label="Local · on device"
+                        aria-describedby="local-model-info"
+                        aria-pressed={p.model === "Local"}
+                        onClick={() => switchModel("Local")}
                       >
+                        <AirIcon name="cpu" />
                         <span className="tool-meta">
-                          <strong>{m}</strong>
-                          <small id={"server-model-" + index}>
-                            Local server model
+                          <strong>Local · on device</strong>
+                          <small id="local-model-info">
+                            Calculations, filters and local tools
                           </small>
                         </span>
-                        {p.model === m && (
+                        {p.model === "Local" && (
                           <span className="model-check">
                             <Check aria-hidden="true" />
                           </span>
                         )}
                       </button>
-                    ))}
-                  </div>
-                  <div className="drawer-section doc">
-                    {modelInfo === "Checking local models…" ? (
-                      <div className="row">
-                        <StatusMark
-                          status="running"
-                          label={null}
-                          size={16}
-                          color="var(--accent)"
-                          strike={false}
-                        />
+                      {models.map((m, index) => (
+                        <button
+                          type="button"
+                          className="entry model-option"
+                          key={m}
+                          aria-label={m}
+                          aria-describedby={"server-model-" + index}
+                          aria-pressed={p.model === m}
+                          onClick={() => switchModel(m)}
+                        >
+                          <AirIcon name={m === "Auto cloud" || cloud.includes(m) ? "cloud" : "cpu"} />
+                          <span className="tool-meta">
+                            <strong>{m}</strong>
+                            <small id={"server-model-" + index}>
+                              {m==="Auto cloud"?"Failover · "+cloud.join(" → "):cloud.includes(m)?"Cloud · single provider":"Local server model"}
+                            </small>
+                          </span>
+                          {p.model === m && (
+                            <span className="model-check">
+                              <Check aria-hidden="true" />
+                            </span>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="drawer-section doc">
+                      {modelInfo === "Checking models…" ? (
+                        <div className="row">
+                          <StatusMark
+                            status="running"
+                            label={null}
+                            size={16}
+                            color="var(--accent)"
+                            strike={false}
+                          />
+                          <p>{modelInfo}</p>
+                        </div>
+                      ) : (
                         <p>{modelInfo}</p>
-                      </div>
-                    ) : (
-                      <p>{modelInfo}</p>
-                    )}
-                    <small>
-                      Local calculations, filters and edits stay in this
-                      browser.
-                    </small>
-                  </div>
-                </>
-              )}
-            </div>
-          </section>
-        </>
-      )}
-    </main>
+                      )}
+                      <small>
+                        Local calculations, filters and edits stay in this
+                        browser.
+                      </small>
+                    </div>
+                  </>
+                )}
+              </div>
+            </section>
+          </>
+        )}
+      </main>
+    </AirScope>
   );
   return bitsEnabled ? (
     <WarmTooltipGroup delay={320} warmWindow={260}>

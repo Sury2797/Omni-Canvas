@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import {scopedPortal as createPortal} from '../Air';
 
 export type DockSide = 'bottom' | 'top' | 'left' | 'right';
 

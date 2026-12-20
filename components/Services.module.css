@@ -90,7 +90,7 @@
   flex: none;
 }
 .root a {
-  color: var(--accent);
+  color: var(--link);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -158,7 +158,7 @@
   background: var(--soft);
 }
 .switcher button[aria-pressed="true"] {
-  color: var(--accent);
+  color: var(--link);
   background: var(--accent-soft);
   border-color: var(--accent-ring);
 }
@@ -186,7 +186,7 @@
   transform: translateY(-1px);
 }
 .tool span {
-  color: var(--accent);
+  color: var(--link);
   font-weight: 560;
 }
 
@@ -211,7 +211,7 @@
   font: 550 11.5px/1.3 var(--mono);
   background: var(--soft);
   border: 1px solid var(--line);
-  color: var(--accent);
+  color: var(--link);
 }
 .hint {
   color: var(--muted);

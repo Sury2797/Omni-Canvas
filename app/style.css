@@ -1,97 +1,5 @@
 @import "tailwindcss";
 
-:root,
-[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #0b0c0e;
-  --base: #101113;
-  --surface: #17181b;
-  --surface-glass: rgb(23 24 27 / 82%);
-  --base-glass: rgb(16 17 19 / 84%);
-  --soft: #212226;
-  --hover: #2a2b30;
-  --line: rgb(255 255 255 / 9%);
-  --line-strong: rgb(255 255 255 / 16%);
-  --grid: rgb(255 255 255 / 8%);
-  --ink: #ffffff;
-  --muted: #afb0ba;
-  --accent: #a2cc16;
-  --accent-ink: #0b0c0e;
-  --spark: #a2cc16;
-  --accent-soft: rgb(162 204 22 / 13%);
-  --accent-ring: rgb(162 204 22 / 34%);
-  --strand: #c7ea46;
-  --pearl: #f7ffdf;
-  --shadow-rim: #3b4821;
-  --aqua: #7ee0c6;
-  --ice: #9fb4c7;
-  --ok: #7ee0c6;
-  --ok-soft: rgb(126 224 198 / 12%);
-  --warn: #f5c156;
-  --warn-soft: rgb(245 193 86 / 13%);
-  --bad: #ff8b7e;
-  --bad-soft: rgb(255 139 126 / 12%);
-  --brand: linear-gradient(112deg, #ffffff 10%, #d4ef68 54%, #a2cc16 100%);
-  --shadow:
-    inset 0 1px 0 rgb(255 255 255 / 6%), 0 1px 2px rgb(0 0 0 / 45%),
-    0 12px 32px -8px rgb(0 0 0 / 55%);
-  --shadow-card:
-    inset 0 1px 0 rgb(255 255 255 / 6%), 0 2px 4px rgb(0 0 0 / 35%),
-    0 20px 48px -12px rgb(0 0 0 / 60%);
-  --shadow-pop:
-    inset 0 1px 0 rgb(255 255 255 / 8%), 0 0 0 1px rgb(255 255 255 / 5%),
-    0 24px 64px -16px rgb(0 0 0 / 72%);
-  --radius: 16px;
-  --radius-sm: 10px;
-  --radius-xs: 7px;
-  --speed: 160ms;
-  --ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --pad: 16px;
-  --mono: "Geist Mono Variable", ui-monospace, monospace;
-}
-
-[data-theme="light"] {
-  color-scheme: light;
-  --bg: #f4f6f2;
-  --base: #fbfcfa;
-  --surface: #ffffff;
-  --surface-glass: rgb(255 255 255 / 86%);
-  --base-glass: rgb(251 252 250 / 88%);
-  --soft: #edf1e8;
-  --hover: #e2e8da;
-  --line: rgb(18 24 18 / 12%);
-  --line-strong: rgb(18 24 18 / 22%);
-  --grid: rgb(18 24 18 / 11%);
-  --ink: #111812;
-  --muted: #4b574d;
-  --accent: #4d6b00;
-  --accent-ink: #f8faf5;
-  --spark: #a2cc16;
-  --accent-soft: rgb(77 107 0 / 10%);
-  --accent-ring: rgb(77 107 0 / 34%);
-  --strand: #6a8e00;
-  --pearl: #35410f;
-  --shadow-rim: #c4da6c;
-  --aqua: #0d7564;
-  --ice: #566575;
-  --ok: #0d7564;
-  --ok-soft: rgb(13 117 100 / 10%);
-  --warn: #8a5a00;
-  --warn-soft: rgb(138 90 0 / 10%);
-  --bad: #a62b1f;
-  --bad-soft: rgb(166 43 31 / 9%);
-  --brand: linear-gradient(112deg, #111812 18%, #4d6b00 66%, #6a8e00 100%);
-  --shadow:
-    inset 0 1px 0 rgb(255 255 255 / 92%), 0 1px 2px rgb(17 24 18 / 6%),
-    0 8px 24px -8px rgb(17 24 18 / 10%);
-  --shadow-card:
-    inset 0 1px 0 rgb(255 255 255 / 95%), 0 2px 5px rgb(17 24 18 / 6%),
-    0 18px 42px -12px rgb(17 24 18 / 12%);
-  --shadow-pop:
-    inset 0 1px 0 rgb(255 255 255 / 90%), 0 0 0 1px rgb(17 24 18 / 6%),
-    0 20px 56px -14px rgb(17 24 18 / 18%);
-}
-
 @layer base {
   *,
   *::before,
@@ -112,7 +20,7 @@
     text-rendering: optimizeLegibility;
   }
   :focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
   :where(
@@ -165,7 +73,7 @@
     font-weight: 600;
   }
   a {
-    color: var(--accent);
+    color: var(--link);
     text-decoration: underline;
     text-underline-offset: 3px;
   }
@@ -185,7 +93,7 @@
   input[type="checkbox"],
   input[type="radio"],
   input[type="range"] {
-    accent-color: var(--accent);
+    accent-color: var(--link);
   }
 }
 
@@ -216,7 +124,7 @@
 
   /* Controls */
   :where(button, select, input, textarea, .outline-button):not(
-    .omni-prompt *,
+    .omni-prompt *, :where([data-control], .treatment-inner) *,
     [data-pb-keep]
   ) {
     background: var(--soft);
@@ -228,7 +136,7 @@
     max-width: 100%;
     font: inherit;
   }
-  :where(button, .outline-button):not(.omni-prompt *) {
+  :where(button, .outline-button):not(.omni-prompt *, :where([data-control], .treatment-inner) *) {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -245,17 +153,17 @@
       transform 120ms var(--ease),
       box-shadow var(--speed) var(--ease);
   }
-  :where(button, .outline-button):not(.omni-prompt *):hover:not(:disabled),
-  :where(button, .outline-button):not(.omni-prompt *)[aria-pressed="true"],
-  :where(button, .outline-button):not(.omni-prompt *)[aria-selected="true"] {
+  :where(button, .outline-button):not(.omni-prompt *, :where([data-control], .treatment-inner) *):hover:not(:disabled),
+  :where(button, .outline-button):not(.omni-prompt *, :where([data-control], .treatment-inner) *)[aria-pressed="true"],
+  :where(button, .outline-button):not(.omni-prompt *, :where([data-control], .treatment-inner) *)[aria-selected="true"] {
     background: var(--hover);
     border-color: var(--line-strong);
     color: var(--ink);
   }
-  :where(button, .outline-button):not(.omni-prompt *):active:not(:disabled) {
+  :where(button, .outline-button):not(.omni-prompt *, :where([data-control], .treatment-inner) *):active:not(:disabled) {
     transform: scale(0.98);
   }
-  :where(button):not(.omni-prompt *):disabled {
+  :where(button):not(.omni-prompt *, :where([data-control], .treatment-inner) *):disabled {
     opacity: 0.42;
     cursor: default;
   }
@@ -264,9 +172,9 @@
     [type="radio"],
     [type="range"],
     [type="color"],
-    .omni-prompt *
+    .omni-prompt *, :where([data-control], .treatment-inner) *
   ),
-  textarea:not(.omni-prompt textarea) {
+  textarea:not(.omni-prompt textarea, :where([data-control], .treatment-inner) textarea) {
     width: 100%;
     background: var(--base);
     color: var(--ink);
@@ -279,9 +187,9 @@
       [type="radio"],
       [type="range"],
       [type="color"],
-      .omni-prompt *
+      .omni-prompt *, :where([data-control], .treatment-inner) *
     ):hover,
-  textarea:not(.omni-prompt textarea):hover,
+  textarea:not(.omni-prompt textarea, :where([data-control], .treatment-inner) textarea):hover,
   select:hover {
     border-color: var(--line-strong);
   }
@@ -290,9 +198,9 @@
       [type="radio"],
       [type="range"],
       [type="color"],
-      .omni-prompt *
+      .omni-prompt *, :where([data-control], .treatment-inner) *
     ):focus,
-  textarea:not(.omni-prompt textarea):focus,
+  textarea:not(.omni-prompt textarea, :where([data-control], .treatment-inner) textarea):focus,
   select:focus {
     border-color: var(--accent-ring);
   }
@@ -301,15 +209,15 @@
       [type="radio"],
       [type="range"],
       [type="color"],
-      .omni-prompt *
+      .omni-prompt *, :where([data-control], .treatment-inner) *
     ):focus-visible,
-  textarea:not(.omni-prompt textarea):focus-visible,
+  textarea:not(.omni-prompt textarea, :where([data-control], .treatment-inner) textarea):focus-visible,
   select:focus-visible {
-    border-color: var(--accent);
-    outline: 2px solid var(--accent);
+    border-color: var(--link);
+    outline: 2px solid var(--focus);
     outline-offset: 0;
   }
-  textarea:not(.omni-prompt textarea) {
+  textarea:not(.omni-prompt textarea, :where([data-control], .treatment-inner) textarea) {
     resize: vertical;
     min-height: 84px;
   }
@@ -327,7 +235,7 @@
   .ghost[aria-pressed="true"] {
     background: var(--accent-soft);
     border-color: var(--accent-ring);
-    color: var(--accent);
+    color: var(--link);
   }
   .subtle {
     background: color-mix(in srgb, var(--soft) 80%, transparent);
@@ -366,7 +274,7 @@
   .primary:hover:not(:disabled) {
     color: var(--accent-ink);
     border-color: transparent;
-    background: color-mix(in srgb, var(--ink) 12%, var(--accent));
+    background: var(--action-hover);
   }
   button.danger,
   .danger,
@@ -454,7 +362,7 @@
     letter-spacing: -0.055em;
   }
   .brand svg {
-    color: var(--accent);
+    color: var(--link);
     width: 30px;
     height: 30px;
   }
@@ -546,7 +454,7 @@
     background: var(--soft);
   }
   .tabs [aria-selected="true"] svg {
-    color: var(--accent);
+    color: var(--link);
   }
   .canvas-actions {
     justify-content: space-between;
@@ -595,7 +503,7 @@
   .canvas-actions .ghost[aria-pressed="true"] {
     background: var(--accent-soft);
     border-color: transparent;
-    color: var(--accent);
+    color: var(--link);
   }
   .percent {
     font: 12px var(--mono);
@@ -604,7 +512,7 @@
   }
   .workspace button:focus-visible,
   .workspace a:focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--focus);
     outline-offset: -2px;
   }
 
@@ -656,7 +564,7 @@
     align-items: center;
     margin: 0 auto;
     padding: 6px 0 18px;
-    width: min(520px, calc(100% - 30px));
+    width: min(760px, calc(100% - 30px));
   }
   .empty .dock {
     position: absolute;
@@ -685,12 +593,7 @@
     line-height: 1.15;
     margin: 0;
   }
-  .halo {
-    width: clamp(138px, min(44vw, 25dvh), 236px);
-    margin: 0 auto clamp(15px, 2.5vh, 22px);
-    filter: drop-shadow(0 8px 24px var(--accent-soft));
-    animation: drift 9s ease-in-out alternate infinite;
-  }
+
   .empty .workspace-body {
     background:
       radial-gradient(
@@ -708,16 +611,7 @@
       black 100%
     );
   }
-  .omni-ribbon {
-    pointer-events: none;
-    position: absolute;
-    width: 100%;
-    height: min(51vh, 520px);
-    top: 58%;
-    transform: translateY(-50%);
-    opacity: 0.38;
-    mask-image: linear-gradient(to right, black, transparent 35% 65%, black);
-  }
+
   .quick-actions {
     display: flex;
     align-items: center;
@@ -736,7 +630,7 @@
     gap: 9px;
   }
   .quick-actions button svg {
-    color: var(--accent);
+    color: var(--link);
   }
   .browse kbd {
     display: grid;
@@ -757,7 +651,7 @@
     border-radius: 7px;
     padding: 3px 7px;
     font-size: 12px;
-    color: var(--accent);
+    color: var(--link);
     background: var(--accent-soft);
   }
 
@@ -851,7 +745,7 @@
     flex: none;
   }
   .handle > svg:first-child {
-    color: var(--accent);
+    color: var(--link);
     margin-right: 4px;
   }
   .handle b {
@@ -912,7 +806,7 @@
   }
   .grip:hover {
     opacity: 1;
-    color: var(--accent);
+    color: var(--link);
   }
   .grip svg {
     transform: rotate(45deg);
@@ -936,7 +830,7 @@
     border-bottom: 1px solid var(--accent-ring);
     font: 11.5px/1.3 var(--mono);
     padding: 5px 14px;
-    color: var(--accent);
+    color: var(--link);
   }
 
   /* Focus & Present modes */
@@ -1022,7 +916,7 @@
     display: block;
     font-size: clamp(28px, 12cqw, 52px);
     font-weight: 520;
-    color: var(--accent);
+    color: var(--link);
     letter-spacing: -0.045em;
     overflow: auto;
     line-height: 1.15;
@@ -1152,7 +1046,7 @@
     border-radius: 999px;
     background: var(--accent-soft);
     border: 1px solid var(--accent-ring);
-    color: var(--accent);
+    color: var(--link);
     font: 600 11px/1 var(--mono);
     font-variant-numeric: tabular-nums;
   }
@@ -1194,7 +1088,7 @@
   }
   .drawer .entry svg:first-child,
   .tool-entry svg:first-child {
-    color: var(--accent);
+    color: var(--link);
   }
   .tool-meta {
     display: grid;
@@ -1275,7 +1169,7 @@
     background: var(--accent-soft);
   }
   .model-check {
-    color: var(--accent);
+    color: var(--link);
     flex: none;
   }
   .geometry-grid {
@@ -1421,7 +1315,7 @@
   .status-chip[data-tone="accent"] {
     background: var(--accent-soft);
     border-color: var(--accent-ring);
-    color: var(--accent);
+    color: var(--link);
   }
   .badge-count {
     display: inline-flex;
@@ -1481,8 +1375,8 @@
     text-align: center;
     border-radius: 14px;
     border: 1px solid rgb(255 255 255 / 8%);
-    background: #0d1215;
-    color: #ffffff;
+    background: var(--base);
+    color: var(--ink);
     overflow-wrap: anywhere;
   }
   .treatment-inner {
@@ -1505,7 +1399,7 @@
     pointer-events: none;
     position: relative;
     padding: 8px 16px;
-    background: rgb(13 18 21 / 78%);
+    background: var(--surface-glass);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     border: 1px solid rgb(255 255 255 / 12%);
@@ -1562,7 +1456,7 @@
   .score i {
     flex: 1;
     border-radius: 5px 5px 2px 2px;
-    background: linear-gradient(180deg, var(--strand), var(--accent));
+    background: linear-gradient(180deg, var(--chart-end), var(--accent));
     transition: height 240ms var(--ease);
   }
   .lanes {
@@ -1637,7 +1531,7 @@
   }
   .doc input[type="file"]::file-selector-button {
     cursor: pointer;
-    color: var(--accent);
+    color: var(--link);
     background: var(--soft);
     border: 0;
     border-radius: 6px;
@@ -1646,7 +1540,7 @@
     font-weight: 550;
   }
   .doc output {
-    color: var(--accent);
+    color: var(--link);
     font-size: 22px;
     font-variant-numeric: tabular-nums;
   }
@@ -1674,7 +1568,7 @@
     background: var(--soft);
   }
   .editor-tabs button[aria-pressed="true"] {
-    color: var(--accent);
+    color: var(--link);
     background: var(--accent-soft);
     border-color: var(--accent-ring);
   }
@@ -1823,7 +1717,7 @@
     padding: 12px;
   }
   .dock {
-    width: min(520px, calc(100% - 22px));
+    width: min(760px, calc(100% - 22px));
     padding-bottom: max(10px, env(safe-area-inset-bottom));
   }
   .empty .dock {
@@ -1934,10 +1828,7 @@
       align-self: center;
     }
   }
-  .halo {
-    width: 112px;
-    margin-bottom: 10px;
-  }
+
   .welcome {
     margin-bottom: 18px;
   }
@@ -1949,10 +1840,7 @@
   }
 }
 @media (max-height: 500px) {
-  .welcome,
-  .omni-ribbon {
-    display: none;
-  }
+  .welcome {display:none}
   .top {
     min-height: 46px;
   }
@@ -1988,10 +1876,7 @@
   }
 }
 @media (forced-colors: active) {
-  .halo,
-  .omni-ribbon {
-    display: none;
-  }
+
   .workspace .hero-title * {
     color: CanvasText !important;
     -webkit-text-fill-color: CanvasText;

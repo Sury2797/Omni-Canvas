@@ -107,7 +107,8 @@ try {
     );
   });
   finish();
-  await page.waitForTimeout(410);
+  await page.waitForTimeout(1350);
+  assert.equal(await page.locator("article").count(),0,"composition holds final commit");
   assert.deepEqual(
     await field.evaluate((el) => [
       document.activeElement === el,

@@ -1,4 +1,5 @@
 "use client";
+import { product } from "../lib/air";
 import {
   createContext,
   useContext,
@@ -8,11 +9,9 @@ import {
   useEffect,
   useRef,
 } from "react";
-import {
-  createLibrary,
-  defineComponent,
-  Renderer,
-} from "@openuidev/react-lang";
+import { createLibrary, defineComponent } from "@openuidev/react-lang";
+import { AirIcon, FieldCaption } from "./ContextIcon";
+import { Renderer } from "./Air";
 import { z } from "zod";
 import {
   AlertCircle,
@@ -109,11 +108,11 @@ const Field = defineComponent({
             checked={value === "Yes"}
             onChange={(e) => change(id, e.target.checked ? "Yes" : "")}
           />
-          {title}
+          <FieldCaption label={title} kind={p.kind} />
         </label>
       ) : (
         <label>
-          {title}
+          <FieldCaption label={title} kind={p.kind} />
           {p.kind === "choice" ? (
             <select {...input}>
               <option value="">Choose…</option>
@@ -221,7 +220,7 @@ const Formula = defineComponent({
     )?.value;
     return (
       <div className={ui.result}>
-        <b>{props.label}</b>
+        <b><FieldCaption label={props.label} kind="formula" /></b>
         <output aria-label={props.label}>{value ?? "—"}</output>
       </div>
     );
@@ -250,7 +249,19 @@ export function DraftFields({
 }) {
   const [, set] = useState<Values>({});
   return (
-    <fieldset disabled={!answersRef} className="draft-fields">
+    <fieldset
+      disabled={!answersRef}
+      className="draft-fields"
+      onCompositionStart={(e) => {
+        (e.target as HTMLElement).dataset.composing = "";
+      }}
+      onCompositionEnd={(e) => {
+        delete (e.target as HTMLElement).dataset.composing;
+      }}
+      onBlur={(e) => {
+        delete (e.target as HTMLElement).dataset.composing;
+      }}
+    >
       <legend>
         {answersRef
           ? "Start filling in while the rest loads"
@@ -490,7 +501,7 @@ function FormView({
       ) : (
         <>
           {pages > 1 && (
-            <div className="flex flex-col gap-1.5">
+            <div className={ui.progress}>
               <div className="flex items-center justify-between text-[12px] text-[var(--muted)]">
                 <span className="tabular-nums" tabIndex={-1} data-step="">
                   Step {current + 1} of {pages}
@@ -576,7 +587,7 @@ export function GuestForm() {
   return (
     <main className="guest">
       <section className="doc">
-        <h2>OMNI · Response form</h2>
+        <h2>{product} · Response form</h2>
         {error ? (
           <div
             role="alert"
@@ -825,7 +836,10 @@ function VisualEditor({
           </span>
         )}
         {family !== "action" && family !== "deck" && (
-          <button type="button" onClick={() => download("OMNI-note.txt", text)}>
+          <button
+            type="button"
+            onClick={() => download(product + "-note.txt", text)}
+          >
             <Download size={14} aria-hidden="true" />
             Download text
           </button>
@@ -918,7 +932,7 @@ export default function Form({ item, patch, add, source }: Host) {
                   <TextCursorInput aria-hidden="true" />
                 ) : m === "Share" ? (
                   <Link2 aria-hidden="true" />
-                ) : null}
+                ) : <AirIcon name="eye" />}
                 {m}
               </button>
             ))}

@@ -10,11 +10,9 @@ import {
   createContext,
   useContext,
 } from "react";
-import {
-  createLibrary,
-  defineComponent,
-  Renderer,
-} from "@openuidev/react-lang";
+import { createLibrary, defineComponent } from "@openuidev/react-lang";
+import { FieldCaption } from "./ContextIcon";
+import { Renderer } from "./Air";
 import { z } from "zod";
 import { readServiceStream } from "../lib/service-stream";
 import CallChip from "./bits/CallChip";
@@ -161,8 +159,7 @@ const Argument = defineComponent({
     const update = (v: string) => set({ ...values, [name]: v });
     return (
       <label key={name}>
-        {name}
-        {required ? " *" : ""}
+        <FieldCaption label={name + (required ? " *" : "")} kind={choices.length ? "choice" : type} />
         {choices.length ? (
           <select value={value} onChange={(e) => update(e.target.value)}>
             <option value="">Choose</option>
@@ -671,7 +668,10 @@ export default function Services({ id, query, mode, onResult }: Props) {
               : "Wikipedia and Crossref article excerpts and publication records."}
         </small>
         {monid && configured === false && (
-          <div className={`${styles.statusBanner ?? ""} status-chip`} data-tone="warn">
+          <div
+            className={`${styles.statusBanner ?? ""} status-chip`}
+            data-tone="warn"
+          >
             {bitsEnabled && (
               <StatusMark
                 status="cancelled"
@@ -701,7 +701,10 @@ export default function Services({ id, query, mode, onResult }: Props) {
         </button>
       </fieldset>
       {busy && (
-        <div className={styles.row}>
+        <div
+          className={styles.row}
+          data-air-service={steps.length > 1 ? "streaming" : "processing"}
+        >
           <RunOutput
             steps={steps}
             source={monid ? "Monid" : "Public sources"}
