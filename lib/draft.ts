@@ -94,10 +94,20 @@ export function previewFields(text: string) {
   const blocks: Block[] = [],
     seen = new Set<string>();
   for (const line of text.split("\n").slice(0, -1)) {
-    const key = line.trim().match(/^(\w+)\s*=\s*(?:Field|TextBlock)\(/)?.[1];
+    const key = line
+      .trim()
+      .match(/^(\w+)\s*=\s*(?:Field|TextBlock|Formula|Bars)\(/)?.[1];
     if (!key || seen.has(key)) continue;
     try {
-      const [field] = readProgram("root = Sheet([" + key + "])\n" + line);
+      const dependent = /=\s*(Formula|Bars)\(/.test(line);
+      const previous =
+        dependent && blocks.length
+          ? encode(blocks).split("\n").slice(1).join("\n") + "\n"
+          : "";
+      const ids = dependent ? [...seen, key].join(",") : key;
+      const field = readProgram(
+        "root = Sheet([" + ids + "])\n" + previous + line,
+      ).at(-1)!;
       if (
         field.type === "Field" &&
         (field.props.condition || field.props.kind === "file")
@@ -120,7 +130,21 @@ export function previewFields(text: string) {
     } catch {
       continue;
     }
-    if (blocks.length === 4) break;
+    if (blocks.length === 40) break;
   }
   return blocks.length ? encode(blocks) : "";
+}
+
+// Show text while its JSON string is still arriving. It is always rendered as plain text.
+export function streamingText(raw: string) {
+  const line = raw.trimEnd().split("\n").at(-1);
+  const match = line?.match(
+    /^\s*\w+\s*=\s*(?:TextBlock|Ask)\(\s*"((?:[^"\\]|\\.)*)\\?$/,
+  );
+  if (!match) return "";
+  try {
+    return String(JSON.parse('"' + match[1] + '"')).slice(0, 1600);
+  } catch {
+    return "";
+  }
 }
