@@ -25,8 +25,10 @@ try{
  }
  })
  await page.goto(base,{timeout:60000})
- await button("Local").click()
- await button("Auto cloud").click()
+ if(await button("Local").count()){
+   await button("Local").click()
+   await button("Auto cloud").click()
+ }
  await ask('Build a form with exactly two required plain fields, "Project" of type text and "Hours" of type number. No custom controls or text effects.')
  const name=page.getByLabel(/^Project\b/i).filter({visible:true}).last()
  await page.screenshot({path:dir+"cloud-start.png"});await name.fill("Sable 47",{timeout:12000})
