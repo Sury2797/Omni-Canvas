@@ -1,5 +1,6 @@
 'use client';
 
+import {air, rgbBytes, product} from '../../lib/air';
 import React, {
   isValidElement,
   useCallback,
@@ -116,8 +117,8 @@ const SQUARE = [12, 6, 18, 6, 18, 12, 18, 18, 6, 18, 6, 12, 6, 6];
 const EASE_IN_OUT: [number, number, number, number] = [0.77, 0, 0.175, 1];
 const LINE = 22;
 const LIGHT_DURATION = 340;
-const DEFAULT_SPARK_RGB: RGB = [162, 204, 22];
-const DEFAULT_BG_RGB: RGB = [17, 22, 25];
+const DEFAULT_SPARK_RGB: RGB = rgbBytes(air().action);
+const DEFAULT_BG_RGB: RGB = rgbBytes(air('dark').surface);
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const pathAt = (a: number[], b: number[], t: number) => {
@@ -181,7 +182,7 @@ const relativeLuminance = ([r, g, b]: RGB): number => {
 
 const derivePalette = (sparkRgb: RGB, bgRgb: RGB): Palette => ({
   sparkRgb,
-  sparkInk: relativeLuminance(sparkRgb) > 0.34 ? '#0e1409' : '#ffffff',
+  sparkInk: relativeLuminance(sparkRgb) > 0.34 ? air().ink : air().onAction,
   isLightBg: relativeLuminance(bgRgb) >= 0.45
 });
 
@@ -383,7 +384,7 @@ const PromptBar: React.FC<PromptBarProps> = ({
   toolbar,
   onPick,
   editorRef: inputRef,
-  placeholder = 'Ask OMNI',
+  placeholder = 'Ask '+product,
   sources = [],
   commands = [],
   models = [],
@@ -397,14 +398,14 @@ const PromptBar: React.FC<PromptBarProps> = ({
   onStop,
   onAttach,
   onDictate,
-  background = '#111619',
-  color = '#ffffff',
-  menuBackground = '#141a1e',
-  sparkColor = '#a2cc16',
-  sparkBoost = 1.5,
+  background = 'var(--surface)',
+  color = 'var(--ink)',
+  menuBackground = 'var(--surface)',
+  sparkColor = 'var(--action)',
+  sparkBoost = 0.6,
   glowMode = 'always',
-  width = 520,
-  radius = 20,
+  width = 900,
+  radius = 28,
   maxRows = 5,
   morphDuration = 240,
   squash = 0.3,
