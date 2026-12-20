@@ -1,4 +1,5 @@
 "use client";
+import {useAir} from "./Air";
 import { ExternalLink, Pause, Play, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Euler, Vector3 } from "three";
@@ -8,6 +9,7 @@ import type { Host } from "./Tools";
 const tau = Math.PI * 2;
 
 export default function Simulation({ item, patch }: Host) {
+  const colors=useAir();
   const d = item.data,
     canvas = useRef<HTMLCanvasElement>(null);
   const gravity = Boolean(d.gravity ?? /gravity|fall/i.test(String(d.query)));
@@ -59,10 +61,10 @@ export default function Simulation({ item, patch }: Host) {
           Math.min(0.1, (now - last) / 1000) * (gravity ? 1 : speed);
       last = now;
       c.setTransform(2, 0, 0, 2, 0, 0);
-      c.fillStyle = "#0b1116";
+      c.fillStyle = colors.base;
       c.fillRect(0, 0, 560, 332);
       c.font = "13px system-ui";
-      c.fillStyle = "#c6d5df";
+      c.fillStyle = colors.muted;
       c.textAlign = "left";
       if (gravity) {
         const t = Math.min(elapsed.current, Math.max(period, earth));
@@ -70,11 +72,11 @@ export default function Simulation({ item, patch }: Host) {
         const scale =
           226 / (height + Math.max(0, velocity) ** 2 / (2 * Math.min(g, 9.8)));
         for (const [x, acceleration, name, color] of [
-          [150, 9.8, "Earth", "#59bfff"],
-          [410, g, g === planet[2] ? planet[0] : "Custom", "#a2cc16"],
+          [150, 9.8, "Earth", colors.success],
+          [410, g, g === planet[2] ? planet[0] : "Custom", colors.link],
         ] as const) {
           const y = 280 - altitude(height, acceleration, velocity, t) * scale;
-          c.fillStyle = "#3f525c";
+          c.fillStyle = colors.controlEdge;
           c.fillRect(x - 76, 294, 152, 1);
           for (let i = 0; i < t; i += 0.14) {
             c.fillStyle = color;
@@ -123,7 +125,7 @@ export default function Simulation({ item, patch }: Host) {
             0,
             tau,
           );
-          c.strokeStyle = i === index ? color : "#24323a";
+          c.strokeStyle = i === index ? color : colors.hairline;
           c.lineWidth = i === index ? 1.5 : 1;
           c.stroke();
           return { name, x: 280 + v.x, y: 166 + v.y, z: v.z, color, r, i };
@@ -148,7 +150,7 @@ export default function Simulation({ item, patch }: Host) {
           }
           circle(x, y, r, color);
           if (i === index) {
-            c.fillStyle = "#fff";
+            c.fillStyle = colors.ink;
             c.textAlign = "center";
             c.fillText(
               name,
@@ -163,6 +165,7 @@ export default function Simulation({ item, patch }: Host) {
     draw(performance.now());
     return () => cancelAnimationFrame(frame);
   }, [
+    colors,
     earth,
     period,
     gravity,
@@ -285,7 +288,7 @@ export default function Simulation({ item, patch }: Host) {
           borderRadius: 12,
           overflow: "hidden",
           border: "1px solid var(--line)",
-          background: "#0b1116",
+          background: colors.base,
           boxShadow: "inset 0 1px rgb(255 255 255 / 4%)",
         }}
       >
