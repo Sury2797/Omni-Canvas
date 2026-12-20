@@ -2,6 +2,7 @@ import { z } from "zod";
 import { mergeStatements } from "@openuidev/lang-core";
 
 import { effects, type Effect } from "./effects";
+import { evaluate, wantsCalculator, route } from "./local";
 export const controlTypes = {
   BellToggle: "checkbox",
   OptionWheel: "choice",
@@ -148,8 +149,9 @@ export const textSchema = z.object({
 });
 export const formulaSchema = z.object({
   label,
-  expression: z.string().regex(/^[a-zA-Z0-9_+*/(). -]{1,128}$/),
+  expression: z.string().regex(/^[a-zA-Z0-9_+*/(),.^ -]{1,200}$/),
 });
+const barSchema = z.object({ label, references: z.string().max(480) });
 export const components = {
   Field: {
     props: fieldSchema,
@@ -164,13 +166,56 @@ export const components = {
   Formula: {
     props: formulaSchema,
     description:
-      "Calculate a live number using earlier numeric field statement IDs and + - * / ( ).",
+      "Live result. Expression references earlier numeric fields or formulas by ID. Allow + - * / ^ parentheses, sqrt, abs, round, floor, ceil, min(a,b), max(a,b), pow(a,b). For a choice use pick(choiceId, value1, value2, ...) with one number per option in order. No IF, equality or strings. Include units in the label.",
+  },
+  Bars: {
+    props: barSchema,
+    description:
+      "Compare 2 to 10 earlier numeric fields or formulas of the same unit. Use a pipe-separated string of their IDs.",
+  },
+};
+// These terminal statements are handled by the workspace only after full validation.
+export const directives = {
+  Ask: {
+    props: z.object({
+      question: z.string().trim().min(2).max(340),
+      options: z.string().max(360),
+    }),
+    description:
+      "One necessary clarification. Offer short pipe-separated alternatives, or an empty string for a typed reply.",
+  },
+  DataGrid: {
+    props: z.object({ title: label, columns: z.string().min(1).max(1200) }),
+    description:
+      "New editable multi-row tracker or table. Supply relevant pipe-separated column names. Starts empty.",
+  },
+  OpenTool: {
+    props: z.object({
+      kind: z.enum([
+        "jobs",
+        "research",
+        "monid",
+        "pages",
+        "files",
+        "room",
+        "mail",
+        "studio",
+        "scene",
+        "inventory",
+        "note",
+        "checklist",
+      ]),
+      query: z.string().trim().min(1).max(2000),
+    }),
+    description:
+      "Open a real workspace tool for a specific request. Pass only the user's intended query, or actual content for a note/checklist. Does not authorize execution.",
   },
 };
 export type Block = { id: string } & (
   | { type: "Field"; props: z.infer<typeof fieldSchema> }
   | { type: "TextBlock"; props: z.infer<typeof textSchema> }
   | { type: "Formula"; props: z.infer<typeof formulaSchema> }
+  | { type: "Bars"; props: z.infer<typeof barSchema> }
 );
 export type Values = Record<string, string>;
 function requireValid(condition: unknown): asserts condition {
@@ -198,7 +243,7 @@ function lines(code: string) {
   return entries;
 }
 function parseBlock(id: string, statement?: string): Block {
-  const m = statement?.match(/^(Field|TextBlock|Formula)\((.*)\)$/);
+  const m = statement?.match(/^(Field|TextBlock|Formula|Bars)\((.*)\)$/);
   requireValid(m);
   const args: unknown[] = JSON.parse("[" + m[2] + "]");
   if (m[1] === "Field") {
@@ -217,8 +262,23 @@ function parseBlock(id: string, statement?: string): Block {
           effects[props.control] === "input",
       );
     if (props.kind === "choice")
-      requireValid(props.options.split("|").filter(Boolean).length >= 2);
+      requireValid(
+        new Set(
+          props.options
+            .split("|")
+            .map((v) => v.trim())
+            .filter(Boolean),
+        ).size >= 2,
+      );
     return { id, type: "Field", props };
+  }
+  if (m[1] === "Bars") {
+    requireValid(args.length === 2);
+    return {
+      id,
+      type: "Bars",
+      props: barSchema.parse({ label: args[0], references: args[1] }),
+    };
   }
   if (m[1] === "Formula") {
     requireValid(args.length === 2);
@@ -244,7 +304,7 @@ export function readProgram(code: string) {
   requireValid(
     new Set(keys).size === keys.length && entries.size === keys.length + 1,
   );
-  const numeric = new Set<string>(),
+  const numeric: Record<string, number> = {},
     choices = new Map<string, string[]>();
   let decorated = false;
   return keys.map((key) => {
@@ -272,12 +332,205 @@ export function readProgram(code: string) {
       if (kind === "checkbox") choices.set(key, ["Yes"]);
     }
     if (block.type === "Field" && block.props.kind === "number")
-      numeric.add(key);
-    if (block.type === "Formula")
-      for (const ref of block.props.expression.match(/[a-zA-Z_]\w*/g) ?? [])
-        requireValid(numeric.has(ref));
+      numeric[key] = 1;
+    if (block.type === "Formula") {
+      evaluate(block.props.expression, numeric, choices);
+      numeric[key] = 1;
+    }
+    if (block.type === "Bars") {
+      const keys = block.props.references.split("|").map((v) => v.trim());
+      requireValid(
+        keys.length >= 2 &&
+          keys.length <= 10 &&
+          new Set(keys).size === keys.length &&
+          keys.every((k) => Object.hasOwn(numeric, k)),
+      );
+      block.props.references = keys.join("|");
+    }
     return block;
   });
+}
+export function results(blocks: Block[], values: Values) {
+  const numbers: Record<string, number> = {};
+  const choices = new Map<string, string[]>();
+  for (const b of blocks) {
+    if (b.type === "Field" && b.props.kind === "choice") {
+      if (values[b.id]) choices.set(b.id, b.props.options.split("|"));
+    } else if (b.type === "Field" && b.props.kind === "number") {
+      const raw = values[b.id]?.trim();
+      if (raw) numbers[b.id] = Number(raw);
+    } else if (b.type === "Formula") {
+      try {
+        const n = evaluate(b.props.expression, numbers, choices, values);
+        numbers[b.id] = Number.isFinite(n) ? n : NaN;
+      } catch {
+        /* An input has not been provided yet. */
+      }
+    }
+  }
+  return numbers;
+}
+
+function parts(raw: string, max: number, size: number) {
+  const list = raw.split("|").map((v) => v.trim());
+  requireValid(
+    list.length >= 2 &&
+      list.length <= max &&
+      list.every(
+        (v) =>
+          v &&
+          v.length <= size &&
+          !Object.hasOwn(Object.prototype, v) &&
+          v !== "prototype",
+      ) &&
+      new Set(list.map((v) => v.toLowerCase())).size === list.length,
+  );
+  return list;
+}
+export function normalizeOutput(code: string) {
+  return code
+    .trim()
+    .replace(
+      /^\x60{3}(?:openui(?:-lang)?|lang)?\s*\n([\s\S]+?)\n\x60{3}$/i,
+      "$1",
+    )
+    .trim();
+}
+export function validateGridEdit(
+  output: string,
+  columns: string[],
+  revision = 0,
+  latest = 0,
+) {
+  const plan = validateGeneration("", "", output, revision, latest);
+  if (plan.type === "ask") return plan;
+  if (plan.type !== "grid" || !columns.every((c) => plan.columns.includes(c)))
+    throw Error(
+      "This edit would remove existing columns. Ask to add or rearrange columns.",
+    );
+  if (columns.join("|") === plan.columns.join("|"))
+    throw Error("No columns changed. Try naming the columns to add or move.");
+  return plan;
+}
+export function validateGeneration(
+  text: string,
+  base: string,
+  output: string,
+  revision = 0,
+  latest = 0,
+) {
+  if (revision !== latest)
+    throw Error(
+      "The tool changed while this edit was running. Retry with the current version.",
+    );
+  const code = normalizeOutput(output);
+  const calculator =
+    !base && wantsCalculator(text) && route(text, false) !== "explain";
+  const terminal = code.match(
+    /^root\s*=\s*Sheet\(\s*\[\s*(\w+)\s*\]\s*\)\s*\n\s*\1\s*=\s*(Ask|DataGrid|OpenTool)\((.*)\)$/,
+  );
+  if (terminal) {
+    requireValid(validId(terminal[1]));
+    const args: unknown[] = JSON.parse("[" + terminal[3] + "]");
+    requireValid(args.length === 2);
+    if (terminal[2] === "Ask") {
+      const { question, options } = directives.Ask.props.parse({
+        question: args[0],
+        options: args[1],
+      });
+      return {
+        type: "ask" as const,
+        question,
+        options: options ? parts(options, 5, 80) : [],
+      };
+    }
+    requireValid(!base && !calculator);
+    if (terminal[2] === "DataGrid") {
+      const { title, columns } = directives.DataGrid.props.parse({
+        title: args[0],
+        columns: args[1],
+      });
+      return { type: "grid" as const, title, columns: parts(columns, 20, 80) };
+    }
+    return {
+      type: "tool" as const,
+      ...directives.OpenTool.props.parse({ kind: args[0], query: args[1] }),
+    };
+  }
+  const question = base && route(text, false) === "explain";
+  const merged = mergeProgram(question ? "" : base, code, revision, latest);
+  const blocks = readProgram(merged);
+  if (question)
+    requireValid(
+      blocks.length === 1 &&
+        blocks[0].type === "TextBlock" &&
+        !blocks[0].props.effect,
+    );
+  if (base && !question && merged === encode(readProgram(base)))
+    throw Error("No changes were made to this tool.");
+  if (calculator) {
+    const inputs = new Set(
+      blocks
+        .filter((b) => b.type === "Field" && b.props.kind === "number")
+        .map((b) => b.id),
+    );
+    if (
+      !blocks.some(
+        (b) =>
+          b.type === "Formula" &&
+          b.props.expression
+            .match(/[a-zA-Z_]\w*/g)
+            ?.some((id) => inputs.has(id)),
+      )
+    )
+      throw Error(
+        "A calculator needs numeric inputs and a live Formula that uses them, or one Ask to define the missing rule.",
+      );
+    const used = new Set(
+      blocks.flatMap((b) =>
+        b.type === "Formula"
+          ? (b.props.expression.match(/[a-zA-Z_]\w*/g) ?? [])
+          : [],
+      ),
+    );
+    if (
+      blocks.some(
+        (b) =>
+          b.type === "Field" &&
+          ["choice", "number"].includes(b.props.kind) &&
+          !used.has(b.id),
+      )
+    )
+      throw Error(
+        "A calculator must use its numeric and choice inputs. Use pick for choice factors or clarify the goal with Ask.",
+      );
+  }
+  // Avoid decorative headers and constrained sliders obscuring precise measurements.
+  if (
+    !base &&
+    blocks.some((b) => b.type === "Formula") &&
+    !/\b(?:style|animation|animated|effect|slider|dial|react bits)\b/i.test(
+      text,
+    )
+  ) {
+    const explicit = requestedEffects(text);
+    for (const b of blocks) {
+      if (
+        b.type === "TextBlock" &&
+        b.props.effect &&
+        !explicit.includes(b.props.effect)
+      )
+        delete b.props.effect;
+      if (
+        b.type === "Field" &&
+        b.props.kind === "number" &&
+        b.props.control &&
+        !explicit.includes(b.props.control)
+      )
+        delete b.props.control;
+    }
+  }
+  return { type: "sheet" as const, code: encode(blocks), blocks };
 }
 export function encode(blocks: Block[]) {
   return [
@@ -469,8 +722,36 @@ export function cleanAnswers(code: string, values: Values) {
       .map((b) => [b.id, values[b.id]]),
   );
 }
+export function compatibleValues(
+  base: string,
+  code: string,
+  values: Values,
+): Values {
+  const previous = readProgram(base);
+  return Object.fromEntries(
+    readProgram(code).flatMap((b) => {
+      const old = previous.find((a) => a.id === b.id);
+      if (
+        b.type !== "Field" ||
+        old?.type !== "Field" ||
+        old.props.kind !== b.props.kind ||
+        !Object.hasOwn(values, b.id)
+      )
+        return [];
+      if (
+        b.props.kind === "choice" &&
+        !b.props.options.split("|").includes(values[b.id])
+      )
+        return [];
+      return [[b.id, values[b.id]]];
+    }),
+  );
+}
 export class AnswerError extends Error {
-  constructor(readonly fieldId: string, label: string) {
+  constructor(
+    readonly fieldId: string,
+    label: string,
+  ) {
     super("Check " + label);
   }
 }
