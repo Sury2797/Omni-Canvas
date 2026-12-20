@@ -7,7 +7,7 @@ page.on("pageerror", (e) => errors.push(e.message));
 page.setDefaultTimeout(15000);
 const cmd = page.getByLabel("Command", { exact: true });
 const shot = (name) =>
-  page.screenshot({ path: "../qa/evidence/" + name + ".png" });
+  page.screenshot({ path: (process.env.AIR_EVIDENCE_DIR||"../qa/evidence/") + name + ".png" });
 try {
   await page.goto(process.env.BASE_URL || "http://127.0.0.1:3211", {
     waitUntil: "networkidle",
@@ -18,8 +18,8 @@ try {
   await page.keyboard.press("Control+k");
   assert.ok(await cmd.evaluate((e) => document.activeElement === e));
   await cmd.fill("/cal");
-  await page.getByRole("option", { name: /calculator/i }).waitFor();
-  await shot("omni-slash");
+  assert.equal(await page.getByRole("listbox").count(),0);
+  await cmd.fill("open calculator");
   await cmd.press("Enter");
   await page.locator("article").waitFor();
   await cmd.fill("Read @");
