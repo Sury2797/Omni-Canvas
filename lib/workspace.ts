@@ -41,6 +41,7 @@ export type Item = {
   group?: string;
 };
 export type Tab = {
+  fitItem?: string;
   id: string;
   title: string;
   items: Item[];

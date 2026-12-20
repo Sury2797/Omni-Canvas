@@ -188,7 +188,7 @@
     bottom: 18px;
   }
   .workspace:not(.empty) .dock {
-    width: min(790px, calc(100% - 562px));
+    width: min(790px, calc(100% - 604px));
   }
 }
 .workspace .dock {

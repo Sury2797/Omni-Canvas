@@ -343,7 +343,6 @@ function Workspace() {
     [save, setSave] = useState("Opening…"),
     [fault, setFault] = useState(""),
     [focus, setFocus] = useState(""),
-    [fitItem, setFitItem] = useState(""),
     [run, setRun] = useState(""),
     [toast, notify] = useState("");
   const [cloud,setCloud]=useState<string[]>([]),
@@ -356,6 +355,10 @@ function Workspace() {
   const [canUndo, setCanUndo] = useState(false),
     [canRedo, setCanRedo] = useState(false);
   const plane = useRef<HTMLDivElement>(null);
+  const fitItem = project && active(project).fitItem;
+  function fittedHeight(i: Item) {
+    return i.kind==="form" || i.kind==="generated" ? Math.max(620,i.h) : i.h;
+  }
   const pendingCaret = useRef<{
     item: string;
     field: string;
@@ -581,11 +584,12 @@ function Workspace() {
     const { w, h } = viewport();
     if(t.items.length || w<=720 || innerHeight<=500) item.h = Math.min(item.h, Math.max(240, h - 24));
     const z = clamp(Math.min(1, (w - 20) / item.w, (h - 20) / item.h), 0.15, 1);
-    setFitItem(!t.items.length && (z<0.9 || (innerWidth>720 && innerHeight>500)) ? item.id : "");
+    const autoFit = !t.items.length && (z<0.9 || (innerWidth>720 && innerHeight>500));
     changeTab(
       (a) => ({
         ...a,
         items: [...a.items, item],
+        fitItem: autoFit ? item.id : undefined,
         selected: [item.id],
         answer: undefined,
         z,
@@ -603,12 +607,11 @@ function Workspace() {
   function zoom(value?: number) {
     const t = active(live.current!),
       { w, h } = viewport();
-    setFitItem(!value && t.items.length === 1 ? t.items[0].id : "");
     if (value) {
       const z = clamp(value, 0.15, 2.5);
       edit(
         {
-          z,
+          z, fitItem: undefined,
           x: w / 2 - ((w / 2 - t.x) * z) / t.z,
           y: h / 2 - ((h / 2 - t.y) * z) / t.z,
         },
@@ -619,8 +622,8 @@ function Workspace() {
     const items = t.items;
     if (items.length===1 && w>720 && h>=180 && innerHeight>500) {
       const i=items[0];
-      const ow=Math.min(i.w,w-24), oh=Math.min(i.h,h-24);
-      edit({z:1,x:Math.round((w-ow)/2-i.x),y:Math.round((h-oh)/2-i.y)},false);
+      const ow=Math.min(i.w,w-24), oh=Math.min(fittedHeight(i),h-24);
+      edit({z:1,fitItem:i.id,x:Math.round((w-ow)/2-i.x),y:Math.round((h-oh)/2-i.y)},false);
       return;
     }
     if (!items.length) {
@@ -636,7 +639,7 @@ function Workspace() {
       0.15,
       1,
     );
-    edit({ z, x: (w - (r + l) * z) / 2, y: (h - (b + top) * z) / 2 }, false);
+    edit({ z, fitItem: items.length===1 ? items[0].id : undefined, x: (w - (r + l) * z) / 2, y: (h - (b + top) * z) / 2 }, false);
   }
   function undo(forward = false) {
     const src = forward ? redo : history,
@@ -1499,10 +1502,9 @@ function Workspace() {
     const p = live.current!,
       next = {
         ...p,
-        tabs: p.tabs.map((t) => (t.id === old.id ? { ...t, ...data } : t)),
+        tabs: p.tabs.map((t) => (t.id === old.id ? { ...t, ...data, fitItem: dx || dy ? undefined : t.fitItem } : t)),
       };
     if (finish) {
-      if(dx || dy)setFitItem("");
       drag.current = null;
       commit(next, !!(id && (dx || dy)), undefined, d.project);
     } else setProject(next);
@@ -1586,7 +1588,7 @@ function Workspace() {
         el.clientHeight<180 || document.documentElement.style.getPropertyValue("--air-height"))return;
       const t=active(p), i=t.items[0];
       if(t.items.length!==1 || i.id!==fitItem || el.closest(".present,.focused"))return;
-      const w=Math.min(i.w,el.clientWidth-24),h=Math.min(i.h,el.clientHeight-24);
+      const w=Math.min(i.w,el.clientWidth-24),h=Math.min(fittedHeight(i),el.clientHeight-24);
       const x=Math.round((el.clientWidth-w)/2-i.x),y=Math.round((el.clientHeight-h)/2-i.y);
       if(t.x!==x || t.y!==y || t.z!==1)
         edit({x,y,z:1},false);
@@ -1973,7 +1975,7 @@ function Workspace() {
                 key={a.id}
                 className={
                   a.items.length === 1 &&
-                  fitItem === a.items[0].id &&
+                  a.fitItem === a.items[0].id &&
                   !highlight
                     ? "world refit"
                     : "world"
@@ -2039,7 +2041,7 @@ function Workspace() {
                         left: i.x,
                         top: i.y,
                         width: i.w,
-                        height: i.h,
+                        height: a.items.length===1 && a.fitItem===i.id && !highlight ? fittedHeight(i) : i.h,
                         zIndex: chosen ? 3 : 1,
                       }}
                       onPointerDown={(e) => {
