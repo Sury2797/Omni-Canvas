@@ -1,0 +1,1243 @@
+"use client";
+import {
+  createContext,
+  useContext,
+  useId,
+  useCallback,
+  useState,
+  useEffect,
+  useRef,
+} from "react";
+import {
+  createLibrary,
+  defineComponent,
+  Renderer,
+} from "@openuidev/react-lang";
+import { z } from "zod";
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  ClipboardList,
+  Copy,
+  Download,
+  ExternalLink,
+  Link2,
+  Plus,
+  RefreshCw,
+  TextCursorInput,
+  Trash2,
+} from "lucide-react";
+import { ControlBit, Treatment } from "./Treatment";
+import LatticeLoader from "./bits/LatticeLoader";
+import StatusMark from "./bits/StatusMark";
+import WarmTooltip from "./bits/WarmTooltip";
+import ui from "./Form.module.css";
+
+const bitsEnabled = process.env.NEXT_PUBLIC_OMNI_BITS !== "off";
+import { effects, type Effect } from "../lib/effects";
+import type { Host } from "./Tools";
+import {
+  activeBlocks,
+  AnswerError,
+  cleanAnswers,
+  type Values,
+  components,
+  controlTypes,
+  encode,
+  field,
+  fieldSchema,
+  readProgram,
+  formProgram,
+  checkAnswers,
+  type Block,
+} from "../lib/program";
+import { rebuildJson } from "../lib/structured";
+import { calculate } from "../lib/local";
+import { type Data, uid, download } from "../lib/workspace";
+import { makeBoard } from "../lib/board";
+type State = {
+  invalid?: AnswerError;
+  values: Values;
+  change: (id: string, v: string) => void;
+  error: (message: string) => void;
+  guest?: boolean;
+};
+const Bindings = createContext<State | null>(null);
+const Field = defineComponent({
+  name: "Field",
+  ...components.Field,
+  component: function Control({ props: p, statementId: id = "" }) {
+    const { values, change, error, invalid } = useContext(Bindings)!,
+      value = values[id] || "",
+      issue = invalid?.fieldId === id ? invalid.message : "",
+      issueId = useId();
+    const fieldRef = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+      const group = fieldRef.current;
+      if (!issue || !group) return;
+      const first = group.querySelector<HTMLElement>(
+        "input:not([type=hidden]), textarea, select, button:not(:disabled), [tabindex='0']",
+      );
+      (first || group).focus();
+    }, [issue, invalid]);
+    const validation = issue
+      ? { "aria-invalid": true, "aria-describedby": issueId }
+      : {};
+    const input = {
+      "data-statement": id,
+      ...validation,
+      required: p.required,
+      value,
+      onChange: (
+        e: React.ChangeEvent<
+          HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+        >,
+      ) => change(id, e.target.value),
+    };
+    const title = p.label + (p.required ? " *" : "");
+    const standard =
+      p.kind === "checkbox" ? (
+        <label className={ui.check}>
+          <input
+            {...validation}
+            data-statement={id}
+            type="checkbox"
+            required={p.required}
+            checked={value === "Yes"}
+            onChange={(e) => change(id, e.target.checked ? "Yes" : "")}
+          />
+          {title}
+        </label>
+      ) : (
+        <label>
+          {title}
+          {p.kind === "choice" ? (
+            <select {...input}>
+              <option value="">Choose…</option>
+              {[...new Set(p.options.split("|").filter(Boolean))].map(
+                (v, i) => (
+                  <option key={i}>{v}</option>
+                ),
+              )}
+            </select>
+          ) : p.kind === "long" ? (
+            <textarea rows={3} {...input} />
+          ) : p.kind === "file" ? (
+            <>
+              <input
+                {...validation}
+                data-statement={id}
+                aria-required={p.required}
+                type="file"
+                accept=".txt,.md"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  change(id, "");
+                  if (!file) return;
+                  if (file.size > 60000 || !/[.](txt|md)$/i.test(file.name)) {
+                    error("Use a .txt or .md file up to 60 KB.");
+                    return;
+                  }
+                  try {
+                    const text = await file.text();
+                    if (e.target.files?.[0] === file) change(id, text);
+                  } catch {
+                    error(
+                      "This file couldn’t be read. Select a different file.",
+                    );
+                  }
+                }}
+              />
+              {value && (
+                <small>Text attached · {value.length} characters</small>
+              )}
+            </>
+          ) : (
+            <input
+              {...input}
+              type={p.kind}
+              step={p.kind === "number" ? "any" : undefined}
+            />
+          )}
+        </label>
+      );
+    return (
+      <div
+        className={ui.field}
+        ref={fieldRef}
+        data-field-id={id}
+        data-compact={!p.control && ["number", "date"].includes(p.kind)}
+        tabIndex={-1}
+      >
+        {p.control && bitsEnabled ? (
+          <ControlBit
+            name={p.control}
+            options={p.options}
+            label={title}
+            value={value}
+            change={(v) => change(id, v)}
+            fallback={standard}
+          />
+        ) : (
+          standard
+        )}
+        {issue && (
+          <div id={issueId} role="alert" className={ui.issue}>
+            <AlertCircle size={15} aria-hidden="true" />
+            {issue}
+          </div>
+        )}
+      </div>
+    );
+  },
+});
+const TextBlock = defineComponent({
+  name: "TextBlock",
+  ...components.TextBlock,
+  component: function Heading({ props }) {
+    const guest = useContext(Bindings)?.guest;
+    const effect = props.effect;
+    if (
+      !effect ||
+      (guest && ["action", "deck", "media"].includes(effects[effect]))
+    )
+      return <p>{props.text}</p>;
+    return <Treatment name={effect} text={props.text} />;
+  },
+});
+const Formula = defineComponent({
+  name: "Formula",
+  ...components.Formula,
+  component: function Computed({ props }) {
+    const { values } = useContext(Bindings)!;
+    const value = calculate(
+      props.expression.replace(
+        /[a-zA-Z_]\w*/g,
+        (k) => "(" + (values[k] || "") + ")",
+      ),
+    )?.value;
+    return (
+      <div className={ui.result}>
+        <b>{props.label}</b>
+        <output aria-label={props.label}>{value ?? "—"}</output>
+      </div>
+    );
+  },
+});
+const Sheet = defineComponent({
+  name: "Sheet",
+  props: z.object({
+    children: z.array(z.union([Field.ref, TextBlock.ref, Formula.ref])),
+  }),
+  description: "An ordered set of controls",
+  component: ({ props, renderNode }) => (
+    <div className={"doc " + ui.sheet}>{renderNode(props.children)}</div>
+  ),
+});
+const library = createLibrary({
+  root: "Sheet",
+  components: [Sheet, Field, TextBlock, Formula],
+});
+export function DraftFields({
+  code,
+  answers: answersRef,
+}: {
+  code: string;
+  answers?: React.MutableRefObject<Values>;
+}) {
+  const [, set] = useState<Values>({});
+  return (
+    <fieldset disabled={!answersRef} className="draft-fields">
+      <legend>
+        {answersRef
+          ? "Start filling in while the rest loads"
+          : "Proposed changes"}
+      </legend>
+      <Bindings.Provider
+        value={{
+          get values() {
+            return answersRef?.current || {};
+          },
+          change: (id, value) => {
+            if (answersRef) {
+              answersRef.current = { ...answersRef.current, [id]: value };
+              set(answersRef.current);
+            }
+          },
+          error: () => {},
+        }}
+      >
+        <Renderer
+          response={code}
+          isStreaming={true}
+          library={library}
+          publishObservability={false}
+        />
+      </Bindings.Provider>
+    </fieldset>
+  );
+}
+type Reply = {
+  id: string;
+  status: string;
+  created: number;
+  answers: Values;
+  labels: Values;
+};
+async function api(action: string, data: Data) {
+  const headers: Values = { "Content-Type": "application/json" };
+  if (action !== "submit" && action !== "view") {
+    const key = "omni.forms.owner",
+      owner = localStorage.getItem(key) || uid();
+    localStorage.setItem(key, owner);
+    headers["x-omni-owner"] = owner;
+  }
+  const response = await fetch("/api/forms", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ ...data, action }),
+  });
+  if (!response.ok)
+    throw Error(
+      "Check your answers or link. It may have expired or been revoked.",
+    );
+  return response.json();
+}
+const message = (e: unknown) =>
+  e instanceof Error ? e.message : "Unable to complete this action.";
+function FormView({
+  code,
+  values,
+  update,
+  token,
+  saved,
+  saveStep,
+}: {
+  saved?: number;
+  saveStep?: (n: number) => void;
+  code: string;
+  values: Values;
+  update: (v: Values) => void;
+  token?: string;
+}) {
+  const [review, setReview] = useState(""),
+    [invalid, setInvalid] = useState<AnswerError>(),
+    [error, setError] = useState(""),
+    [receipt, setReceipt] = useState(""),
+    [busy, setBusy] = useState(false);
+  const nonce = useRef("");
+  const visible = activeBlocks(code, values);
+  const fields = visible.filter((b) => b.type === "Field");
+  const pages =
+    visible.length >= 6 && fields.length === visible.length
+      ? Math.ceil(fields.length / 3)
+      : 1;
+  const [local, move] = useState(0),
+    step = saved ?? local,
+    go = saveStep || move;
+  const current = Math.min(step, pages - 1);
+  const screen =
+    pages > 1
+      ? encode(visible.slice(current * 3, current * 3 + 3))
+      : encode(visible);
+  const formRef = useRef<HTMLDivElement>(null);
+  const focusNext = useRef(false);
+  useEffect(() => {
+    if (!focusNext.current) return;
+    focusNext.current = false;
+    const form = formRef.current;
+    if (!form) return;
+    (form.querySelector<HTMLElement>("h2, h3, [data-step]") || form).focus();
+  }, [current, review, receipt]);
+  function navigate(next: number) {
+    focusNext.current = true;
+    setInvalid(undefined);
+    setError("");
+    go(next);
+  }
+  function advance() {
+    try {
+      if (current < pages - 1) {
+        const group = structuredClone(
+          visible.slice(current * 3, current * 3 + 3),
+        );
+        for (const field of group) {
+          if (field.type === "Field") delete field.props.condition;
+        }
+        const page = encode(group);
+        checkAnswers(page, cleanAnswers(page, values));
+        navigate(current + 1);
+      } else {
+        checkAnswers(code, values);
+        focusNext.current = true;
+        setReview(code);
+        setError("");
+        setInvalid(undefined);
+      }
+    } catch (e) {
+      if (!(e instanceof AnswerError)) return setError(message(e));
+      const index = fields.findIndex((field) => field.id === e.fieldId);
+      if (pages > 1 && index >= 0) go(Math.floor(index / 3));
+      setInvalid(e);
+      setError("");
+    }
+  }
+  async function submit() {
+    if (!token || busy) return;
+    setBusy(true);
+    try {
+      const result = await api("submit", {
+        token,
+        nonce: (nonce.current ||= uid()),
+        values: checkAnswers(code, values),
+      });
+      focusNext.current = true;
+      setReceipt(result.status + " · " + result.id);
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (receipt)
+    return (
+      <div
+        ref={formRef}
+        role="status"
+        aria-live="polite"
+        className="doc rounded-xl border border-[var(--line)] bg-[var(--base)] p-4"
+      >
+        <div className="flex items-center gap-2">
+          {bitsEnabled ? (
+            <StatusMark
+              status="done"
+              size={22}
+              color="var(--accent)"
+              doneColor="var(--accent)"
+              strike={false}
+            />
+          ) : (
+            <CheckCircle2
+              size={20}
+              aria-hidden="true"
+              style={{ color: "var(--accent)" }}
+            />
+          )}
+          <h2 tabIndex={-1}>Response saved</h2>
+        </div>
+        <p className="font-mono text-[12px]">{receipt}</p>
+        <button
+          type="button"
+          className="self-start"
+          onClick={() => {
+            nonce.current = "";
+            setReceipt("");
+            setReview("");
+            navigate(0);
+            update({});
+          }}
+        >
+          New response
+        </button>
+      </div>
+    );
+  return (
+    <div className={"doc " + ui.form} ref={formRef} tabIndex={-1}>
+      {review === code ? (
+        <>
+          <h3 tabIndex={-1}>Review response</h3>
+          <div className="flex flex-col divide-y divide-[var(--line)] rounded-xl border border-[var(--line)] bg-[var(--base)] px-3">
+            {fields.map((b) => (
+              <p key={b.id} className="m-0 py-2.5 text-[14px]">
+                <b>{b.props.label}</b> · {values[b.id] || "—"}
+              </p>
+            ))}
+          </div>
+          <div className={ui.actions}>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                focusNext.current = true;
+                setReview("");
+                setError("");
+              }}
+            >
+              Edit
+            </button>
+            {token ? (
+              <button
+                type="button"
+                className="primary"
+                disabled={busy}
+                onClick={submit}
+              >
+                {bitsEnabled && busy && (
+                  <StatusMark status="running" size={14} color="var(--bg)" />
+                )}
+                {busy ? "Saving…" : "Submit response"}
+              </button>
+            ) : (
+              <span className="status-chip" data-tone="muted">
+                Preview only · create a link to collect responses
+              </span>
+            )}
+          </div>
+        </>
+      ) : (
+        <>
+          {pages > 1 && (
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between text-[12px] text-[var(--muted)]">
+                <span className="tabular-nums" tabIndex={-1} data-step="">
+                  Step {current + 1} of {pages}
+                </span>
+              </div>
+              <div
+                role="progressbar"
+                aria-label="Form progress"
+                aria-valuemin={1}
+                aria-valuemax={pages}
+                aria-valuenow={current + 1}
+                className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--soft)]"
+              >
+                <div
+                  className="h-full rounded-full bg-[var(--accent)] transition-[width] duration-200"
+                  style={{ width: `${((current + 1) / pages) * 100}%` }}
+                />
+              </div>
+            </div>
+          )}
+          <Bindings.Provider
+            value={{
+              values,
+              invalid,
+              change: (id, v) => {
+                setError("");
+                setInvalid(undefined);
+                update(cleanAnswers(code, { ...values, [id]: v }));
+              },
+              error: setError,
+              guest: !!token,
+            }}
+          >
+            <Renderer
+              response={screen}
+              library={library}
+              publishObservability={false}
+            />
+          </Bindings.Provider>
+          {!!fields.length && (
+            <div className={ui.actions}>
+              {current > 0 && (
+                <button type="button" onClick={() => navigate(current - 1)}>
+                  <ArrowLeft aria-hidden="true" /> Back
+                </button>
+              )}
+              <button type="button" className="primary" onClick={advance}>
+                {current < pages - 1 ? "Continue" : "Review"}
+                <ArrowRight aria-hidden="true" />
+              </button>
+            </div>
+          )}
+        </>
+      )}
+      {error && (
+        <div
+          role="alert"
+          aria-live="polite"
+          className="flex items-center gap-2 rounded-lg border border-[var(--bad)]/40 bg-[var(--base)] px-3 py-2 text-[13px] font-medium"
+          style={{ color: "var(--bad)" }}
+        >
+          <AlertCircle size={15} aria-hidden="true" />
+          <span>{error}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+export function GuestForm() {
+  const [code, setCode] = useState(""),
+    [token, setToken] = useState(""),
+    [values, setValues] = useState<Values>({}),
+    [error, setError] = useState("");
+  useEffect(() => {
+    const key = location.hash.slice(1);
+    api("view", { token: key })
+      .then((d) => {
+        setToken(key);
+        setCode(d.code);
+      })
+      .catch((e) => setError(message(e)));
+  }, []);
+  return (
+    <main className="guest">
+      <section className="doc">
+        <h2>OMNI · Response form</h2>
+        {error ? (
+          <div
+            role="alert"
+            className="flex items-center gap-2 rounded-lg border border-[var(--bad)]/40 bg-[var(--base)] px-3 py-2 text-[13px] font-medium"
+            style={{ color: "var(--bad)" }}
+          >
+            <AlertCircle size={15} aria-hidden="true" />
+            <span>{error}</span>
+          </div>
+        ) : code ? (
+          <FormView
+            values={values}
+            update={setValues}
+            code={code}
+            token={token}
+          />
+        ) : bitsEnabled ? (
+          <LatticeLoader
+            label="Checking link…"
+            showTimer={false}
+            color="var(--accent)"
+            cellSize={5}
+            gap={2}
+            fontSize={13}
+          />
+        ) : (
+          <p role="status" aria-live="polite">
+            Checking link…
+          </p>
+        )}
+      </section>
+    </main>
+  );
+}
+function Responses({ id, add }: { id: string; add: Host["add"] }) {
+  const [rows, setRows] = useState<Reply[]>([]),
+    [loading, setLoading] = useState(true),
+    [failed, setFailed] = useState(false),
+    [status, setStatus] = useState("Loading…");
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    setFailed(false);
+    try {
+      const result = await api("list", { id });
+      setRows(result.rows);
+      setStatus(
+        result.rows.length +
+          (result.rows.length === 1 ? " response" : " responses") +
+          " · up to 500 shown",
+      );
+    } catch (e) {
+      setFailed(true);
+      setStatus(message(e));
+    } finally {
+      setLoading(false);
+    }
+  }, [id]);
+  useEffect(() => {
+    const timer = setTimeout(refresh, 0);
+    return () => clearTimeout(timer);
+  }, [refresh]);
+  const data = rows.map((r) => ({
+    ID: r.id,
+    Status: r.status,
+    Submitted: new Date(r.created).toISOString(),
+    ...Object.fromEntries(
+      Object.entries(r.answers).map(([k, v]) => [
+        r.labels[k] + " (" + k + ")",
+        v,
+      ]),
+    ),
+  }));
+  return (
+    <div className="doc">
+      <div className="row wrap gap-2">
+        <button type="button" onClick={refresh}>
+          <RefreshCw size={14} aria-hidden="true" />
+          Refresh
+        </button>
+        <button
+          type="button"
+          disabled={!rows.length}
+          onClick={() =>
+            add(
+              "table",
+              { board: makeBoard(data, "Private response snapshot", "table") },
+              id,
+              "Responses copy",
+            )
+          }
+        >
+          Open table copy
+        </button>
+        <button
+          type="button"
+          disabled={!rows.length}
+          onClick={() =>
+            download("responses.json", JSON.stringify(data, null, 2))
+          }
+        >
+          JSON
+        </button>
+      </div>
+      {loading ? (
+        bitsEnabled ? (
+          <LatticeLoader
+            label="Loading responses…"
+            showTimer={false}
+            color="var(--accent)"
+            cellSize={5}
+            gap={2}
+            fontSize={13}
+          />
+        ) : (
+          <p role="status" aria-live="polite">
+            {status}
+          </p>
+        )
+      ) : failed ? (
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded-lg border border-[var(--bad)]/40 bg-[var(--base)] px-3 py-2 text-[13px] font-medium"
+          style={{ color: "var(--bad)" }}
+        >
+          <AlertCircle size={15} aria-hidden="true" />
+          <span>{status}</span>
+        </div>
+      ) : (
+        <span
+          role="status"
+          aria-live="polite"
+          className="status-chip self-start tabular-nums"
+          data-tone={rows.length ? "accent" : "muted"}
+        >
+          {status}
+        </span>
+      )}
+      {!loading && !failed && rows.length === 0 && (
+        <div className="empty-card p-4">
+          <p className="font-medium text-[var(--ink)]">No responses yet</p>
+          <small>
+            Create a form link in Share to start collecting replies.
+          </small>
+        </div>
+      )}
+      {rows.map((r) => (
+        <details
+          key={r.id}
+          className="rounded-xl border border-[var(--line)] bg-[var(--base)] px-3 py-2 transition-colors hover:border-[var(--accent)]/50"
+        >
+          <summary className="text-[13px] font-medium">
+            {r.status} · {new Date(r.created).toLocaleString()}
+          </summary>
+          <div className="mt-2 flex flex-col gap-1 border-t border-[var(--line)] pt-2">
+            {Object.entries(r.answers).map(([k, v]) => (
+              <p key={k} className="m-0 text-[13px]">
+                <b>{r.labels[k]}</b> · {v}
+              </p>
+            ))}
+          </div>
+        </details>
+      ))}
+    </div>
+  );
+}
+const fieldStyles = Object.keys(controlTypes) as (keyof typeof controlTypes)[];
+const styles = (Object.keys(effects) as Effect[])
+  .filter((k) => effects[k] !== "input")
+  .sort();
+
+function VisualEditor({
+  block,
+  edit,
+}: {
+  block: Extract<Block, { type: "TextBlock" }>;
+  edit: (blocks: Block[]) => void;
+}) {
+  const { text, effect } = block.props;
+  const family = effect && effects[effect];
+
+  function save(title: string, next?: Effect) {
+    edit([
+      {
+        ...block,
+        props: next ? { text: title, effect: next } : { text: title },
+      },
+    ]);
+  }
+  return (
+    <div className="doc visual-editor">
+      <div className="rounded-xl border border-[var(--line)] bg-[var(--base)] p-3">
+        <Renderer
+          response={encode([block])}
+          library={library}
+          publishObservability={false}
+        />
+      </div>
+      <div className="visual-settings rounded-xl border border-[var(--line)] bg-[var(--base)] p-3">
+        <label>
+          Text
+          <input
+            key={text}
+            maxLength={effect ? 100 : 1600}
+            defaultValue={text}
+            onBlur={(e) => {
+              const draft = e.currentTarget.value;
+              if (!draft.trim()) e.currentTarget.value = text;
+              else if (draft !== text) save(draft, effect);
+            }}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing) return;
+              if (e.key === "Escape") {
+                e.stopPropagation();
+                e.currentTarget.value = text;
+              }
+              if (e.key === "Enter") {
+                e.preventDefault();
+                e.currentTarget.blur();
+              }
+            }}
+          />
+        </label>
+        <label>
+          Style
+          <select
+            value={effect || ""}
+            onChange={(e) =>
+              save(text, (e.target.value as Effect) || undefined)
+            }
+          >
+            <option value="">Plain text</option>
+            {styles
+              .filter((k) => !family || effects[k] === family)
+              .map((k) => (
+                <option key={k} disabled={text.length > 100}>
+                  {k}
+                </option>
+              ))}
+          </select>
+        </label>
+      </div>
+      <div className="row between wrap gap-2">
+        {(family === "list" || family === "deck" || family === "media") && (
+          <span className="status-chip" data-tone="muted">
+            Separate sections with |
+          </span>
+        )}
+        {family !== "action" && family !== "deck" && (
+          <button type="button" onClick={() => download("OMNI-note.txt", text)}>
+            <Download size={14} aria-hidden="true" />
+            Download text
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+export default function Form({ item, patch, add, source }: Host) {
+  const [mode, setMode] = useState("Preview"),
+    [error, setError] = useState(""),
+    [copied, setCopied] = useState(false),
+    [busy, setBusy] = useState(false);
+  const d = item.data,
+    id = item.id,
+    code = String(d.code || formProgram(String(d.query || ""))),
+    blocks = readProgram(code),
+    values = (d.values || {}) as Values,
+    token = String(d.token || "");
+  const url = token ? location.origin + "/respond#" + token : "";
+  if (item.kind === "responses")
+    return <Responses id={source?.id || ""} add={add} />;
+  function changeField(
+    index: number,
+    props: Partial<Extract<Block, { type: "Field" }>["props"]>,
+  ) {
+    edit(
+      blocks.map((v, i) =>
+        i === index && v.type === "Field"
+          ? { ...v, props: { ...v.props, ...props } }
+          : v,
+      ),
+    );
+  }
+  function edit(list: Block[]) {
+    const code = encode(list);
+    try {
+      readProgram(code);
+      setError("");
+    } catch {
+      setError("Check the field length, choices and any formulas using it.");
+      return;
+    }
+    patch({ code, step: 0, values: cleanAnswers(code, values) });
+  }
+  async function release(action: string) {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await api(action, {
+        id,
+        code,
+        capacity: Number(d.capacity || 0),
+      });
+      patch({
+        token: result.token || "",
+        expires: result.expires || 0,
+        released: action === "release" ? code : "",
+      });
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (
+    blocks.length === 1 &&
+    blocks[0].type === "TextBlock" &&
+    !token &&
+    !d.original
+  )
+    return <VisualEditor block={blocks[0]} edit={edit} />;
+  return (
+    <div className={"doc " + ui.editor}>
+      <div className={ui.modes}>
+        {!d.original && (
+          <div role="group" aria-label="Form view" className="editor-tabs">
+            {["Preview", "Fields", "Share"].map((m) => (
+              <button
+                type="button"
+                key={m}
+                className="ghost"
+                aria-pressed={mode === m}
+                onClick={() => {
+                  setError("");
+                  setMode(m);
+                }}
+              >
+                {m === "Fields" ? (
+                  <TextCursorInput aria-hidden="true" />
+                ) : m === "Share" ? (
+                  <Link2 aria-hidden="true" />
+                ) : null}
+                {m}
+              </button>
+            ))}
+          </div>
+        )}
+        {typeof d.original === "string" ? (
+          <button
+            type="button"
+            className="primary"
+            onClick={() => {
+              try {
+                download(
+                  "edited.json",
+                  rebuildJson(String(d.original), values),
+                );
+                setError("");
+              } catch (e) {
+                setError(message(e));
+              }
+            }}
+          >
+            <Download size={14} aria-hidden="true" />
+            Download JSON
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => add("responses", {}, id)}
+          >
+            <ClipboardList aria-hidden="true" />
+            Responses
+          </button>
+        )}
+      </div>
+      {mode === "Preview" ? (
+        <FormView
+          saved={Number(d.step || 0)}
+          saveStep={(step) => patch({ step })}
+          code={code}
+          values={values}
+          update={(v) => patch({ values: v })}
+        />
+      ) : mode === "Fields" ? (
+        <>
+          {blocks.map((b, i) =>
+            b.type === "Field" ? (
+              <div key={b.id} className="field-row">
+                <div className={ui.settings}>
+                  <input
+                    aria-label={"Label " + (i + 1)}
+                    value={b.props.label}
+                    onChange={(e) => {
+                      if (e.target.value.trim()) {
+                        changeField(i, { label: e.target.value });
+                      }
+                    }}
+                  />
+                  <select
+                    aria-label={"Type " + (i + 1)}
+                    value={b.props.kind}
+                    onChange={(e) => {
+                      const kind = e.target.value as typeof b.props.kind;
+                      changeField(i, {
+                        control: undefined,
+                        kind,
+                        options:
+                          kind === "choice" ? b.props.options || "Yes|No" : "",
+                      });
+                    }}
+                  >
+                    {fieldSchema.shape.kind.options.map((k) => (
+                      <option key={k}>{k}</option>
+                    ))}
+                  </select>
+                  {bitsEnabled ? (
+                    <WarmTooltip content={"Remove field " + (i + 1)} size="sm">
+                      <button
+                        type="button"
+                        aria-label={"Remove field " + (i + 1)}
+                        className="ghost"
+                        disabled={
+                          blocks.length === 1 ||
+                          blocks.some((a) => a.type === "Formula")
+                        }
+                        onClick={() =>
+                          edit(blocks.filter((k) => k.id !== b.id))
+                        }
+                      >
+                        <Trash2 aria-hidden="true" />
+                      </button>
+                    </WarmTooltip>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-label={"Remove field " + (i + 1)}
+                      className="ghost"
+                      disabled={
+                        blocks.length === 1 ||
+                        blocks.some((a) => a.type === "Formula")
+                      }
+                      onClick={() => edit(blocks.filter((k) => k.id !== b.id))}
+                    >
+                      <Trash2 aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+                {fieldStyles.some((k) => controlTypes[k] === b.props.kind) && (
+                  <label>
+                    Control
+                    <select
+                      aria-label={"Control " + (i + 1)}
+                      value={b.props.control || ""}
+                      onChange={(e) => {
+                        const control = e.target
+                          .value as keyof typeof controlTypes;
+                        changeField(i, { control: control || undefined });
+                      }}
+                    >
+                      <option value="">Standard</option>
+                      {fieldStyles
+                        .filter((k) => controlTypes[k] === b.props.kind)
+                        .map((k) => (
+                          <option key={k}>{k}</option>
+                        ))}
+                    </select>
+                  </label>
+                )}
+                {(b.props.kind === "choice" ||
+                  b.props.control === "GhostComplete" ||
+                  b.props.control === "MentionDeck") && (
+                  <label>
+                    Options, separated by |
+                    <input
+                      defaultValue={b.props.options}
+                      onBlur={(e) => {
+                        if (
+                          b.props.kind !== "choice" ||
+                          e.target.value.split("|").filter(Boolean).length >= 2
+                        ) {
+                          changeField(i, { options: e.target.value });
+                        } else setError("Include at least two choices.");
+                      }}
+                    />
+                  </label>
+                )}
+                {blocks
+                  .slice(0, i)
+                  .some(
+                    (o) =>
+                      o.type === "Field" &&
+                      ["choice", "checkbox"].includes(o.props.kind),
+                  ) && (
+                  <label>
+                    Display rule
+                    <select
+                      value={b.props.condition || ""}
+                      onChange={(e) => {
+                        const condition = e.target.value;
+                        const updated = structuredClone(blocks),
+                          changed = updated[i];
+                        if (changed.type !== "Field") return;
+                        if (condition) changed.props.condition = condition;
+                        else delete changed.props.condition;
+                        edit(updated);
+                      }}
+                    >
+                      <option value="">Always show</option>
+                      {b.props.condition?.includes("|") && (
+                        <option value={b.props.condition}>
+                          {b.props.condition}
+                        </option>
+                      )}
+                      {blocks.slice(0, i).map(
+                        (o) =>
+                          o.type === "Field" &&
+                          ["choice", "checkbox"].includes(o.props.kind) &&
+                          (o.props.kind === "choice"
+                            ? o.props.options.split("|")
+                            : ["Yes"]
+                          ).map((value, n) => (
+                            <option key={o.id + n} value={o.id + "=" + value}>
+                              {o.props.label} = {value}
+                            </option>
+                          )),
+                      )}
+                    </select>
+                  </label>
+                )}
+                <label className="row">
+                  <input
+                    type="checkbox"
+                    checked={b.props.required}
+                    onChange={(e) => {
+                      changeField(i, { required: e.target.checked });
+                    }}
+                  />
+                  Required
+                </label>
+              </div>
+            ) : (
+              <p key={b.id}>
+                {b.type === "TextBlock" ? b.props.text : b.props.expression}
+              </p>
+            ),
+          )}
+          <button
+            type="button"
+            className="self-start"
+            disabled={blocks.length >= 40}
+            onClick={() =>
+              edit([...blocks, field("f" + uid().slice(0, 8), "New question")])
+            }
+          >
+            <Plus aria-hidden="true" />
+            Add field
+          </button>
+        </>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="status-chip" data-tone="muted">
+              24 h link · local server · responses stay private
+            </span>
+            {token && d.released !== code && (
+              <span className="status-chip" data-tone="warn">
+                Unpublished edits
+              </span>
+            )}
+          </div>
+          <label>
+            Capacity · 0 for unlimited, excess responses go to a waitlist
+            <input
+              type="number"
+              min={0}
+              max={5000}
+              value={Number(d.capacity || 0)}
+              onChange={(e) => patch({ capacity: Number(e.target.value) })}
+            />
+          </label>
+          <button
+            type="button"
+            disabled={busy}
+            className="primary self-start"
+            onClick={() => release("release")}
+          >
+            {bitsEnabled && busy && (
+              <StatusMark status="running" size={14} color="var(--bg)" />
+            )}
+            {token ? "Replace link" : "Create form link"}
+          </button>
+          {token && (
+            <div className="flex flex-col gap-3 rounded-xl border border-[var(--line)] bg-[var(--base)] p-3">
+              <div className="row between wrap gap-2">
+                <a
+                  href={url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 text-[13px] font-medium"
+                >
+                  Open guest form
+                  <ExternalLink size={13} aria-hidden="true" />
+                </a>
+                <button
+                  type="button"
+                  className="ghost"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(url);
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 1800);
+                    } catch {
+                      setError("Copy unavailable. Select the link below.");
+                    }
+                  }}
+                >
+                  {copied ? (
+                    <Check size={14} aria-hidden="true" />
+                  ) : (
+                    <Copy size={14} aria-hidden="true" />
+                  )}
+                  {copied ? "Copied" : "Copy link"}
+                </button>
+              </div>
+              <input aria-label="Form link" readOnly value={url} />
+              <label>
+                Embed
+                <textarea
+                  readOnly
+                  value={
+                    '<iframe title="Response form" src="' +
+                    url +
+                    '" width="100%" height="620"></iframe>'
+                  }
+                />
+              </label>
+              <button
+                type="button"
+                className="danger self-start"
+                disabled={busy}
+                onClick={() => release("revoke")}
+              >
+                Revoke link
+              </button>
+            </div>
+          )}
+        </>
+      )}
+      {error && (
+        <div
+          role="alert"
+          aria-live="polite"
+          className="flex items-center gap-2 rounded-lg border border-[var(--bad)]/40 bg-[var(--base)] px-3 py-2 text-[13px] font-medium"
+          style={{ color: "var(--bad)" }}
+        >
+          <AlertCircle size={15} aria-hidden="true" />
+          <span>{error}</span>
+        </div>
+      )}
+    </div>
+  );
+}
