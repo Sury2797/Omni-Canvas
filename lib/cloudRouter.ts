@@ -51,6 +51,7 @@ export function routeStream(
   signal: AbortSignal,
   send = fetch,
   validate?: (output:string)=>void,
+  budget?: { tokens:number; shortFirst:boolean },
 ) {
   const abort = new AbortController();
   const all = AbortSignal.any([
@@ -73,7 +74,7 @@ export function routeStream(
         try {
           for (const route of routes) {
             all.throwIfAborted();
-            const id = route.name + "/" + route.model;
+            const id = (budget ? "guest/" : "") + route.name + "/" + route.model;
             if ((cooldown.get(id) || 0) > Date.now()) continue;
             const attempt = new AbortController();
             const timeout = setTimeout(() => attempt.abort(), 50000);
@@ -91,7 +92,7 @@ export function routeStream(
                 body: JSON.stringify({
                   model: route.model,
                   stream: true,
-                  max_tokens: 3000,
+                  max_tokens: budget?.shortFirst && routes.length>1 && route===routes[0] ? 64 : budget?.tokens ?? 3000,
                   temperature: 0.15,
                   messages: draft
                     ? [

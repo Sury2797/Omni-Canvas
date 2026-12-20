@@ -76,7 +76,7 @@ export default function Access({ children }: { children: ReactNode }) {
         <button className="gate-login" disabled={busy}>{busy?"Connecting…":"Sign in"} <span aria-hidden="true">→</span></button>
         <div className="gate-or">or</div>
         <button type="button" className="gate-guest" disabled={busy} onClick={()=>{guest.active=true;setReady(true)}}>Continue With Guest</button>
-        <small>Guest work stays in this browser. Sign in for AI and cloud sync.</small>
+        <small>Guest work stays in this browser. Up to 6 AI requests per day per network, subject to shared limits. Prompts and selected layouts go to Gemini or Groq.</small>
       </form>
     </section>
   </main>

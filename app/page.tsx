@@ -306,7 +306,7 @@ function Btn({
 import { guest } from "../lib/guest";
 const hosted=process.env.NEXT_PUBLIC_OMNI_HOSTED==="yes"
 const Access=dynamic(()=>import("../components/Access"),{ssr:false})
-async function authHeaders(){return hosted?(await import("../lib/host")).headers():{}}
+async function authHeaders():Promise<Record<string,string>>{return guest.active?{"X-Omni-Guest":"1"}:hosted?(await import("../lib/host")).headers():{}}
 export default function Page(){return hosted?<Access><Workspace/></Access>:<Workspace/>}
 function Workspace() {
   const hosted=process.env.NEXT_PUBLIC_OMNI_HOSTED==="yes" && !guest.active;
@@ -456,6 +456,7 @@ function Workspace() {
     loadProject()
       .then((p) => {
         if (open) {
+          if (guest.active && !["Auto cloud","Gemini","Groq"].includes(p.model)) p={...p,model:"Auto cloud"};
           live.current = p;
           setProject(p);
           setSave(hosted?"Saved to cloud":"Saved locally");
@@ -578,9 +579,9 @@ function Workspace() {
       data = { ...data, board: { ...data.board, mode: "kanban" } };
     const item = makeItem(t, kind, data, link, title);
     const { w, h } = viewport();
-    item.h = Math.min(item.h, Math.max(240, h - 24));
+    if(t.items.length || w<=720 || innerHeight<=500) item.h = Math.min(item.h, Math.max(240, h - 24));
     const z = clamp(Math.min(1, (w - 20) / item.w, (h - 20) / item.h), 0.15, 1);
-    setFitItem(!t.items.length && z < 0.9 ? item.id : "");
+    setFitItem(!t.items.length && (z<0.9 || (innerWidth>720 && innerHeight>500)) ? item.id : "");
     changeTab(
       (a) => ({
         ...a,
@@ -616,6 +617,12 @@ function Workspace() {
       return;
     }
     const items = t.items;
+    if (items.length===1 && w>720 && h>=180 && innerHeight>500) {
+      const i=items[0];
+      const ow=Math.min(i.w,w-24), oh=Math.min(i.h,h-24);
+      edit({z:1,x:Math.round((w-ow)/2-i.x),y:Math.round((h-oh)/2-i.y)},false);
+      return;
+    }
     if (!items.length) {
       edit({ x: 0, y: 0, z: 1 }, false);
       return;
@@ -690,7 +697,6 @@ function Workspace() {
   }
   async function discover() {
     showMenu("model");
-    if(guest.active){setModelInfo("Sign in to use AI models.");return}
     setModelInfo("Checking models…");
     try {
       const r = await (await fetch("/api/generate",{headers:await authHeaders()})).json();
@@ -742,7 +748,6 @@ function Workspace() {
   const [draftTarget, setDraftTarget] = useState<string>();
   const [draftMode, setDraftMode] = useState("");
   async function generate(text: string, p: Project, t: Tab, item?: Item) {
-    if(guest.active){notify("Sign in to generate with AI. Guest work is saved in this browser.");return}
     pending.current?.abort();
     const ctrl = new AbortController();
     pending.current = ctrl;
@@ -789,6 +794,11 @@ function Workspace() {
         body: JSON.stringify({ text, base, model: p.model }),
         signal: ctrl.signal,
       });
+      if(guest.active && res.status===429){
+        const seconds=Number(res.headers.get("Retry-After"))||60;
+        throw Error("Guest limit reached. Try again in "+(seconds<60?seconds+" seconds":Math.ceil(seconds/60)+" minutes")+".");
+      }
+      if(guest.active && res.status===413)throw Error("Guest limit is 1,200 prompt characters and 8,000 layout characters.");
       let serving=p.model;
       const result = await collect(res, ctrl.signal, (partial) => {
         if (ctrl.signal.aborted || pending.current !== ctrl) return;
@@ -1492,6 +1502,7 @@ function Workspace() {
         tabs: p.tabs.map((t) => (t.id === old.id ? { ...t, ...data } : t)),
       };
     if (finish) {
+      if(dx || dy)setFitItem("");
       drag.current = null;
       commit(next, !!(id && (dx || dy)), undefined, d.project);
     } else setProject(next);
@@ -1565,6 +1576,24 @@ function Workspace() {
         ?.querySelector<HTMLButtonElement>(".confirm-row .ghost")
         ?.focus();
   }, [confirmRemoveItem]);
+  // Measure the actual remaining canvas after the welcome composer docks.
+  useEffect(()=>{
+    const el=plane.current;
+    if(!el || !fitItem)return;
+    const resize=new ResizeObserver(()=>{
+      const p=live.current;
+      if(!p || drag.current || innerHeight<=500 || el.clientWidth<=720 ||
+        el.clientHeight<180 || document.documentElement.style.getPropertyValue("--air-height"))return;
+      const t=active(p), i=t.items[0];
+      if(t.items.length!==1 || i.id!==fitItem || el.closest(".present,.focused"))return;
+      const w=Math.min(i.w,el.clientWidth-24),h=Math.min(i.h,el.clientHeight-24);
+      const x=Math.round((el.clientWidth-w)/2-i.x),y=Math.round((el.clientHeight-h)/2-i.y);
+      if(t.x!==x || t.y!==y || t.z!==1)
+        edit({x,y,z:1},false);
+    });
+    resize.observe(el);
+    return ()=>resize.disconnect();
+  },[fitItem,project?.active]);
   if (!project)
     return (
       <main className="boot">

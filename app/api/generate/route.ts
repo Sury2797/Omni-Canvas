@@ -1,3 +1,7 @@
+import { guestRequest, reserveGuest } from "../../../lib/guestQuota";
+function testerRoutes() {
+  return providers().filter(r=>r.name==="Gemini" || r.name==="Groq");
+}
 import { authorize, hosted, limited } from "../../../lib/access";
 import { providers, routeStream } from "../../../lib/cloudRouter";
 import { z } from "zod";
@@ -18,8 +22,9 @@ async function models() {
 }
 const auto = "Auto cloud";
 export async function GET(req: Request) {
-  if (!(await authorize(req))) return new Response(null, { status: 403 });
-  const names = providers().map((r) => r.name);
+  const guest = hosted && guestRequest(req);
+  if (!guest && !(await authorize(req))) return new Response(null, { status: 403 });
+  const names = (guest ? testerRoutes() : providers()).map((r) => r.name);
   const local = hosted ? [] : await models().catch(() => []);
   return Response.json(
     {
@@ -38,12 +43,15 @@ export async function GET(req: Request) {
 }
 export async function POST(req: Request) {
   try {
+    const guest = hosted && guestRequest(req);
     if (
-      !(await authorize(req)) ||
+      (!guest && !(await authorize(req))) ||
       !req.headers.get("content-type")?.startsWith("application/json")
     )
       return new Response(null, { status: 403 });
-    if (limited()) return new Response(null, { status: 429 });
+    if (!guest && limited()) return new Response(null, { status: 429 });
+    if (guest && (!req.headers.has("content-length") || Number(req.headers.get("content-length"))>32000))
+      return new Response(null,{status:413});
     const { model, text, base } = z
       .object({
         model: z.string(),
@@ -52,11 +60,18 @@ export async function POST(req: Request) {
       })
       .strict()
       .parse(await req.json());
-    const routes = providers().filter(
+    if(guest && (text.length>1200 || base.length>8000)) return new Response(null,{status:413});
+    const routes = (guest ? testerRoutes() : providers()).filter(
       (r) => model === auto || model === r.name,
     );
+    if (guest) {
+      if(!routes.length) return new Response(null,{status:403});
+      const retry = reserveGuest(req);
+      if(retry) return new Response(null,{status:429,headers:{"Retry-After":String(retry)}});
+    }
     if (routes.length)
-      return routeStream(routes, prompt(text, base), req.signal, fetch, code => { mergeProgram(base,code,0,0) });
+      return routeStream(routes, prompt(text, base), req.signal, fetch, code => { mergeProgram(base,code,0,0) },
+        guest ? {tokens:1500, shortFirst: model===auto && req.headers.get("x-omni-first-budget")==="64"} : undefined);
     if (hosted) throw Error();
     if (!(await models()).includes(model) || /:cloud$|-cloud$/i.test(model))
       throw Error();
