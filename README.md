@@ -10,6 +10,12 @@ Describe a tool in your own words, use it on the canvas, then select it to ask f
 
 [Try the hosted app](https://omnicanvas-air.onrender.com/) · [Local setup](#run) · [Publish changes](#publish-changes) · [Hosting guide](HOSTING.md) · [Tests](#verify) · [Extension API](#air-extensions)
 
+## Product demo
+
+[![OmniCanvas demo cover showing the running calculator and museum label composer. Powered by OpenUI.](docs/media/omnicanvas-demo-cover.jpg)](docs/media/omnicanvas-demo.mp4?raw=true)
+
+[Watch the 60-second demo (MP4)](docs/media/omnicanvas-demo.mp4?raw=true). See a generated calculator keep its inputs through a follow-up edit, a CSV inventory become a draft order, and a museum label update as you type.
+
 ## First canvas
 
 1. Open the app and choose **Continue With Guest**. Check the model picker for **Auto cloud**. Use non-sensitive prompts.
