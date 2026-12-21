@@ -103,6 +103,17 @@ If a release breaks the site, use the previous successful deploy in Render for i
 | `lib/workspace.ts` | Browser persistence and pending edit recovery |
 | `tests/` | Unit, browser and opt-in live checks |
 
+## From a question to a working table
+
+1. Choose a source from **+** in an empty composer, or try `Find links and papers about urban gardening`. Both searches share one canvas. You can also ask for different topics in one command.
+2. Select **Search** under the source you want to contact. For a single-topic search, try `Add videos on the same topic`. More complex requests can use the selected model to compose a custom OpenUI sheet.
+3. Select results by number. **Save to table** keeps a dated snapshot with links and editable notes. Without a selection the table includes all displayed results. A later refresh leaves the saved table alone.
+4. To ask the model about the evidence, type a question into the composer without submitting it. Choose **Use in prompt** on selected results. Review the titles and excerpts, then send. Only the draft goes to the model. A link alone gives the model no access to the article.
+
+Paste a YouTube video URL and press **Play video** to load the embedded player. Use **Watch on YouTube** if embedding is restricted. Paste another public HTTPS address to open the page reader. Use **Read pages** to fetch HTML directly from the browser. If cross-site access or redirects prevent a read, import a saved HTML copy.
+
+Auto cloud switches to another available free route if the first stays silent for 15 seconds. A stream that starts producing text keeps its original completion window. Personal keys stay on the chosen provider.
+
 ## Public lookups
 
 Try `Find videos about space` or `What's the weather in London?`. Review the editable terms, then press **Search**. No AI key is needed for these commands.
@@ -111,7 +122,7 @@ Try `Find videos about space` or `What's the weather in London?`. Review the edi
 | --- | --- |
 | `/videos space` | Internet Archive movies with source links and click-to-load players |
 | `/youtube jazz piano` | A YouTube search link. Results open on YouTube |
-| `/links Saturn` | Wikipedia titles and article links |
+| `/links Saturn` | Ranked Wikipedia results with available excerpts and article links |
 | `/papers solar cells` | Crossref publications and DOI links |
 | `/github charts` | Public repositories, descriptions and star counts |
 | `/weather Lisbon` | Current temperature, humidity and wind from [Open-Meteo](https://open-meteo.com/). Check the matched city |
@@ -119,7 +130,7 @@ Try `Find videos about space` or `What's the weather in London?`. Review the edi
 
 OpenUI can combine up to four `Lookup(label, source, query)` blocks with other controls. Each search sends the visible terms directly from your browser to the named source. The model never receives search results automatically. Search terms in a generated layout are part of the saved canvas. Temporary edits, results and refresh preferences reset on reload. **Refresh every 5 min** runs while the component is mounted and the page is visible. Stop cancels the current read and disables scheduled refresh. A failed refresh keeps the previous result and its time. Provider limits, browser policies and media restrictions can affect availability. These commands do not crawl arbitrary sites or transcribe videos.
 
-Run `node tests/public-lookup.mjs` against a hosted-mode preview on port 3262 with Chrome and network access.
+Run `node tests/context-browser.mjs` and `node tests/public-lookup.mjs` against a hosted-mode preview on port 3262 with Chrome and network access.
 
 ## Run
 

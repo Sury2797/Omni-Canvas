@@ -74,7 +74,15 @@ export default function Pages({ item, patch, add }: Host) {
         next.push(result);
         patch({ snapshots: [...next] });
       } catch (e) {
-        failures.push(label + " · " + (e as Error).message);
+        failures.push(
+          label +
+            " · " +
+            (e instanceof TypeError
+              ? "The browser could not read this page. It may block cross-site access or redirect. Save the page as HTML and use Import HTML."
+              : e instanceof Error && e.name === "TimeoutError"
+                ? "Timed out. Retry or import a saved copy."
+                : (e as Error).message),
+        );
       }
     }
     setProgress({ current: 0, total: 0 });
@@ -130,8 +138,8 @@ export default function Pages({ item, patch, add }: Host) {
         />
 
         <small style={{ color: "var(--muted)", margin: 0 }}>
-          Scripts stay off. Addresses load directly without cookies (up to 20,
-          1 MB each). Pages needing sign-in require an exported HTML file.
+          Scripts stay off. Addresses load directly without cookies (up to 20, 1
+          MB each). Pages needing sign-in require an exported HTML file.
         </small>
 
         <div className="row wrap" style={{ gap: 8 }}>

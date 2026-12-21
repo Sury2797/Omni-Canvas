@@ -108,7 +108,14 @@ import {
 } from "../lib/workspace";
 import Tools, { Answer } from "../components/Tools";
 import dynamic from "next/dynamic";
-import { lookupCommand } from "../lib/lookup";
+import {
+  sources as publicSources,
+  lookupCommands,
+  lookupQuestion,
+  relatedLookup,
+} from "../lib/lookup";
+import { sourceMarker } from "../lib/local";
+import { youtubeId } from "../lib/roomMedia";
 import { designedField, designProgram, requestedEffect } from "../lib/program";
 import {
   previewProgram,
@@ -1459,19 +1466,119 @@ function Workspace() {
       t = active(p),
       s = selected(t),
       n = calculate(text);
-    const lookup = !t.clarification && lookupCommand(text);
-    if (lookup) {
-      const { label } = lookup;
+    if (
+      !t.clarification &&
+      text.includes(sourceMarker) &&
+      p.model !== "Local" &&
+      !["restricted", "cancel"].includes(route(text, false))
+    ) {
+      void generate(text, p, t);
+      return;
+    }
+    const question = lookupQuestion(t.clarification?.request ?? text);
+    const answering =
+      t.clarification &&
+      question &&
+      t.clarification.question === question.question;
+    const cancelled = route(text, false) === "cancel";
+    if (
+      !t.clarification &&
+      s?.kind === "generated" &&
+      t.selected.length === 1 &&
+      s.data.code &&
+      !s.data.original &&
+      /^(?:also |now )?(?:add|include|show|find) /i.test(text)
+    ) {
+      const blocks = readProgram(String(s.data.code));
+      const searches = blocks.filter((b) => b.type === "Lookup");
+      const next = relatedLookup(
+        text,
+        searches.map((b) => b.props),
+      );
+      if (next && blocks.length === searches.length && searches.length < 4) {
+        let index = blocks.length + 1;
+        while (blocks.some((b) => b.id === "search" + index)) index++;
+        const code = encode([
+          ...blocks,
+          { id: "search" + index, type: "Lookup", props: next },
+        ]);
+        const title =
+          searches[0].props.query + " · " + (blocks.length + 1) + " sources";
+        patchItem(s.id, {
+          ...(s.title === s.data.autoTitle && { title }),
+          data: { ...s.data, code, autoTitle: title },
+        });
+        edit({ draft: "", answer: undefined }, false);
+        return;
+      }
+    }
+    if (question && !t.clarification) {
+      edit(
+        {
+          answer: question.question,
+          draft: "",
+          clarification: {
+            request: text,
+            question: question.question,
+            options: question.options,
+          },
+        },
+        false,
+      );
+      return;
+    }
+    const address = text.match(
+      /^(?:(?:please )?(?:read|browse|open|inspect|play|watch|show(?: me)?|fetch)(?: (?:this|the))?(?: (?:page|url|link|video|website))?\s+)?(https:\/\/[^\s]+)$/i,
+    )?.[1];
+    if (address && !t.clarification) {
+      const video = youtubeId(address);
+      if (!video) {
+        edit({ draft: "" }, false);
+        add("pages", { urls: address }, undefined, "Page reader", t.id);
+        return;
+      }
+    }
+    const lookups =
+      answering && !cancelled
+        ? lookupCommands("/" + question.source + " " + text)
+        : !t.clarification &&
+          lookupCommands(
+            address ? "/youtube https://youtu.be/" + youtubeId(address) : text,
+          );
+    if (lookups) {
+      const label =
+        lookups.length === 1
+          ? lookups[0].label
+          : lookups.length +
+            " sources · " +
+            [...new Set(lookups.map((x) => x.query))].join(" / ").slice(0, 75);
+      edit({ draft: "" }, false);
       add(
         "generated",
         {
-          code: encode([{ id: "lookup", type: "Lookup", props: lookup }]),
+          code: encode(
+            lookups.map((props, i) => ({
+              id: i ? "search" + (i + 1) : "lookup",
+              type: "Lookup",
+              props,
+            })),
+          ),
           autoTitle: label,
           values: {},
         },
         undefined,
         label,
         t.id,
+      );
+      return;
+    }
+    if (answering && !cancelled) {
+      edit(
+        {
+          answer: "Enter between 2 and 120 characters.",
+          clarification: t.clarification,
+        },
+        false,
       );
       return;
     }
@@ -2785,6 +2892,27 @@ function Workspace() {
                             item={i}
                             source={source}
                             answer={answer}
+                            compose={(context) => {
+                              const tab = active(live.current!);
+                              if (tab.clarification || pending.current)
+                                return "Finish the current request first.";
+                              const draft =
+                                tab.draft.trim() ||
+                                "Summarize the evidence and suggest a next step.";
+                              const next = draft + sourceMarker + context;
+                              if (next.length > (guest.active ? 1200 : 4000))
+                                return "Select fewer results or shorten the draft.";
+                              edit(
+                                {
+                                  draft: next,
+                                  answer: undefined,
+                                  selected: [],
+                                },
+                                false,
+                              );
+                              openPrompt();
+                              return "Review the draft before sending it to your model.";
+                            }}
                             patch={(delta, linked) => {
                               const id = linked ? i.source : i.id;
                               const current = live.current?.tabs
@@ -3115,6 +3243,24 @@ function Workspace() {
                     attach: true,
                     icon: <Paperclip aria-hidden="true" />,
                   },
+                  ...(!t.clarification && !t.draft.trim()
+                    ? Object.entries(publicSources).map(([key, name]) => ({
+                        key: "lookup:" + key,
+                        name,
+                        description: (
+                          {
+                            links: "Find articles",
+                            weather: "Check local weather",
+                            videos: "Find and play videos",
+                            youtube: "Play a link or search on YouTube",
+                            rates: "Look up exchange rates",
+                            papers: "Find research papers",
+                            github: "Search repositories",
+                          } as Record<string, string>
+                        )[key],
+                        icon: <Search aria-hidden="true" />,
+                      }))
+                    : []),
                   ...t.items.map((i) => {
                     return {
                       key: i.id,
@@ -3127,6 +3273,10 @@ function Workspace() {
                   }),
                 ]}
                 onPick={(key, rest) => {
+                  if (key.startsWith("lookup:")) {
+                    command("/" + key.slice(7));
+                    return;
+                  }
                   const target = t.items.find((i) => i.id === key);
                   if (target) {
                     const { w, h } = viewport();

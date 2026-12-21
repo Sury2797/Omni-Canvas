@@ -103,3 +103,29 @@ test("loopback discovery accepts normalized URL but rejects cross-origin and ext
   assert.equal(await check("127.0.0.1:3211", "https://example.org"), false);
   assert.equal(await check("example.org"), false);
 });
+
+test("silent automatic provider yields to a free fallback after 15 seconds", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const signal = new AbortController().signal;
+  let calls = 0;
+  const stream = routeStream(
+    routes.slice(1),
+    messages,
+    signal,
+    async (_, init) => {
+      if (++calls === 1)
+        return new Promise<Response>((_, reject) =>
+          init?.signal?.addEventListener("abort", () =>
+            reject(Error("silent")),
+          ),
+        );
+      return new Response(event("complete", true));
+    },
+  );
+  t.mock.timers.tick(14999);
+  assert.equal(calls, 1);
+  t.mock.timers.tick(1);
+  const result = await collect(stream, signal, () => {});
+  assert.equal(calls, 2);
+  assert.equal(result.code, "complete");
+});

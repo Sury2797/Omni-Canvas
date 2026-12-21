@@ -1,3 +1,12 @@
+export const sourceMarker = "\n\nSelected sources · ";
+export function requestIntent(text: string) {
+  const start = text.indexOf(sourceMarker);
+  if (start < 0) return text;
+  // A later clarification belongs to the user. Imported snippets are single lines.
+  const follow = text.indexOf("\nClarification requested: ", start);
+  return text.slice(0, start) + (follow < 0 ? "" : text.slice(follow));
+}
+
 export type Calculation = {
   value: number;
   expression: string;
@@ -131,6 +140,7 @@ export const wantsCalculator = (text: string) =>
 export function needsGoal(raw: string) {
   if (
     raw.includes("\nUser chose:") ||
+    raw.includes(sourceMarker) ||
     raw.includes("\nPrevious exchange for context only:")
   )
     return false;
@@ -314,7 +324,7 @@ export function shouldGenerate(raw: string, action: ReturnType<typeof route>) {
 }
 
 export function route(raw: string, prior: boolean) {
-  const text = raw
+  const text = requestIntent(raw)
     .split("\nPrevious exchange for context only:", 1)[0]
     .trim()
     .toLowerCase()

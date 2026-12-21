@@ -44,7 +44,7 @@
   text-underline-offset: 0.18em;
   font-weight: 550;
 }
-.hit iframe {
+.lookup iframe {
   width: 100%;
   min-width: 0;
   border: none;
@@ -53,4 +53,61 @@
 .lookup button {
   min-height: 2.5rem;
   padding-inline: 0.85rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+}
+.caption strong {
+  display: block;
+  color: var(--ink);
+  font-size: 1rem;
+  margin-bottom: 0.35rem;
+}
+.caption {
+  font-weight: 500;
+  color: var(--muted);
+}
+.lookup a {
+  color: var(--ink);
+  text-underline-offset: 0.2em;
+}
+.lookup a svg {
+  display: inline;
+  vertical-align: middle;
+}
+.title {
+  display: flex;
+  gap: 0.7rem;
+  align-items: baseline;
+  max-width: 100%;
+}
+.title button {
+  align-self: start;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  min-height: 2rem;
+  width: 2rem;
+  padding: 0;
+  background: var(--soft);
+  color: var(--muted);
+}
+.title button[aria-pressed="true"] {
+  background: var(--action);
+  color: var(--on-action);
+}
+.lookup + .lookup {
+  border-top: 1px solid var(--line-strong);
+  margin-top: 0.6rem;
+  padding-top: 1rem;
+}
+.lookup .hit small {
+  max-width: 100%;
+}
+.lookup input[type="search"] {
+  color: var(--ink);
+  font-size: 1rem;
+}
+.lookup small[role="status"] {
+  white-space: normal;
 }

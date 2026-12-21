@@ -97,7 +97,14 @@ export function routeStream(
               continue;
             }
             const attempt = new AbortController();
+            // A silent Auto provider can yield to the next free route. Keep
+            // the full completion window once a provider begins writing.
             const timeout = setTimeout(() => attempt.abort(), 50000);
+            const firstToken =
+              !route.personal &&
+              queue.some((r) => !r.personal && r.name !== "Nebius")
+                ? setTimeout(() => attempt.abort(), 15000)
+                : undefined;
             let partial = "";
             try {
               const reason = repair;
@@ -181,6 +188,7 @@ export function routeStream(
               for (;;) {
                 const { value, done } = await reader.read();
                 all.throwIfAborted();
+                attempt.signal.throwIfAborted();
                 if (done) throw Error();
                 buffer += value;
                 if (buffer.length > 200000) throw Error();
@@ -251,6 +259,7 @@ export function routeStream(
                   if (content != null && typeof content !== "string")
                     throw Error();
                   if (content) {
+                    if (content.trim()) clearTimeout(firstToken);
                     partial += content;
                     if (partial.length > 20000) throw Error();
                     emit({ choices: [{ index: 0, delta: { content } }] });
@@ -265,6 +274,7 @@ export function routeStream(
             } catch {
               if (partial && partial.length <= 20000) draft = partial;
             } finally {
+              clearTimeout(firstToken);
               clearTimeout(timeout);
               attempt.abort();
             }

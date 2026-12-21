@@ -16,32 +16,106 @@ export type Hit = {
   detail?: string;
   player?: string;
 };
-export function lookupCommand(text: string): Lookup | undefined {
-  const direct = text.match(
-    /^\/(videos|links|weather|github|papers|rates|youtube)\s+(.+)$/i,
+const prefix =
+  /^(?:(?:can|could|would) you )?(?:please )?(?:(?:find|show(?: me)?|fetch|get|search(?: for)?|look up|what(?:'s| is)) (?:the )?)?(?:current |live )?/i;
+const subject =
+  /^(youtube videos?|videos?|links|weather|github (?:repositories|repos)|(?:research )?papers|exchange rates)(?:\s+(?:(?:on|about|for|in|near|of)\s+)?(.+))?$/i;
+type Source = Lookup["source"];
+function parse(text: string) {
+  const slash = text.match(
+    /^\/(videos|links|weather|github|papers|rates|youtube)(?:\s+(.+))?$/i,
   );
-  const request = text.match(
-    /^(?:(?:please )?(?:find|show(?: me)?|fetch|get|search(?: for)?|look up|what(?:'s| is)) (?:the )?)?(?:current |live )?(youtube videos?|videos?|links|weather|github (?:repositories|repos)|papers|exchange rates) (?:on |about |for |in |near |of )?(.+?)\??$/i,
-  );
-  const match = direct || request;
+  const match =
+    slash ||
+    text
+      .replace(prefix, "")
+      .replace(/[?!]+$/, "")
+      .match(subject);
   if (!match) return;
-  const name = match[1].toLowerCase().split(" ")[0];
+  const name = match[1].toLowerCase().split(" ").at(0);
   const source = (
-    name === "video" ? "videos" : name === "exchange" ? "rates" : name
-  ) as Lookup["source"];
-  const query = match[2].trim();
-  if (
-    query.length < 2 ||
-    query.length > 120 ||
-    (!direct &&
-      (/\b(?:and (?:add|build|show|create)|dashboard|widget|panel|tracker|player|comparison)\b/i.test(
-        query,
-      ) ||
-        /https?:/i.test(query)))
-  )
-    return;
+    name === "video"
+      ? "videos"
+      : name === "research"
+        ? "papers"
+        : name === "exchange"
+          ? "rates"
+          : name
+  ) as Source;
+  return { source, query: match[2]?.trim() || "", direct: !!slash };
+}
+
+export function lookupQuestion(text: string) {
+  const part = parse(text);
+  if (!part || part.query) return;
+  const source = part.source;
+  return {
+    source,
+    question:
+      source === "weather"
+        ? "Which city should I check?"
+        : source === "rates"
+          ? "Which three-letter currency code should I use as the base?"
+          : "What should I search for on " + sources[source] + "?",
+    options: source === "rates" ? ["USD", "EUR", "GBP", "INR"] : [],
+  };
+}
+
+function lookup(source: Source, query: string): Lookup {
   return { source, query, label: sources[source] + " · " + query.slice(0, 80) };
 }
+
+export function lookupCommands(text: string): Lookup[] | undefined {
+  // Split only when the next phrase explicitly names a second source.
+  const parts = text.startsWith("/")
+    ? [text]
+    : text.split(
+        /\s+(?:and|&|plus)\s+(?=(?:(?:find|show(?: me)?|fetch|get) )?(?:youtube videos?|videos?|links|weather|github (?:repositories|repos)|(?:research )?papers|exchange rates)\b)/i,
+      );
+  if (parts.length > 4) return;
+  const requests = parts.map(parse);
+  const shared = requests.at(-1)?.query;
+  const out: Lookup[] = [];
+  for (const part of requests) {
+    if (!part) return;
+    const query = part.query || shared;
+    if (
+      !query ||
+      query.length < 2 ||
+      query.length > 120 ||
+      (!part.direct &&
+        (/\b(?:and (?:add|build|show|create|make|compare|summarize|plot|write|explain|include|turn|give)|dashboard|widget|panel|tracker|player|comparison|chart|spreadsheet|checklist|table|editable|form|with notes|today|tomorrow|forecast|this week)\b|https?:/i.test(
+          query,
+        ) ||
+          (part.source === "rates" && !/^[a-z]{3}$/i.test(query))))
+    )
+      return;
+    out.push(lookup(part.source, query));
+  }
+  return out;
+}
+export function lookupCommand(text: string) {
+  const requests = lookupCommands(text);
+  return requests?.length === 1 ? requests[0] : undefined;
+}
+export function relatedLookup(text: string, current: Lookup[]) {
+  const follow = text.match(
+    /^(?:also |now )?(?:add|include|show|find)\s+(.+?)(?: (?:too|as well|on the same topic|for (?:that|this|the same topic)))?[.!?]*$/i,
+  );
+  if (!follow || !current.length) return;
+  const next = parse(follow[1]);
+  if (!next || next.query || current.some((x) => x.source === next.source))
+    return;
+  const topics = new Set(current.map((x) => x.query));
+  if (
+    topics.size !== 1 ||
+    next.source === "rates" ||
+    current.some((x) => x.source === "rates")
+  )
+    return;
+  return lookup(next.source, current[0].query);
+}
+
 const str = z.string();
 const number = z.number();
 export async function lookupPublic(
@@ -56,6 +130,7 @@ export async function lookupPublic(
       credentials: "omit",
       referrerPolicy: "no-referrer",
       cache: "no-store",
+      redirect: "error",
     });
     if (!response.ok) throw Error(String(response.status));
     return response.json() as Promise<unknown>;
@@ -93,18 +168,33 @@ export async function lookupPublic(
     }
     case "links": {
       const data = await read(
-        "https://en.wikipedia.org/w/api.php?action=opensearch&format=json&origin=*&limit=8&search=" +
+        "https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&generator=search&gsrlimit=8&prop=extracts&exintro=1&explaintext=1&exchars=240&exlimit=8&gsrsearch=" +
           q,
       );
-      const [, titles] = z
-        .tuple([str, z.array(str), z.unknown(), z.unknown()])
+      const { query: response } = z
+        .object({
+          query: z
+            .object({
+              pages: z.array(
+                z.object({
+                  title: str,
+                  index: number,
+                  extract: str.optional(),
+                }),
+              ),
+            })
+            .optional(),
+        })
         .parse(data);
-      return titles.map((title) => ({
-        title,
-        url:
-          "https://en.wikipedia.org/wiki/" +
-          encodeURIComponent(title.replaceAll(" ", "_")),
-      }));
+      return (response?.pages ?? [])
+        .sort((a, b) => a.index - b.index)
+        .map(({ title, extract }) => ({
+          title,
+          detail: extract?.trim().slice(0, 260),
+          url:
+            "https://en.wikipedia.org/wiki/" +
+            encodeURIComponent(title.replaceAll(" ", "_")),
+        }));
     }
     case "papers": {
       const data = await read(
@@ -227,12 +317,13 @@ export async function lookupPublic(
         url: "https://frankfurter.dev/",
       }));
     }
-    case "youtube":
+    case "youtube": {
       return [
         {
           title: "Search YouTube for " + query,
           url: "https://www.youtube.com/results?search_query=" + q,
         },
       ];
+    }
   }
 }

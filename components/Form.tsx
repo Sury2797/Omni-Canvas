@@ -67,7 +67,12 @@ type RecordEntry = {
   fields: { label: string; value: string }[];
 };
 type History = { entries: RecordEntry[]; save: (rows: RecordEntry[]) => void };
+type SearchActions = {
+  saveRows: (rows: Record<string, string>[], title: string) => void;
+  compose?: Host["compose"];
+};
 type State = {
+  search?: SearchActions;
   numbers?: Record<string, number>;
   labels?: Record<string, string>;
   layout?: Record<string, string>;
@@ -297,7 +302,11 @@ const Lookup = defineComponent({
         {props.label} · {props.query}
       </strong>
     ) : (
-      <PublicLookup key={JSON.stringify(props)} {...props} />
+      <PublicLookup
+        key={JSON.stringify([props.source, props.query])}
+        {...props}
+        {...state.search}
+      />
     );
   },
 });
@@ -725,6 +734,7 @@ async function api(action: string, data: Data) {
 const message = (e: unknown) =>
   e instanceof Error ? e.message : "Unable to complete this action.";
 function FormView({
+  search,
   history,
   code,
   title,
@@ -734,6 +744,7 @@ function FormView({
   saved,
   saveStep,
 }: {
+  search?: SearchActions;
   history?: History;
   saved?: number;
   title?: string;
@@ -944,6 +955,7 @@ function FormView({
           <Bindings.Provider
             value={{
               ...numericState(visible, values),
+              search,
               history,
               validate: () => {
                 try {
@@ -1277,7 +1289,7 @@ function VisualEditor({
     </div>
   );
 }
-export default function Form({ item, patch, add, source }: Host) {
+export default function Form({ item, patch, add, source, compose }: Host) {
   const [mode, setMode] = useState("Preview"),
     [error, setError] = useState(""),
     [copied, setCopied] = useState(false),
@@ -1288,6 +1300,7 @@ export default function Form({ item, patch, add, source }: Host) {
     blocks = code ? readProgram(code) : [],
     values = (d.values || {}) as Values,
     token = String(d.token || "");
+  const onlyLookups = blocks.every((b) => b.type === "Lookup");
   const calculator = interactive(blocks) && !token;
   const canCollect =
     process.env.NEXT_PUBLIC_OMNI_HOSTED !== "yes" &&
@@ -1354,77 +1367,91 @@ export default function Form({ item, patch, add, source }: Host) {
     return <VisualEditor block={blocks[0]} edit={edit} />;
   return (
     <div className={"doc " + ui.editor}>
-      <div className={ui.modes}>
-        {!d.original && (
-          <div role="group" aria-label="Form view" className="editor-tabs">
-            {(canCollect
-              ? ["Preview", "Fields", "Share"]
-              : ["Preview", "Fields"]
-            ).map((m) => (
-              <button
-                type="button"
-                key={m}
-                className="ghost"
-                aria-pressed={mode === m}
-                onClick={() => {
+      {!onlyLookups && (
+        <div className={ui.modes}>
+          {!d.original && (
+            <div role="group" aria-label="Form view" className="editor-tabs">
+              {(canCollect
+                ? ["Preview", "Fields", "Share"]
+                : ["Preview", "Fields"]
+              ).map((m) => (
+                <button
+                  type="button"
+                  key={m}
+                  className="ghost"
+                  aria-pressed={mode === m}
+                  onClick={() => {
+                    setError("");
+                    setMode(m);
+                  }}
+                >
+                  {m === "Fields" ? (
+                    <TextCursorInput aria-hidden="true" />
+                  ) : m === "Share" ? (
+                    <Link2 aria-hidden="true" />
+                  ) : (
+                    <AirIcon name="eye" />
+                  )}
+                  {calculator && m === "Preview" ? "Use" : m}
+                </button>
+              ))}
+            </div>
+          )}
+          {typeof d.original === "string" ? (
+            <button
+              type="button"
+              className="primary"
+              onClick={() => {
+                try {
+                  download(
+                    "edited.json",
+                    rebuildJson(String(d.original), values),
+                  );
                   setError("");
-                  setMode(m);
-                }}
-              >
-                {m === "Fields" ? (
-                  <TextCursorInput aria-hidden="true" />
-                ) : m === "Share" ? (
-                  <Link2 aria-hidden="true" />
-                ) : (
-                  <AirIcon name="eye" />
-                )}
-                {calculator && m === "Preview" ? "Use" : m}
-              </button>
-            ))}
-          </div>
-        )}
-        {typeof d.original === "string" ? (
-          <button
-            type="button"
-            className="primary"
-            onClick={() => {
-              try {
-                download(
-                  "edited.json",
-                  rebuildJson(String(d.original), values),
-                );
-                setError("");
-              } catch (e) {
-                setError(message(e));
-              }
-            }}
-          >
-            <Download size={14} aria-hidden="true" />
-            Download JSON
-          </button>
-        ) : calculator ? (
-          <button
-            type="button"
-            className="ghost"
-            disabled={!Object.keys(values).length}
-            onClick={() => patch({ values: {} })}
-          >
-            Clear inputs
-          </button>
-        ) : canCollect ? (
-          <button
-            type="button"
-            className="ghost"
-            onClick={() => add("responses", {}, id)}
-          >
-            <ClipboardList aria-hidden="true" />
-            Responses
-          </button>
-        ) : null}
-      </div>
-      {mode === "Preview" || (mode === "Share" && !canCollect) ? (
+                } catch (e) {
+                  setError(message(e));
+                }
+              }}
+            >
+              <Download size={14} aria-hidden="true" />
+              Download JSON
+            </button>
+          ) : calculator ? (
+            <button
+              type="button"
+              className="ghost"
+              disabled={!Object.keys(values).length}
+              onClick={() => patch({ values: {} })}
+            >
+              Clear inputs
+            </button>
+          ) : canCollect ? (
+            <button
+              type="button"
+              className="ghost"
+              onClick={() => add("responses", {}, id)}
+            >
+              <ClipboardList aria-hidden="true" />
+              Responses
+            </button>
+          ) : null}
+        </div>
+      )}
+      {onlyLookups ||
+      mode === "Preview" ||
+      (mode === "Share" && !canCollect) ? (
         <FormView
           title={item.title}
+          search={{
+            compose,
+            saveRows: (rows, title) =>
+              add(
+                "table",
+                { board: makeBoard(rows, title, "table") },
+                id,
+                title,
+              ),
+          }}
           history={{
             entries: (d.entries as RecordEntry[]) || [],
             save: (entries) => patch({ entries }),

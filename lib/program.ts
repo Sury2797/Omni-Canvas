@@ -8,6 +8,7 @@ import {
   route,
   isCreation,
   needsGoal,
+  requestIntent,
 } from "./local";
 export const controlTypes = {
   BellToggle: "checkbox",
@@ -197,7 +198,7 @@ export const components = {
   Lookup: {
     props: lookupSchema,
     description:
-      'Lookup("label","source","public query") lets the user run a search. Choose videos for Internet Archive movies, links for Wikipedia, papers for Crossref, weather for a city, github for repositories, rates for a base currency code, youtube for a YouTube search link. Never include personal data or credentials.',
+      'Lookup("label","source","public query") lets the user run a search. Choose videos for Internet Archive movies, links for Wikipedia, papers for Crossref, weather for a city, github for repositories, rates for a base currency code, youtube for a YouTube search link or a user-provided YouTube video URL. Never guess video IDs. Never include personal data or credentials.',
   },
   Border: {
     props: borderSchema,
@@ -725,6 +726,9 @@ export function validateGeneration(
     throw Error(
       "The tool changed while this edit was running. Retry with the current version.",
     );
+  const intent = requestIntent(text);
+  const hasSources = text !== intent;
+  text = intent;
   const normalized = normalizeOutput(output);
   // Decorative effects have shorter labels. Keep unsolicited decoration
   // from converting long answers into broken or truncated headings.
@@ -747,7 +751,7 @@ export function validateGeneration(
   const terminal = code.match(
     /^root\s*=\s*Sheet\(\s*\[\s*(\w+)\s*\]\s*\)\s*\n\s*\1\s*=\s*(Ask|DataGrid|OpenTool)\((.*)\)$/,
   );
-  if (!base && needsGoal(text) && terminal?.[2] !== "Ask")
+  if (!base && !hasSources && needsGoal(text) && terminal?.[2] !== "Ask")
     throw Error(
       "Ask which outcome the user wants. Return only a Sheet with one Ask.",
     );

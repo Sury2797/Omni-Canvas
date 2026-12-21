@@ -56,6 +56,7 @@ export type Host = {
   patch: (d: Data, toSource?: boolean) => void;
   add: (k: Kind, d?: Data, link?: string, title?: string) => void;
   answer: (s: string) => void;
+  compose?: (context: string) => string;
 };
 const Context = createContext<Host | null>(null);
 const Inline = defineComponent({
@@ -111,8 +112,11 @@ export default function Tools(props: Host) {
   useLayoutEffect(() => {
     latest.current = props;
   });
-  const handlers = useMemo<Pick<Host, "add" | "answer" | "patch">>(
+  const handlers = useMemo<Pick<Host, "add" | "answer" | "patch" | "compose">>(
     () => ({
+      compose: (context) =>
+        latest.current.compose?.(context) ??
+        "Open the editor to use these results.",
       patch: (...args) => latest.current.patch(...args),
       add: (...args) => latest.current.add(...args),
       answer: (...args) => latest.current.answer(...args),
