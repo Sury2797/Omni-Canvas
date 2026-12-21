@@ -23,6 +23,12 @@
   margin-top: 0.4rem;
   min-width: 0;
 }
+.lookup input[type="search"]:read-only {
+  border-style: dashed;
+  background: var(--soft);
+  color: var(--ink);
+  cursor: text;
+}
 .row,
 .row label {
   display: flex;
