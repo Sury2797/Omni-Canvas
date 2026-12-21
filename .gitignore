@@ -1,5 +1,6 @@
 .data/
 .next/
+.next-local/
 node_modules/
 .env*
 !.env.example
