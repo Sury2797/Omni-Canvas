@@ -16,6 +16,20 @@ test(
       });
       const errors: string[] = [];
       page.on("pageerror", (err) => errors.push(err.message));
+      await page.route("**/api/generate", (route) => {
+        if (route.request().method() === "GET")
+          return route.fulfill({ json: { models: ["Auto cloud"] } });
+        assert.equal(route.request().postDataJSON().text, "Create a table");
+        const content =
+          'root = Sheet([grid])\ngrid = DataGrid("Applications","Title|Company|Date")';
+        return route.fulfill({
+          contentType: "text/event-stream",
+          body:
+            "data: " +
+            JSON.stringify({ choices: [{ delta: { content } }] }) +
+            "\n\ndata: [DONE]\n\n",
+        });
+      });
       await page.goto(process.env.BASE_URL || "http://127.0.0.1:3210", {
         waitUntil: "networkidle",
         timeout: 90000,
