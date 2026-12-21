@@ -40,7 +40,7 @@ try {
     });
   });
   await page.goto(url, { timeout: 90000 });
-  const guest = button("Continue With Guest");
+  const guest = button("Continue as guest");
   await guest.click();
   await button("Settings").click();
   const disclosure = page
