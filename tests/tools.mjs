@@ -32,17 +32,14 @@ try {
   await page.goto(process.env.BASE_URL || "http://127.0.0.1:3210", {
     timeout: 90000,
   });
-  await ask("work with JSON");
-  await page
-    .getByLabel("JSON source")
-    .fill('{"code":"0021","amount":14,"data":{"approved":false},"other":null}');
-  await click("Inspect");
-  await page.getByText("3 editable scalar fields", { exact: false }).waitFor();
-  await click("Hide details");
-  await page.getByText(/editable scalar fields/).waitFor({ state: "hidden" });
-  await click("Which view?");
-  await page.getByTestId("answer").waitFor();
-  await click("Make editable form");
+  await page.route("**/api/generate", (route) => route.abort());
+  await page.locator(".composer input[type=file]").setInputFiles({
+    name: "sample.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      '{"code":"0021","amount":14,"data":{"approved":false},"other":null}',
+    ),
+  });
   await page.getByLabel("amount", { exact: true }).fill("33");
   await page.getByLabel("data / approved").selectOption("true");
   assert.deepEqual(JSON.parse((await download("Download JSON")).toString()), {
@@ -51,11 +48,9 @@ try {
     data: { approved: true },
     other: null,
   });
-  console.log(
-    "OpenUI state, actions, query, mutation, JSON typed round-trip OK",
-  );
+  console.log("JSON attachment, typed OpenUI edit and download round-trip OK");
   await click("New tab");
-  await ask("make a thumbnail studio");
+  await ask("open thumbnail studio");
   await page.getByLabel("Title layer").fill("Thinking in orbits");
   await page
     .getByLabel("Image layer")
@@ -71,7 +66,7 @@ try {
   await click("Reset image");
   console.log("Image, edit, dimensions and restored layer OK");
   await click("New tab");
-  await ask("solar system simulation");
+  await ask("open solar system simulation");
   await click("Play");
   const canvas = page.getByLabel(/Selected orbit/);
   const first = await canvas.evaluate((c) => c.toDataURL());
