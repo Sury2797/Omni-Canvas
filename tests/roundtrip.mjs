@@ -1,4 +1,5 @@
 import { chromium } from "playwright";
+import { fixtureModel, selectFixture } from "./model-fixture.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 const browser = await chromium.launch({ channel: "chrome" });
@@ -19,17 +20,24 @@ const file = (name, content) => ({
   buffer: Buffer.from(content),
 });
 try {
+  const model = await fixtureModel(page);
   await page.goto(process.env.BASE_URL || "http://127.0.0.1:3210", {
     waitUntil: "networkidle",
     timeout: 90000,
   });
+  await selectFixture(page);
   await ask("What is this?");
   await page.getByText(/Select an item/).waitFor();
   await ask("Make a satisfaction survey");
-  const rating = page.getByLabel(/rate your experience/),
+  const rating = page.getByRole("combobox", { name: /rate your experience/ }),
     more = page.getByLabel(/improve/);
   await rating.focus();
-  await rating.press("End");
+  if (await rating.evaluate(el=>getComputedStyle(el).appearance==="base-select")) {
+    await rating.press("Space");
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+  } else await rating.press("End");
+  assert.equal(await rating.inputValue(),"Poor");
   await more.fill("First response");
   await rating.selectOption("Good");
   assert.equal(await more.count(), 0);
@@ -50,12 +58,17 @@ try {
   await tab();
   await ask("Create a college admission form");
   await click("Continue");
-  await page.locator('input[aria-invalid=true]:focus').waitFor();
-  assert.equal(await page.getByLabel(/Full name/).getAttribute("aria-invalid"), "true");
-  await page.getByLabel(/Full name/).fill("Student");
+  await page.locator("input[aria-invalid=true]:focus").waitFor();
+  assert.equal(
+    await page
+      .getByRole("textbox", { name: /Full name/ })
+      .getAttribute("aria-invalid"),
+    "true",
+  );
+  await page.getByRole("textbox", { name: /Full name/ }).fill("Student");
   await page.getByLabel("Email *").fill("student@example.com");
   await click("Continue");
-  await page.locator('[data-step]:focus').waitFor();
+  await page.locator("[data-step]:focus").waitFor();
   assert.equal(await page.getByText(/^Step 2 of /).count(), 1);
   await page.getByLabel("Program *").selectOption("Postgraduate");
   await page.getByLabel("Subject area *").fill("Design");
@@ -104,12 +117,18 @@ try {
   await click("Table 1 · 1");
   await page.getByRole("article", { name: "Table 1" }).waitFor();
   await tab();
+  model.output =
+    'root = Sheet([price,sub,months,cost])\nprice = Field("Purchase price","number",true,"")\nsub = Field("Monthly subscription","number",true,"")\nmonths = Field("Months","number",true,"")\ncost = Formula("Total cost","price + sub * months")';
   await ask("Calculate cost of ownership");
   await page.getByLabel("Purchase price").fill("400");
   await page.getByLabel("Monthly subscription").fill("25");
+  await page.getByLabel("Months").fill("12");
   await page.getByText("700", { exact: true }).waitFor();
   await page.getByLabel("Months").fill("2");
   await page.getByText("450", { exact: true }).waitFor();
+  model.output = "";
+  await click("Fixture");
+  await click("Local · on device");
   await tab();
   await ask("Make a note");
   await page
@@ -131,6 +150,7 @@ try {
   await page.locator(".workspace").waitFor();
   assert.equal(await page.locator(".compact").count(), 0);
   assert.deepEqual(errors, []);
+  assert.deepEqual(model.unexpected, []);
   console.log(
     "EML, HTML import, ownership cost, note to form, field conversion, payment draft and memory OK",
   );
