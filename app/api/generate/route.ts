@@ -31,7 +31,7 @@ async function models() {
 }
 const auto = "Auto cloud";
 export async function GET(req: Request) {
-  const guest = hosted && guestRequest(req);
+  const guest = hosted && (await guestRequest(req));
   if (!guest && !(await authorize(req)))
     return new Response(null, { status: 403 });
   const names = (guest ? testerRoutes() : providers()).map((r) => r.name);
@@ -56,7 +56,7 @@ export async function GET(req: Request) {
 }
 export async function POST(req: Request) {
   try {
-    const guest = hosted && guestRequest(req);
+    const guest = hosted && (await guestRequest(req));
     if (
       (!guest && !(await authorize(req))) ||
       !req.headers.get("content-type")?.startsWith("application/json")
