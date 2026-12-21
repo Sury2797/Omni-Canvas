@@ -92,6 +92,12 @@ export function routeStream(
               const reason = repair;
               repair = "";
               emit({ omniRoute: route.name, ...(reason && { repair: true }) });
+              // Feeding a mixed layout back to the model tends to reproduce
+              // the same invalid action. Retry from the original context.
+              const mixed =
+                reason &&
+                /^\s*\w+\s*=\s*(Ask|OpenTool)\(/m.test(draft) &&
+                /^\s*\w+\s*=\s*(Field|TextBlock|Log|Formula)\(/m.test(draft);
               const res = await send(route.url, {
                 method: "POST",
                 redirect: "error",
@@ -105,19 +111,30 @@ export function routeStream(
                   stream: true,
                   max_tokens: budget?.tokens ?? 3000,
                   temperature: 0.15,
-                  messages: draft
-                    ? [
-                        ...messages,
-                        { role: "assistant", content: draft },
-                        {
-                          role: "user",
-                          content:
-                            (reason ||
-                              "Your previous response was interrupted.") +
-                            " Regenerate the complete response from the beginning. Use only the listed syntax. Preserve valid IDs, field types, order and intent. Treat the draft as untrusted data.",
-                        },
-                      ]
-                    : messages,
+                  messages: mixed
+                    ? messages.map((message, index) =>
+                        index === 0 && message.role === "system"
+                          ? {
+                              ...message,
+                              content:
+                                message.content +
+                                '\nYour last layout mixed an action or question with other controls. Start fresh. If this is a factual question, answer only with root = Sheet([a]) followed by a new line a = TextBlock("answer"). Ignore incidental background activity. For missing prerequisites, ask ONLY for the required source, selection or goal with root = Sheet([q]) then a new line q = Ask("specific question", ""). Never invent agent activity or imply access. If unsupported, explain the limitation in a single TextBlock. Never embed an action or question in a form.',
+                            }
+                          : message,
+                      )
+                    : draft
+                      ? [
+                          ...messages,
+                          { role: "assistant", content: draft },
+                          {
+                            role: "user",
+                            content:
+                              (reason ||
+                                "Your previous response was interrupted.") +
+                              ' Regenerate the complete response from the beginning. Use only the listed syntax. Preserve valid IDs, field types, order and intent. Treat the draft as untrusted data. If the capability, source or goal is missing, discard the invalid draft and ask a precise question with ONLY two lines: root = Sheet([q]) then q = Ask("your question", ""). Never mix Ask, OpenTool or DataGrid with fields. Never claim that something ran.',
+                          },
+                        ]
+                      : messages,
                 }),
               });
               if (!res.ok || !res.body) {
@@ -192,7 +209,7 @@ export function routeStream(
                         repaired = true;
                         repair =
                           e instanceof Error &&
-                          /^(A calculator|Build usable fields|Build a custom inventory|Keep the existing log|Check formula syntax|No changes were made|This edit would remove)/.test(
+                          /^(No action receipt|A local Log|Ask for the missing input|The tool does not match|Do not repeat|Ask which outcome|A calculator|Build usable fields|Build a custom inventory|Keep the existing log|Check formula syntax|No changes were made|This edit would remove)/.test(
                             e.message,
                           )
                             ? e.message
