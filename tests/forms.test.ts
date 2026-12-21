@@ -1,3 +1,4 @@
+import {formProgram} from "../lib/legacyForms";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -6,7 +7,6 @@ import {
   cleanAnswers,
   readProgram,
   mergeProgram,
-  formProgram,
   checkAnswers,
 } from "../lib/program";
 import { DatabaseSync } from "node:sqlite";
