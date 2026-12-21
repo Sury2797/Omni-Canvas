@@ -5,6 +5,7 @@ import { contextIcon } from "../lib/context-icon";
 import { InfinityMark, type Phase } from "../components/InfinityMark";
 import { product, air } from "../lib/air";
 import {
+  Suspense,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -643,8 +644,17 @@ function Workspace() {
   function answer(text: string) {
     edit({ answer: text, draft: "" }, false);
   }
+  const lastViewport = useRef<{ w: number; h: number } | null>(null);
   function viewport() {
-    const el = plane.current!;
+    const el = plane.current;
+    // Suspense can detach refs while the first streamed renderer loads.
+    if (!el?.clientWidth || !el.clientHeight)
+      return (
+        lastViewport.current ?? {
+          w: Math.max(100, window.innerWidth),
+          h: Math.max(100, window.innerHeight - 220),
+        }
+      );
     // On first insertion the centered prompt moves to the footer.
     const empty = el.closest(".empty");
     const reserve = empty
@@ -654,7 +664,12 @@ function Workspace() {
           : (empty.querySelector(".canvas-actions")?.clientHeight ?? 0)) +
         54
       : 0;
-    return { w: el.clientWidth, h: Math.max(100, el.clientHeight - reserve) };
+    const size = {
+      w: el.clientWidth,
+      h: Math.max(100, el.clientHeight - reserve),
+    };
+    lastViewport.current = size;
+    return size;
   }
   function add(
     kind: Kind,
@@ -997,6 +1012,7 @@ function Workspace() {
     return () => clearInterval(timer);
   }, [running, generation]);
   async function generate(text: string, p: Project, t: Tab, item?: Item) {
+    viewport();
     setReview(undefined);
     if (
       pending.current &&
@@ -2851,22 +2867,24 @@ function Workspace() {
                     </small>
                   )}
                   {preview && (
-                    <AirScope theme={draftTheme}>
-                      <DraftFields
-                        key={draftMode}
-                        previous={
-                          draftTarget
-                            ? String(
-                                t.items.find((i) => i.id === draftTarget)?.data
-                                  .code || "",
-                              )
-                            : undefined
-                        }
-                        values={previewInputs}
-                        update={draftMode ? updatePreviewInputs : undefined}
-                        code={preview}
-                      />
-                    </AirScope>
+                    <Suspense fallback={null}>
+                      <AirScope theme={draftTheme}>
+                        <DraftFields
+                          key={draftMode}
+                          previous={
+                            draftTarget
+                              ? String(
+                                  t.items.find((i) => i.id === draftTarget)
+                                    ?.data.code || "",
+                                )
+                              : undefined
+                          }
+                          values={previewInputs}
+                          update={draftMode ? updatePreviewInputs : undefined}
+                          code={preview}
+                        />
+                      </AirScope>
+                    </Suspense>
                   )}
                   {partialText && (
                     <p className="stream-copy" aria-hidden="true">
