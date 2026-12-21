@@ -4,7 +4,9 @@ The local build stays on loopback and retains IndexedDB, SQLite and Ollama. The 
 
 ## Configure generation
 
-Edit the ignored web/.env.local, then restart the server. For Render set server secrets through Environment and redeploy. Never prefix provider keys with NEXT_PUBLIC or share them in chat.
+Edit the ignored web/.env.local, then rebuild and restart the server. The build exposes a yes/no flag for Auto availability. Provider credentials stay server-side. For Render set server secrets through Environment and redeploy. Never prefix provider keys with NEXT_PUBLIC or share them in chat.
+
+The hosted public search route accepts only job and research queries with access checks and rate limits. It does not use the local services database. Auto cloud excludes Nebius. A manual model selection can use a separately enabled provider.
 
 - Gemini uses GEMINI_API_KEY and GEMINI_MODEL. Enable GEMINI_FREE_ONLY=yes only after verifying a free-only eligible project without paid billing. Follow regional and audience restrictions at https://ai.google.dev/gemini-api/terms. Get a key at https://aistudio.google.com/apikey.
 - Groq uses GROQ_API_KEY and GROQ_MODEL. Set GROQ_FREE_ONLY=yes only on the free plan. https://console.groq.com/keys
