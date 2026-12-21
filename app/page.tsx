@@ -18,14 +18,14 @@ import {
   Plus,
   Minus,
   Hand,
-  MousePointer2,
+  MousePointerClick as MousePointer2,
   Maximize,
-  Focus,
-  Undo2,
-  Redo2,
+  Scan as Focus,
+  Undo as Undo2,
+  Redo as Redo2,
   Activity,
-  FolderOpen,
-  Settings2,
+  FolderOpenDot as FolderOpen,
+  Settings as Settings2,
   Sun,
   Moon,
   SquarePen,
@@ -39,15 +39,15 @@ import {
   ChevronRight,
   X,
   Check,
-  MessageCircle,
+  MessageCircleMore as MessageCircle,
   GripVertical,
   Copy,
-  Layers,
+  Layers3 as Layers,
   Lock,
   Unlock,
-  PanelTop,
+  PanelsTopLeft as PanelTop,
   Workflow,
-  MonitorPlay,
+  Presentation as MonitorPlay,
   Pin,
   Paperclip,
   Image as Photo,
@@ -62,7 +62,15 @@ import {
   ClipboardList,
   Trash2,
 } from "lucide-react";
-import { calculate, route } from "../lib/local";
+import {
+  calculate,
+  isDirectToolRequest,
+  route,
+  shouldGenerate,
+  refersToSelection,
+  isCreation,
+} from "../lib/local";
+import { jsonForm } from "../lib/structured";
 import PromptBar from "../components/bits/PromptBar";
 import StatusMark from "../components/bits/StatusMark";
 import LatticeLoader from "../components/bits/LatticeLoader";
@@ -99,7 +107,7 @@ import Tools, { Answer } from "../components/Tools";
 import dynamic from "next/dynamic";
 import { designedField, designProgram, requestedEffect } from "../lib/program";
 import {
-  previewFields,
+  previewProgram,
   streamingText,
   readPending,
   storePending,
@@ -120,11 +128,12 @@ import {
   projectExport,
 } from "../lib/copy";
 import { Button } from "../components/Button";
+import { hydrateLegacyForms } from "../lib/legacyForms";
 import {
-  formProgram,
   validateGeneration,
   validateGridEdit,
   compatibleValues,
+  planEdit,
   readProgram,
   cleanAnswers,
   encode,
@@ -140,7 +149,6 @@ import {
 const panelIcons = {
   settings: "settings-2",
   tabs: "panel-top",
-  library: "layout-grid",
   model: "cpu",
   objects: "layers",
   artifacts: "folder-open",
@@ -176,49 +184,6 @@ function ItemGlyph({ item }: { item: Item }) {
   const Icon = icons[item.kind] ?? LayoutGrid;
   return <Icon aria-hidden="true" />;
 }
-const toolGroups: {
-  label: string;
-  items: { key: Kind; hint: string }[];
-}[] = [
-  {
-    label: "Build",
-    items: [
-      { key: "form", hint: "Fields, review, private share link" },
-      { key: "calculator", hint: "Local math with editable inputs" },
-      { key: "checklist", hint: "Markdown tasks with progress" },
-      { key: "note", hint: "Editable note and reader view" },
-    ],
-  },
-  {
-    label: "Data",
-    items: [
-      { key: "table", hint: "Rows, Kanban, filters, exports" },
-      { key: "inventory", hint: "Stock counts and reorder drafts" },
-      { key: "research", hint: "Compare public sources" },
-    ],
-  },
-  {
-    label: "Services",
-    items: [
-      { key: "jobs", hint: "Search remote listings" },
-      { key: "monid", hint: "Discover and inspect provider tools" },
-      { key: "mail", hint: "Import .eml files, draft replies" },
-      { key: "pages", hint: "Read and compare public pages" },
-    ],
-  },
-  {
-    label: "Media & Create",
-    items: [
-      { key: "room", hint: "Synced audio, queue, captions" },
-      { key: "studio", hint: "Image layers and PNG export" },
-      { key: "scene", hint: "Orbits and free-fall physics" },
-    ],
-  },
-  {
-    label: "Files",
-    items: [{ key: "files", hint: "CSV union, PDF split, diff, ZIP" }],
-  },
-];
 const bitsEnabled = process.env.NEXT_PUBLIC_OMNI_BITS !== "off";
 type Drag = {
   startX: number;
@@ -231,7 +196,6 @@ type Menu =
   | "settings"
   | "artifacts"
   | "activity"
-  | "library"
   | "tabs"
   | "objects"
   | "item"
@@ -361,8 +325,7 @@ function Workspace() {
     [models, setModels] = useState<string[]>([]),
     [modelInfo, setModelInfo] = useState(""),
     [preview, setPreview] = useState("");
-  const [toolFilter, setToolFilter] = useState(""),
-    [objectFilter, setObjectFilter] = useState(""),
+  const [objectFilter, setObjectFilter] = useState(""),
     [confirmRemoveItem, setConfirmRemoveItem] = useState(false);
   const [canUndo, setCanUndo] = useState(false),
     [canRedo, setCanRedo] = useState(false);
@@ -437,22 +400,91 @@ function Workspace() {
     }
     if (!next) {
       restoreFocusRef.current = restoreOnClose;
-      setToolFilter("");
       setObjectFilter("");
       setConfirmRemoveItem(false);
     } else if (next !== menu) {
-      setToolFilter("");
       setObjectFilter("");
       setConfirmRemoveItem(false);
     }
     setMenu(next);
   }
+  useLayoutEffect(() => {
+    const panel = drawerRef.current;
+    const trigger = drawerTriggerRef.current;
+    const workspace = panel?.parentElement;
+    if (!panel || !workspace || !trigger || !menu) return;
+    if (
+      menu !== "model" &&
+      !(
+        (menu === "tabs" && trigger.closest(".project, [role=tab]")) ||
+        (menu === "objects" && trigger.closest(".rail")) ||
+        (menu === "item" && trigger.closest(".handle-actions"))
+      )
+    )
+      return;
+
+    // Position in workspace coordinates, including the mobile keyboard offset.
+    const place = () => {
+      const bounds = workspace.getBoundingClientRect();
+      const anchor = trigger.getBoundingClientRect();
+      const gap = 8,
+        edge = 10;
+      const above = anchor.top - bounds.top - gap;
+      const below = bounds.bottom - anchor.bottom - gap;
+      const up = above > below;
+      const room = Math.max(above, below) - edge;
+      const compact = room < 155 && menu !== "model";
+      const left = clamp(
+        anchor.left - bounds.left - 8,
+        edge,
+        bounds.width - panel.offsetWidth - edge,
+      );
+      panel.dataset.anchor = compact ? "sheet" : up ? "above" : "below";
+      panel.style.left = left + "px";
+      panel.style.right = "auto";
+      panel.style.maxHeight =
+        Math.max(0, compact ? bounds.height - edge * 2 : room) + "px";
+      panel.style.top = compact
+        ? "auto"
+        : up
+          ? "auto"
+          : bounds.height - below + "px";
+      panel.style.bottom = compact
+        ? edge + "px"
+        : up
+          ? bounds.height - above + "px"
+          : "auto";
+      panel.style.setProperty(
+        "--pivot",
+        clamp(
+          anchor.left - bounds.left + anchor.width / 2 - left,
+          0,
+          panel.offsetWidth,
+        ) + "px",
+      );
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(workspace);
+    observer.observe(trigger);
+    const dock = trigger.closest(".dock");
+    if (dock) observer.observe(dock);
+    window.visualViewport?.addEventListener("resize", place);
+    return () => {
+      observer.disconnect();
+      window.visualViewport?.removeEventListener("resize", place);
+      panel.removeAttribute("data-anchor");
+      panel.removeAttribute("style");
+    };
+  }, [menu]);
   useEffect(() => {
     if (menu) {
       const raf = requestAnimationFrame(() => {
         const panel = drawerRef.current;
         if (!panel) return;
         const preferred =
+          panel.querySelector<HTMLElement>(".model-option[aria-pressed=true]") ??
+          panel.querySelector<HTMLElement>(".model-option") ??
           panel.querySelector<HTMLElement>(".confirm-row .ghost") ??
           panel.querySelector<HTMLElement>(".drawer-search") ??
           panel.querySelector<HTMLElement>(
@@ -479,6 +511,7 @@ function Workspace() {
   useEffect(() => {
     let open = true;
     loadProject()
+      .then(hydrateLegacyForms)
       .then((p) => {
         if (open) {
           if (
@@ -606,11 +639,7 @@ function Workspace() {
     const p = live.current!,
       t = p.tabs.find((o) => o.id === (tabId || p.active));
     if (!t) return;
-    if (kind === "form" && !data.code)
-      data = {
-        ...data,
-        code: encode([field("question", "Untitled question")]),
-      };
+    if (kind === "form" && !data.code) return;
     if (["inventory", "table"].includes(kind) && !data.board)
       data = {
         ...data,
@@ -729,7 +758,7 @@ function Workspace() {
   function closeTab(id: string) {
     const p = live.current!;
     const index = p.tabs.findIndex((tab) => tab.id === id);
-    if (index < 0 || p.tabs.length === 1 || runTab === id) return;
+    if (index < 0 || p.tabs.length === 1 || (running && runTab === id)) return;
     const tabs = p.tabs.filter((tab) => tab.id !== id);
     const next =
       p.active === id ? tabs[Math.min(index, tabs.length - 1)].id : p.active;
@@ -784,29 +813,83 @@ function Workspace() {
         (["responses", "remote"].includes(s.kind) ? " linked copy" : " copy"),
     );
   }
-  async function discover() {
-    showMenu("model");
+  const modelRequest = useRef<AbortController | null>(null);
+  const [modelError, setModelError] = useState(false);
+  useEffect(() => {
+    if (menu !== "model") return;
+    return () => modelRequest.current?.abort();
+  }, [menu]);
+
+  async function discover(trigger?: HTMLButtonElement) {
+    if (trigger) {
+      showMenu("model");
+      drawerTriggerRef.current = trigger;
+    }
+    modelRequest.current?.abort();
+    const controller = new AbortController();
+    modelRequest.current = controller;
+    const timer = setTimeout(() => controller.abort("timeout"), 10000);
+    setModelError(false);
     setModelInfo("Checking models…");
+    setModels([]);
     try {
-      const r = await (
-        await fetch("/api/generate", { headers: await authHeaders() })
-      ).json();
-      setCloud(r.cloud || []);
-      setModels(r.models || []);
-      setModelInfo(
-        r.error ||
-          "Only your request and the selected form layout go to the local server. Answers and files stay private.",
+      const response = await fetch("/api/generate", {
+        headers: await authHeaders(),
+        signal: controller.signal,
+        cache: "no-store",
+      });
+      if (!response.ok) throw new Error();
+      const result = await response.json();
+      if (!Array.isArray(result.models)) throw new Error();
+      if (controller.signal.aborted) return;
+      const names = new Set<string>(
+        result.models.filter(
+          (name: unknown) =>
+            typeof name === "string" && name.trim() && name !== "Local",
+        ),
       );
+      setCloud(Array.isArray(result.cloud) ? result.cloud : []);
+      setModels([...names]);
+      setModelInfo(
+        result.error ||
+          (names.size
+            ? "Your prompt and selected layout go to the local model server."
+            : "No other models are available."),
+      );
+      setModelError(!names.size);
     } catch {
-      setModelInfo("Unable to check models.");
+      if (controller.signal.aborted && controller.signal.reason !== "timeout")
+        return;
+      setModelError(true);
+      setModelInfo("Couldn’t load models. Local tools are still available.");
+    } finally {
+      clearTimeout(timer);
     }
   }
   function switchModel(model: string) {
-    if (pending.current) setPhase("interrupted");
-    pending.current?.abort();
+    if (live.current?.model === model) {
+      showMenu(null, true);
+      return;
+    }
+    if (pending.current && !pending.current.signal.aborted) {
+      setPhase("interrupted");
+      pending.current.abort();
+      const request = originalRequest.current;
+      changeTab(
+        (tab) => ({
+          ...tab,
+          draft: tab.draft || request,
+          answer:
+            "Generation stopped. Review your request before sending it to another model.",
+        }),
+        false,
+        undefined,
+        runTab,
+      );
+    }
     setRun("");
     setPreview("");
-    showMenu(null);
+    showMenu(null, true);
     commit(
       { ...live.current!, model },
       false,
@@ -844,6 +927,34 @@ function Workspace() {
   }, [phase]);
   const [runTab, setRunTab] = useState("");
   const [draftTarget, setDraftTarget] = useState<string>();
+  const [review, setReview] = useState<{
+    tab: string;
+    id: string;
+    revision: number;
+    request: string;
+    patch: Partial<Item>;
+    labels: string[];
+  }>();
+  function resolveReview(apply: boolean) {
+    if (!review) return;
+    const t = active(live.current!);
+    if (t.id !== review.tab) return;
+    const target = t.items.find((i) => i.id === review.id);
+    setReview(undefined);
+    if (!apply) return;
+    if (!target || target.rev !== review.revision) {
+      edit(
+        {
+          answer:
+            "This item changed during review. Check the current version and try again.",
+          draft: t.draft || review.request,
+        },
+        false,
+      );
+      return;
+    }
+    patchItem(target.id, review.patch, true, t.id);
+  }
   const [draftMode, setDraftMode] = useState("");
   const [partialText, setPartialText] = useState("");
   const [elapsed, setElapsed] = useState(0);
@@ -859,6 +970,27 @@ function Workspace() {
     return () => clearInterval(timer);
   }, [running, generation]);
   async function generate(text: string, p: Project, t: Tab, item?: Item) {
+    setReview(undefined);
+    if (
+      pending.current &&
+      !pending.current.signal.aborted &&
+      runTab &&
+      runTab !== t.id
+    ) {
+      const prior = originalRequest.current;
+      changeTab(
+        (tab) => ({
+          ...tab,
+          draft: tab.draft || prior,
+          retryText: prior,
+          answer:
+            "Stopped when another canvas started generating. Your draft is here.",
+        }),
+        false,
+        undefined,
+        runTab,
+      );
+    }
     pending.current?.abort();
     const ctrl = new AbortController();
     pending.current = ctrl;
@@ -891,10 +1023,7 @@ function Workspace() {
     let raf = 0,
       latest = "";
     const board = item?.data.board as BoardData | undefined;
-    const base =
-      item && !board
-        ? String(item.data.code || formProgram(String(item.data.query || "")))
-        : "";
+    const base = item && !board ? String(item.data.code || "") : "";
     const start = performance.now();
     setGeneration(start);
     setElapsed(0);
@@ -947,24 +1076,25 @@ function Workspace() {
               if (!ctrl.signal.aborted && pending.current === ctrl) {
                 setPhase("streaming");
                 setPartialText(streamingText(latest));
-                const complete = latest.slice(0, latest.lastIndexOf("\n") + 1);
+                const end = latest.trimEnd().endsWith(")")
+                  ? latest.length
+                  : latest.lastIndexOf("\n") + 1;
+                const complete = latest.slice(0, end).trim();
                 if (complete === completedLines) return;
                 completedLines = complete;
-                const schema = previewFields(complete);
-                const total =
-                  complete
-                    .match(/root\s*=\s*Sheet\(\[([\w,\s]+)\]\)/)?.[1]
-                    .split(",").length || 0;
-                const ready = schema ? schema.split("\n").length - 1 : 0;
-                setProgress({
-                  ready,
-                  total: total >= ready && total <= 40 ? total : 0,
-                });
+                const { schema, ready, total } = previewProgram(complete, base);
+                setProgress({ ready, total });
                 setRun(serving);
                 if (schema !== draft.schema) {
                   draft.schema = schema;
                   updatePreviewInputs({
-                    ...resumeAnswers(saved, t.id, text, schema),
+                    ...(item && base && schema
+                      ? compatibleValues(
+                          base,
+                          schema,
+                          (item.data.values || {}) as Record<string, string>,
+                        )
+                      : resumeAnswers(saved, t.id, text, schema)),
                     ...draftValues.current,
                   });
                   setPreview(schema);
@@ -1099,33 +1229,37 @@ function Workspace() {
             ? first.props.text
             : formula
               ? formula.props.label + " calculator"
-              : "Form · " + first.props.label
+              : first.props.label
         )
           .trim()
           .slice(0, 60);
-        if (item && route(text, false) !== "explain")
-          patchItem(
-            item.id,
-            {
-              ...(item.title === item.data.autoTitle && { title: autoTitle }),
-              data: {
-                ...item.data,
-                ...(item.title === item.data.autoTitle && { autoTitle }),
-                code,
-                values: cleanAnswers(
-                  code,
-                  compatibleValues(
-                    base,
-                    code,
-                    (item.data.values || {}) as Record<string, string>,
-                  ),
-                ),
-              },
-            },
-            true,
-            t.id,
+        if (item && route(text, false) !== "explain") {
+          const { kept, affected } = planEdit(
+            base,
+            code,
+            (item.data.values || {}) as Record<string, string>,
           );
-        else if (
+          const patch = {
+            ...(item.title === item.data.autoTitle && { title: autoTitle }),
+            data: {
+              ...item.data,
+              ...(item.title === item.data.autoTitle && { autoTitle }),
+              code,
+              values: kept,
+              step: 0,
+            },
+          };
+          if (affected.length)
+            setReview({
+              tab: t.id,
+              id: item.id,
+              revision: item.rev,
+              request: text,
+              patch,
+              labels: affected,
+            });
+          else patchItem(item.id, patch, true, t.id);
+        } else if (
           blocks.length === 1 &&
           first.type === "TextBlock" &&
           !first.props.effect
@@ -1134,6 +1268,7 @@ function Workspace() {
             (a) => ({
               ...a,
               answer: first.props.text,
+              calc: undefined,
               context: {
                 request: text.slice(-600),
                 reply: first.props.text.slice(0, 1000),
@@ -1243,6 +1378,19 @@ function Workspace() {
       t = active(p),
       s = selected(t),
       n = calculate(text);
+    if (text.startsWith("/") && !t.clarification) {
+      if (p.model !== "Local") void generate(text, p, t);
+      else
+        edit(
+          {
+            draft: text,
+            retryText: text,
+            answer: "Describe what you need and choose an AI model.",
+          },
+          false,
+        );
+      return;
+    }
     if (t.clarification && route(text, false) !== "cancel") {
       const q = t.clarification;
       const target = t.items.find((i) => i.id === q.target);
@@ -1300,16 +1448,16 @@ function Workspace() {
         edit({ answer: undefined, draft: t.clarification.request }, false);
         return;
       }
-      if (runTab !== t.id) {
+      if (running && runTab !== t.id) {
         answer("Stop generation from its original tab.");
         return;
       }
       pending.current?.abort();
-      const running = !!pending.current && runTab === t.id;
-      if (running) setPhase("interrupted");
+      const stopped = !!pending.current && runTab === t.id;
+      if (stopped) setPhase("interrupted");
       setRun("");
       setPreview("");
-      if (running)
+      if (stopped)
         edit(
           {
             answer: "Stopped generation. No draft was applied.",
@@ -1349,6 +1497,7 @@ function Workspace() {
       return;
     }
     if (
+      !isCreation(text) &&
       s?.kind === "room" &&
       /\b(captions?|subtitles?|transcripts?|chapters?|lecture|course|timeline|interesting sections|highlights?|cooldown|dual.video|side.by.side|compare.*video|video comparison)\b/i.test(
         text,
@@ -1389,6 +1538,7 @@ function Workspace() {
       return;
     }
     if (
+      !isCreation(text) &&
       s &&
       ["note", "checklist"].includes(s.kind) &&
       /\b(tasks?|checklist|markdown|source|switch back)\b/i.test(text)
@@ -1433,7 +1583,11 @@ function Workspace() {
       );
       return;
     }
-    if (s?.data.original && /add|change|edit|remove|responses/i.test(text)) {
+    if (
+      !isCreation(text) &&
+      s?.data.original &&
+      /add|change|edit|remove|responses/i.test(text)
+    ) {
       answer(
         "Edit the values in place. To change field types, edit the original JSON.",
       );
@@ -1481,13 +1635,7 @@ function Workspace() {
     const editable =
       s && !s.data.original && ["form", "generated"].includes(s.kind);
     const editing =
-      editable &&
-      !/\b(?:new|another|separate|different)\s+(?:\w+\s+){0,3}(?:tool|app|calculator|form|tracker|table)\b/i.test(
-        text,
-      ) &&
-      /^(?:please )?(?:update|change|add|include|edit|remove|modify|replace|insert|append|rename|reorder|swap|move|simplify|redesign|convert|turn|extend|show me how|explain)\b|\b(this|here|these|its|it|above|current)\b/i.test(
-        text,
-      );
+      editable && refersToSelection(text) && !text.startsWith("/");
     if (
       editing &&
       p.model !== "Local" &&
@@ -1504,7 +1652,9 @@ function Workspace() {
     if (
       s &&
       editable &&
-      (editing || /\b(responses|submissions|payments?)\b/i.test(text))
+      (editing ||
+        (!isCreation(text) &&
+          /\b(responses|submissions|payments?)\b/i.test(text)))
     ) {
       if (
         /(?:question|field) (?:one|two|three|four|five|\d+) (?:to|into) (?:multiple choice|a choice)/i.test(
@@ -1515,9 +1665,7 @@ function Workspace() {
           index =
             Number(order) ||
             ["", "one", "two", "three", "four", "five"].indexOf(order);
-        const list = readProgram(
-          String(s.data.code || formProgram(String(s.data.query || ""))),
-        );
+        const list = readProgram(String(s.data.code || ""));
         const block = list.filter((b) => b.type === "Field")[index - 1];
         if (!block || list.some((b) => b.type === "Formula")) {
           answer("Check the question number and any dependent calculations.");
@@ -1544,9 +1692,7 @@ function Workspace() {
         return;
       }
 
-      const base = String(
-        s.data.code || formProgram(String(s.data.query || "")),
-      );
+      const base = String(s.data.code || "");
       if (
         /payment/i.test(text) &&
         /^(add|include|draft)/i.test(text) &&
@@ -1656,6 +1802,7 @@ function Workspace() {
     }
     if (
       s?.data.board &&
+      (!isCreation(text) || /^draft\b/i.test(text)) &&
       action !== "generate" &&
       !/^(?:build|create|make|design|generate)\b/i.test(text)
     ) {
@@ -1709,31 +1856,24 @@ function Workspace() {
       return;
     }
     const directTool =
-      /^(?:(?:please )?(?:open|show|start|launch|use|make|create) (?:me )?(?:a |an |the )?)?(?:new |empty |blank )?(?:form|table|note|checklist|inventory|listening room|simulation|(?:solar system|free fall) simulation|(?:image|thumbnail|design) studio|page reader|mail|files|spreadsheet)[.!]?$/i.test(
-        text,
-      );
-    const generative =
-      ["generate", "unknown", "explain", "form", "note", "checklist"].includes(
-        action,
-      ) ||
-      ([
-        "table",
-        "inventory",
-        "scene",
+      isDirectToolRequest(text) &&
+      [
+        "note",
+        "checklist",
         "room",
-        "pages",
-        "mail",
         "files",
         "studio",
-      ].includes(action) &&
-        !directTool &&
-        !/^(?:(?:create|make|build) (?:a |an )?)?(?:blank |empty )?(?:table|spreadsheet|inventory|listening room|simulation|note|checklist)$/i.test(
-          text,
-        ) &&
-        !/^(?:play|import|extract|merge|split|compare files|read (?:https?|page)|edit (?:a |an )?(?:photo|image))\b/i.test(
-          text,
-        ));
-    if (p.model !== "Local" && generative && !localWhy && !directTool) {
+        "scene",
+        "mail",
+        "pages",
+      ].includes(action);
+    const promote =
+      action === "calculator" &&
+      !!t.calc &&
+      (!s || t.answer === String(t.calc.value)) &&
+      /\b(it|them|those|these|that|this|numbers)\b/i.test(text);
+    const generative = !promote && !localWhy && shouldGenerate(text, action);
+    if (p.model !== "Local" && generative) {
       const prior =
         t.context &&
         t.answer === t.context.reply &&
@@ -1799,8 +1939,8 @@ function Workspace() {
       return;
     }
     edit({ draft: "", answer: undefined }, false);
-    if (action === "calculator") {
-      add(action, { expression: t.calc?.expression || "0+0" });
+    if (action === "calculator" && t.calc && promote) {
+      add(action, { expression: t.calc.expression });
       return;
     }
     if (action === "pin" && t.answer) {
@@ -1818,6 +1958,17 @@ function Workspace() {
     }
     if (action === "pin") {
       answer("Ask a question first, then pin its answer.");
+      return;
+    }
+    if (action === "form" || action === "calculator") {
+      edit(
+        {
+          draft: text,
+          retryText: text,
+          answer: "Choose an AI model to create a custom interface.",
+        },
+        false,
+      );
       return;
     }
     add(action, { query: text });
@@ -1945,10 +2096,19 @@ function Workspace() {
       if (e instanceof KeyboardEvent && e.code !== "Space") return;
       space.current = false;
     };
+    // The picker owns Escape even if a resize moved focus outside the panel.
+    const dismissPicker = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.isComposing) return;
+      event.preventDefault();
+      event.stopPropagation();
+      showMenu(null, true);
+    };
+    if (menu === "model") window.addEventListener("keydown", dismissPicker, true);
     window.addEventListener("keydown", key);
     window.addEventListener("keyup", release);
     window.addEventListener("blur", release);
     return () => {
+      window.removeEventListener("keydown", dismissPicker, true);
       window.removeEventListener("keydown", key);
       window.removeEventListener("keyup", release);
       window.removeEventListener("blur", release);
@@ -2050,24 +2210,6 @@ function Workspace() {
     ["Wiring", Workflow],
     ["Present", MonitorPlay],
   ] as const;
-  const toolNeedle = toolFilter.trim().toLowerCase();
-  const filteredGroups = toolGroups
-    .map((group) => ({
-      ...group,
-      items: group.items.filter(
-        ({ key, hint }) =>
-          !(
-            process.env.NEXT_PUBLIC_OMNI_HOSTED === "yes" &&
-            (key === "room" || key === "monid")
-          ) &&
-          (!toolNeedle ||
-            key.includes(toolNeedle) ||
-            limits[key][0].toLowerCase().includes(toolNeedle) ||
-            hint.toLowerCase().includes(toolNeedle) ||
-            group.label.toLowerCase().includes(toolNeedle)),
-      ),
-    }))
-    .filter((group) => group.items.length > 0);
   const objectNeedle = objectFilter.trim().toLowerCase();
   const filteredObjects = t.items.filter(
     (i) =>
@@ -2089,20 +2231,22 @@ function Workspace() {
       return;
     }
     if (
-      menu === "library" &&
-      (e.key === "ArrowDown" || e.key === "ArrowUp") &&
-      (e.target as HTMLElement).closest(".tool-entry")
+      menu === "model" &&
+      ["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)
     ) {
-      const entries = Array.from(
-        e.currentTarget.querySelectorAll<HTMLElement>(".tool-entry"),
+      const choices = Array.from(
+        e.currentTarget.querySelectorAll<HTMLButtonElement>(".model-option"),
       );
-      const index = entries.indexOf(e.target as HTMLElement);
-      const next = index + (e.key === "ArrowDown" ? 1 : -1);
+      const current = choices.indexOf(e.target as HTMLButtonElement);
+      const next =
+        e.key === "Home"
+          ? 0
+          : e.key === "End"
+            ? choices.length - 1
+            : (current + (e.key === "ArrowDown" ? 1 : -1) + choices.length) %
+              choices.length;
       e.preventDefault();
-      (
-        entries[next] ??
-        e.currentTarget.querySelector<HTMLElement>(".drawer-search")
-      )?.focus();
+      choices[next]?.focus();
       return;
     }
     if (e.key !== "Tab") return;
@@ -2239,11 +2383,11 @@ function Workspace() {
                           "Close " + (tab.title || "Canvas " + (index + 1))
                         }
                         title={
-                          runTab === tab.id
+                          running && runTab === tab.id
                             ? "Stop generation before closing"
                             : "Close tab"
                         }
-                        disabled={runTab === tab.id}
+                        disabled={running && runTab === tab.id}
                         onClick={() => closeTab(tab.id)}
                       >
                         <X aria-hidden="true" />
@@ -2320,15 +2464,6 @@ function Workspace() {
                 <Hand aria-hidden="true" />
               </Btn>
               <hr className="rail-divider rail-secondary" />
-              <Btn
-                name="Add tool"
-                pressed={menu === "library"}
-                side="bottom"
-                wrapClassName="rail-primary"
-                onClick={() => toggle("library")}
-              >
-                <LayoutGrid aria-hidden="true" />
-              </Btn>
               <Btn
                 name="Objects"
                 pressed={menu === "objects"}
@@ -2607,11 +2742,16 @@ function Workspace() {
           <div className="dock" data-folded={folded}>
             {welcome && (
               <div className="welcome">
-                <h1 className="hero-title">What will you build?</h1>
+                <h1 className="hero-title">What would you like to make?</h1>
               </div>
             )}
             {streaming && (
-              <div className="response row stream" data-theme={draftTheme}>
+              <div
+                aria-label="Live preview"
+                className="response row stream"
+                data-editing={!!draftTarget}
+                data-theme={draftTheme}
+              >
                 <div>
                   <div className="row stream-header">
                     <StatusMark
@@ -2627,7 +2767,7 @@ function Workspace() {
                           preview
                             ? draftTarget
                               ? "Previewing changes"
-                              : "Building your tool"
+                              : "Building on canvas"
                             : partialText
                               ? "Writing"
                               : "Working"
@@ -2654,10 +2794,27 @@ function Workspace() {
                       </small>
                     </div>
                   )}
+                  {draftTarget && progress.ready > 0 && !progress.total && (
+                    <small className="edit-progress">
+                      {progress.ready}{" "}
+                      {progress.ready === 1
+                        ? "block updated"
+                        : "blocks updated"}{" "}
+                      in preview
+                    </small>
+                  )}
                   {preview && (
                     <AirScope theme={draftTheme}>
                       <DraftFields
                         key={draftMode}
+                        previous={
+                          draftTarget
+                            ? String(
+                                t.items.find((i) => i.id === draftTarget)?.data
+                                  .code || "",
+                              )
+                            : undefined
+                        }
                         values={previewInputs}
                         update={draftMode ? updatePreviewInputs : undefined}
                         code={preview}
@@ -2672,7 +2829,30 @@ function Workspace() {
                 </div>
               </div>
             )}
-            {t.answer !== undefined && (
+            {review?.tab === t.id && !streaming && (
+              <div className="response answer-bar" role="alert">
+                <div className="answer-body">
+                  <strong>
+                    Review changes to{" "}
+                    {t.items.find((i) => i.id === review.id)?.title ||
+                      "this item"}
+                  </strong>
+                  <p>
+                    Applying this edit changes required fields or clears saved
+                    answers for {review.labels.join(", ")}.
+                  </p>
+                  <div className="reply-options">
+                    <button type="button" onClick={() => resolveReview(false)}>
+                      Keep current version
+                    </button>
+                    <button type="button" onClick={() => resolveReview(true)}>
+                      Apply changes
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+            {t.answer !== undefined && review?.tab !== t.id && (
               <div
                 className="response row answer-bar"
                 role="status"
@@ -2718,7 +2898,7 @@ function Workspace() {
                           </button>
                         )
                       )}
-                      <button type="button" onClick={discover}>
+                      <button type="button" onClick={(event) => void discover(event.currentTarget)}>
                         Choose model
                       </button>
                     </div>
@@ -2794,7 +2974,20 @@ function Workspace() {
                           undefined,
                           f.name,
                         );
-                      else add("note", { body }, undefined, f.name);
+                      else if (/\.json$/i.test(f.name)) {
+                        try {
+                          const data = jsonForm(body);
+                          readProgram(data.code);
+                          add("generated", data, undefined, f.name);
+                        } catch {
+                          add("note", { body }, undefined, f.name);
+                          notify(
+                            "Opened as text. JSON editing needs 1 to 40 supported fields.",
+                          );
+                          e.target.value = "";
+                          return;
+                        }
+                      } else add("note", { body }, undefined, f.name);
                       notify("Imported " + f.name);
                     } catch {
                       answer("Unable to read this file. Check its format.");
@@ -2812,13 +3005,13 @@ function Workspace() {
                   t.clarification
                     ? "Type your answer…"
                     : s
-                      ? "Ask about " + s.title + "…"
-                      : "Ask a question or describe a tool…"
+                      ? "Ask about or change " + s.title + "…"
+                      : "Ask a question or describe what you need…"
                 }
                 background={colors.surface}
                 color={colors.ink}
                 menuBackground={colors.surface}
-                sparkColor={colors.action}
+                sparkColor={light ? "#2145F5" : "#3156ED"}
                 sparkBoost={0.6}
                 glowMode="always"
                 width={900}
@@ -2879,7 +3072,21 @@ function Workspace() {
                           aria-label={p.model}
                           aria-haspopup="dialog"
                           aria-expanded={menu === "model"}
-                          onClick={() => void discover()}
+                          aria-controls={
+                            menu === "model" ? "model-menu" : undefined
+                          }
+                          onClick={(event) =>
+                            void discover(event.currentTarget)
+                          }
+                          onKeyDown={(event) => {
+                            if (
+                              event.key === "ArrowDown" ||
+                              event.key === "ArrowUp"
+                            ) {
+                              event.preventDefault();
+                              void discover(event.currentTarget);
+                            }
+                          }}
                         >
                           {streaming ? (
                             <span aria-hidden="true" className="inline-flex">
@@ -2905,7 +3112,19 @@ function Workspace() {
                         aria-label={p.model}
                         aria-haspopup="dialog"
                         aria-expanded={menu === "model"}
-                        onClick={() => void discover()}
+                        aria-controls={
+                          menu === "model" ? "model-menu" : undefined
+                        }
+                        onClick={(event) => void discover(event.currentTarget)}
+                        onKeyDown={(event) => {
+                          if (
+                            event.key === "ArrowDown" ||
+                            event.key === "ArrowUp"
+                          ) {
+                            event.preventDefault();
+                            void discover(event.currentTarget);
+                          }
+                        }}
                       >
                         <span className="dot" aria-hidden="true" />
                         <span>{p.model}</span>
@@ -2972,15 +3191,6 @@ function Workspace() {
               ))}
             {blank && !streaming && (
               <div className="quick-actions">
-                <button
-                  type="button"
-                  className="ghost browse"
-                  aria-haspopup="dialog"
-                  aria-expanded={menu === "library"}
-                  onClick={() => toggle("library")}
-                >
-                  <LayoutGrid aria-hidden="true" /> Browse tools
-                </button>
                 {p.model === "Auto cloud" && t.answer === undefined && (
                   <small className="model-notice">
                     AI uses your prompt and selected layout
@@ -3051,6 +3261,7 @@ function Workspace() {
               onClick={() => showMenu(null, true)}
             />
             <section
+              id={menu === "model" ? "model-menu" : undefined}
               ref={drawerRef}
               className="drawer float"
               data-theme={menu === "item" ? s?.theme || p.theme : p.theme}
@@ -3068,8 +3279,7 @@ function Workspace() {
                       {
                         item: "Tool options",
                         tabs: "Workspace",
-                        library: "Add a tool",
-                        model: "Model",
+                        model: "Choose a model",
                         objects: "Objects",
                         artifacts: "Files",
                         activity: "Activity",
@@ -3117,74 +3327,6 @@ function Workspace() {
                 </Button>
               </div>
               <div className="drawer-body">
-                {menu === "library" && (
-                  <>
-                    <input
-                      type="search"
-                      className="drawer-search"
-                      aria-label="Filter tools"
-                      placeholder="Search tools…"
-                      onKeyDown={(e) => {
-                        if (e.nativeEvent.isComposing) return;
-                        if (
-                          e.key === "ArrowDown" ||
-                          (e.key === "Enter" &&
-                            toolNeedle &&
-                            filteredGroups.length)
-                        ) {
-                          e.preventDefault();
-                          const first =
-                            drawerRef.current?.querySelector<HTMLButtonElement>(
-                              ".tool-entry",
-                            );
-                          if (e.key === "ArrowDown") first?.focus();
-                          else first?.click();
-                        }
-                      }}
-                      value={toolFilter}
-                      onChange={(e) => setToolFilter(e.target.value)}
-                    />
-                    {!filteredGroups.length ? (
-                      <div className="drawer-empty empty-card">
-                        <p>No tools match “{toolFilter}”.</p>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setToolFilter("")}
-                        >
-                          Clear filter
-                        </Button>
-                      </div>
-                    ) : (
-                      filteredGroups.map((group) => (
-                        <div className="drawer-group" key={group.label}>
-                          <div className="drawer-group-title drawer-group-label">
-                            {group.label}
-                          </div>
-                          {group.items.map(({ key: k, hint }) => {
-                            const Icon = icons[k];
-                            return (
-                              <button
-                                type="button"
-                                className="entry tool-entry"
-                                key={k}
-                                onClick={() => add(k)}
-                                value={k}
-                              >
-                                <Icon aria-hidden="true" />
-                                <span className="tool-meta">
-                                  <strong>{limits[k][0]}</strong>
-                                  <small>{hint}</small>
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      ))
-                    )}
-                  </>
-                )}
                 {menu === "tabs" && (
                   <>
                     <div className="drawer-section doc">
@@ -3240,7 +3382,9 @@ function Workspace() {
                       <Button
                         type="button"
                         variant="danger"
-                        disabled={p.tabs.length < 2 || runTab === t.id}
+                        disabled={
+                          p.tabs.length < 2 || (running && runTab === t.id)
+                        }
                         onClick={() => closeTab(t.id)}
                       >
                         Close tab
@@ -3270,16 +3414,7 @@ function Workspace() {
                     {!t.items.length ? (
                       <div className="drawer-empty empty-card">
                         <Layers aria-hidden="true" />
-                        <p>Your tools will appear here.</p>
-                        <Button
-                          type="button"
-                          variant="subtle"
-                          size="sm"
-                          onClick={() => showMenu("library")}
-                        >
-                          <Plus aria-hidden="true" />
-                          Add tool
-                        </Button>
+                        <p>Describe what you want to create in the prompt.</p>
                       </div>
                     ) : (
                       <>
@@ -3521,6 +3656,7 @@ function Workspace() {
                 )}
                 {menu === "settings" && (
                   <div className="settings-list">
+                    <h3>Appearance</h3>
                     <div className="preference-row">
                       <FieldCaption label="Theme" />
                       <div
@@ -3578,6 +3714,7 @@ function Workspace() {
                         </Button>
                       )}
                     </div>
+                    <h3>Workspace</h3>
                     <label className="memory-field">
                       <span className="field-caption">
                         <AirIcon name="user" />
@@ -3662,7 +3799,10 @@ function Workspace() {
                           setFocus("");
                           showMenu(null);
                           commit(
-                            restoreViews(live.current!, saved),
+                            restoreViews(
+                              live.current!,
+                              hydrateLegacyForms(saved),
+                            ),
                             true,
                             "Restored layout and tools from revision " +
                               saved.rev,
@@ -3785,25 +3925,22 @@ function Workspace() {
                         </button>
                       ))}
                     </div>
-                    <div className="drawer-section doc">
-                      {modelInfo === "Checking models…" ? (
-                        <div className="row">
-                          <StatusMark
-                            status="running"
-                            label={null}
-                            size={16}
-                            color="var(--accent)"
-                            strike={false}
-                          />
-                          <p>{modelInfo}</p>
-                        </div>
-                      ) : (
-                        <p>{modelInfo}</p>
+                    <div className="model-status" role="status">
+                      {modelInfo === "Checking models…" && (
+                        <StatusMark
+                          status="running"
+                          label={null}
+                          size={16}
+                          color="var(--accent)"
+                          strike={false}
+                        />
                       )}
-                      <small>
-                        Local calculations, filters and edits stay in this
-                        browser.
-                      </small>
+                      <p>{modelInfo}</p>
+                      {modelError && (
+                        <button type="button" onClick={() => void discover()}>
+                          Retry
+                        </button>
+                      )}
                     </div>
                   </>
                 )}
