@@ -48,7 +48,18 @@ const edits = [
   [
     "const parseToken = (draft: string): Token | null => {\n  const m = /(^|\\s)([@/])([\\w-]*)$/.exec(draft);",
     "const parseToken = (draft: string): Token | null => {\n  const m = /(^|\\s)(@)([\\p{L}\\p{M}\\p{N}_-]*)$/u.exec(draft);"
-  ]
+  ],
+  ["export interface PromptBarCommand {\n  icon?: ReactNode | IconSvgElement;\n  key: string;\n  name: string;\n  description?: string;\n}\n\n",""],
+  ["  commands?: PromptBarCommand[];\n",""],
+  ["  commands = [],\n",""],
+  ["kind: 'at' | 'slash'; ",""],
+  ["kind: m[2] === '@' ? 'at' : 'slash', ",""],
+  ["(token?.kind ?? (modelOpen ?","(token ? 'at' : (modelOpen ?"],
+  ["    if (open === 'slash') {\n      const prefix = commands.filter(c => c.name.replace(/^\\//, '').toLowerCase().startsWith(query));\n      const related = commands.filter(c => !prefix.includes(c) &&\n        [c.name, c.description, c.key].some(s => s?.toLowerCase().includes(query)));\n      return [...prefix, ...related];\n    }\n",""],
+  ["sources, commands, models","sources, models"],
+  ["          : open === 'slash'\n            ? list.length === 1\n              ? 'command'\n              : 'commands'\n            : list.length === 1\n              ? 'model'\n              : 'models';\n","          : list.length === 1 ? 'model' : 'models';\n"],
+  ["open === 'slash' ? 'Commands' : ",""],
+  ["Keep the command list","Keep the source list"]
 ];
 export function promptBar(source) {
   for (const [from, to] of edits) {
