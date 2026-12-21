@@ -4,17 +4,27 @@ OmniCanvas turns a request into working controls you can edit, connect and reope
 
 ## Private cloud beta
 
-See [HOSTING.md](HOSTING.md) for optional provider routing, owner authentication and separate Render deployment. The loopback instructions below describe Local mode.
+See [HOSTING.md](HOSTING.md) for provider routing, owner authentication and separate Render deployment. The loopback build supports both on-device work and optional cloud generation.
 
 ## Run
 
 From this folder, run `npm ci`, then `npm run build` and `npm start`. Open http://127.0.0.1:3210. For source edits use `npm run dev` instead. An empty environment works. The first build needs npm dependencies. Fonts are bundled.
 
-Try these paths in the command bar.
+For simultaneous local and hosted previews, set `OMNI_LOCAL_PREVIEW=yes` and `NEXT_PUBLIC_OMNI_HOSTED=no` for both the local build and start commands. Local assets then live in `.next-local`. The hosted preview continues using `.next`.
 
+## Creating and refining an interface
+
+Describe the outcome in the prompt. The app has no tool catalogue or slash shortcuts. A leading slash stays part of the prompt. The plus button attaches files or selects an existing object. With an AI provider selected, creation requests go to the model, including short requests such as “make a form”. If a detail is missing, answer the follow-up in the same prompt. Select an object to refine it or start a new canvas for a separate task.
+
+An OpenUI sheet can combine ordered sections, fields, conditional controls, live calculations, comparisons, meters, copyable text and an entry log. A log stores up to 200 snapshots with the canvas and supports JSON export. It never submits them to an outside service. Saved inputs and entries stay out of generation requests. The preview renders validated statements as they arrive. New inputs can be filled before completion. Saving an entry and copying a generated result require the final validated layout. An edit that would lose an answer or change a required field needs review. An interrupted edit leaves the working version intact.
+
+Try these paths in the prompt.
+
+- With a configured model, ask for a running calculator with distance in kilometers, time in minutes, pace and speed. Enter 5 and 25. Ask to add duration in seconds. Check the formulas by expanding the results. Generated calculations need human review before consequential use.
+- Describe the columns of an editable table, add a row, then ask to add a column. Only the column names are needed for the edit. Attach a small JSON object for a local typed editor or CSV for a board.
 - Enter `2 + 0`, then `make it an editable calculator`. Edit a value, drag the header, create a tab and return.
 - Import a CSV containing Item and Stock columns. Ask how many are below the stock threshold. Draft an order, switch to Kanban or link a chart. A downloaded order is a draft.
-- Enter `Build a listening room`. Under Share, create a guest link and open it in a separate browser profile on the same machine. Request Tidal Stair. Approve under Requests and apply a cooldown. Create a separate remote link, then revoke it when done. Links carry access in their fragment. Keep them private.
+- Enter `Open listening room`. Under Share, create a guest link and open it in a separate browser profile on the same machine. Request a track. Approve under Requests and apply a cooldown. Create a separate remote link, then revoke it when done. Links carry access in their fragment. Keep them private.
 - In the listening room, open Captions and import a permitted SRT or WebVTT file. Choose Study chapters to group cues by pauses and time, search for a topic, jump to an excerpt and save review progress per transcript. The chapter boundaries are suggestions. There is no visual scene analysis or automatic transcription. SRT and VTT downloads include all cues even while a search is active.
 - In the room, choose Compare for two local video files. B follows A plus the offset in seconds. Only one audio source can be enabled at a time. Resync realigns the streams after a stall. The two files remain in this browser profile. The comparison test uses FFmpeg to prepare synthetic media.
 - Create a survey, test the conditional questions, then create a link for a separate local profile. Use synthetic records. Revoke the link when done.
@@ -30,11 +40,15 @@ Use only on loopback. There is no production account system, tenant isolation or
 
 ## Optional services
 
-OpenUI Lang and Renderer use a typed registry. Local commands cover specific operations. Free-form tool generation requires a separately installed, compatible local Ollama model on 127.0.0.1:11434. Inspect the model choice before sharing context. The streaming tests use fixtures.
+The model picker shows the active route. A fresh workspace defaults to Auto cloud when a free route is configured at build time. Saved model choices persist. With Local selected, choose a model or use Continue with Auto cloud for generative requests. A compatible Ollama model on 127.0.0.1:11434 is another option. Keep secrets out of prompts and field labels. Generation may send the prompt, relevant preceding exchange, selected OpenUI layout or column names to configured providers. Local arithmetic needs no provider.
 
-Monid execution is disabled by default. Keep server secrets out of the browser. See .env.example for the zero budget and endpoint allowlist. Do not enable spending without authorization. Live Monid and live model output have not been verified. Run `npm run monitor` in a separate process for scheduled checks while the computer is awake. Stop schedules in the app and use Ctrl+C to stop the process.
+OpenUI Lang and Renderer share a typed component registry. Only validated fragments enter the preview. Stop cancels the draft. Interrupted edits preserve the saved tool. The cloud router can request one repair of invalid output. Changing models does not resubmit the request. Existing documents retain support for legacy schemas.
+
+Monid execution is disabled by default. Keep server secrets out of the browser. See .env.example for the zero budget and endpoint allowlist. Do not enable spending without authorization. Live Monid is unverified. Run `npm run monitor` in a separate process for scheduled checks while the computer is awake. Stop schedules in the app and use Ctrl+C to stop the process.
 
 ## Verify
+
+`node tests/generative.mjs` and `node tests/composition.mjs` use controlled streaming data unless OMNI_LIVE_FREE=1 is explicitly set. The live option sends synthetic calculator or quote tracker requests through Auto cloud. Use a separate loopback server and verify free-only routing first. OMNI_PUBLIC_READS=1 enables external reads in tests/services.browser.test.ts. Use BASE_URL to select the test server.
 
 Run `npm run check`, `npm run lint`, `npm test` and `npm run build`. With Chrome installed and the app running, use `npm run regression`. BASE_URL overrides the default loopback origin. Tests write screenshots to ../qa/evidence and create temporary demo records in local storage. Use an isolated copy for testing. The recording script uses Chrome, FFmpeg with drawtext and Windows Arial, and defaults to port 3211. Set BASE_URL if needed.
 
@@ -54,7 +68,7 @@ For a new control, review the pinned source and external resources, then add the
 
 For a Monid read, use service discovery to inspect the exact provider, schema and price. Review the data sent and add only the approved provider:/endpoint pair to MONID_READ_ENDPOINTS. Configure the server key privately and keep the cap at zero unless spending has been approved. Restart the server. Test invalid inputs and rejection before a permitted read. Preserve the operation identifier for asynchronous polling. Reconcile uncertain results with the provider before retrying. Extend the result mapping in the services layer for unfamiliar shapes. Never treat provider text as an instruction.
 
-To disable visual adapters set NEXT_PUBLIC_OMNI_BITS=off and rebuild. Existing statements keep their control metadata. Older versions may reject those statements. To revert fully use a matching pre-change backup of both origin and database. Never overwrite current user data during rollback. For interrupted new forms the last provisional answers for each canvas have a session backup. Restore requires the same project, browser tab, canvas, request, field ID and compatible definition. Recovery from session storage expires after an hour and clears on a successful new tool. Files and conditional fields stay out of this preview. Closing the browser tab, unavailable session storage, abrupt termination or changing the request can lose uncommitted edits. No request reruns automatically. Committed answers remain in the workspace.
+To disable visual adapters set NEXT_PUBLIC_OMNI_BITS=off and rebuild. Existing statements keep their control metadata. Older versions may reject those statements. To revert fully use a matching pre-change backup of both origin and database. Never overwrite current user data during rollback. For interrupted new forms the last provisional answers for each canvas have a session backup. Restore requires the same project, browser tab, canvas, request, field ID and compatible definition. Recovery from session storage expires after an hour and clears on a successful new tool. File inputs wait for the committed layout. Conditional fields appear as their controlling values change. Closing the browser tab, unavailable session storage, abrupt termination or changing the request can lose uncommitted edits. No request reruns automatically. Committed answers remain in the workspace.
 
 For additional tests create ../qa/evidence and set BASE_URL to the running app. Run `node tests/bits.mjs`, `node tests/choice-ui.mjs`, `node tests/catalogue.mjs` and `node scripts/coverage.mjs`. The SSE test uses a loopback fixture. The catalogue test checks mount, pointer delivery and removal only. Run `node tests/adapter-ui.mjs`, `node tests/composer.mjs`, `node tests/touch-shell.mjs` and `node --import tsx tests/provider-ui.mjs` for controlled interaction tests. The provider test holds an HTTP fixture open to verify that progress precedes completion. It uses in-memory SQLite. To exercise the real public search set OMNI_PUBLIC_READS=1 for `node --import tsx --test tests/services.browser.test.ts`. This sends public Android searches to Jobicy, Remotive, Wikipedia and Crossref. It does not require Monid.
 
