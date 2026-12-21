@@ -2,7 +2,7 @@ import { z } from "zod";
 import { mergeStatements } from "@openuidev/lang-core";
 
 import { effects, type Effect } from "./effects";
-import { evaluate, wantsCalculator, route } from "./local";
+import { evaluate, wantsCalculator, route, isCreation } from "./local";
 export const controlTypes = {
   BellToggle: "checkbox",
   OptionWheel: "choice",
@@ -152,7 +152,34 @@ export const formulaSchema = z.object({
   expression: z.string().regex(/^[a-zA-Z0-9_+*/(),.^ -]{1,200}$/),
 });
 const barSchema = z.object({ label, references: z.string().max(480) });
+const sectionSchema = z.object({ label, layout: z.enum(["stack", "columns"]) });
+const meterSchema = z.object({ label, value: label, target: label });
+const composeSchema = z.object({
+  label,
+  pattern: z.string().trim().min(1).max(1500),
+});
+const logSchema = z.object({ label, references: z.string().max(480) });
 export const components = {
+  Section: {
+    props: sectionSchema,
+    description:
+      'A named group. Use "columns" for compact related controls or "stack" for long content. Applies up to the next Section.',
+  },
+  Meter: {
+    props: meterSchema,
+    description:
+      "Show progress. Value is an earlier numeric ID. Target is another numeric ID or a positive constant in quotes. Use the same units.",
+  },
+  Compose: {
+    props: composeSchema,
+    description:
+      "Live copyable text output. Pattern uses {id} placeholders for earlier fields and formulas, no markup or code.",
+  },
+  Log: {
+    props: logSchema,
+    description:
+      "A local save button and history. Label the action and supply pipe-separated earlier field or formula IDs. Store a snapshot only on click. At most one Log.",
+  },
   Field: {
     props: fieldSchema,
     description:
@@ -212,6 +239,10 @@ export const directives = {
   },
 };
 export type Block = { id: string } & (
+  | { type: "Section"; props: z.infer<typeof sectionSchema> }
+  | { type: "Meter"; props: z.infer<typeof meterSchema> }
+  | { type: "Compose"; props: z.infer<typeof composeSchema> }
+  | { type: "Log"; props: z.infer<typeof logSchema> }
   | { type: "Field"; props: z.infer<typeof fieldSchema> }
   | { type: "TextBlock"; props: z.infer<typeof textSchema> }
   | { type: "Formula"; props: z.infer<typeof formulaSchema> }
@@ -243,9 +274,31 @@ function lines(code: string) {
   return entries;
 }
 function parseBlock(id: string, statement?: string): Block {
-  const m = statement?.match(/^(Field|TextBlock|Formula|Bars)\((.*)\)$/);
+  const m = statement?.match(
+    /^(Field|TextBlock|Formula|Bars|Meter|Section|Compose|Log)\((.*)\)$/,
+  );
   requireValid(m);
   const args: unknown[] = JSON.parse("[" + m[2] + "]");
+  if (
+    m[1] === "Section" ||
+    m[1] === "Log" ||
+    m[1] === "Compose" ||
+    m[1] === "Meter"
+  ) {
+    const keys = Object.keys(components[m[1]].props.shape);
+    requireValid(keys.length === args.length);
+    const input = Object.fromEntries(keys.map((key, i) => [key, args[i]]));
+    switch (m[1]) {
+      case "Section":
+        return { id, type: m[1], props: sectionSchema.parse(input) };
+      case "Meter":
+        return { id, type: m[1], props: meterSchema.parse(input) };
+      case "Compose":
+        return { id, type: m[1], props: composeSchema.parse(input) };
+      case "Log":
+        return { id, type: m[1], props: logSchema.parse(input) };
+    }
+  }
   if (m[1] === "Field") {
     requireValid(args.length >= 4 && args.length <= 6);
     const props = fieldSchema.parse({
@@ -306,10 +359,51 @@ export function readProgram(code: string) {
   );
   const numeric: Record<string, number> = {},
     choices = new Map<string, string[]>();
-  let decorated = false;
+  const available = new Set<string>();
+  let decorated = false,
+    logged = false;
   return keys.map((key) => {
     requireValid(validId(key));
     const block = parseBlock(key, entries.get(key));
+    if (block.type === "Meter") {
+      const { value, target } = block.props;
+      requireValid(
+        Object.hasOwn(numeric, value) &&
+          value !== target &&
+          (Object.hasOwn(numeric, target) ||
+            (/^\d+(\.\d+)?$/.test(target) &&
+              Number(target) > 0 &&
+              Number.isFinite(Number(target)))),
+      );
+    }
+    if (block.type === "Log") {
+      const refs = block.props.references.split("|").map((k) => k.trim());
+      requireValid(
+        !logged &&
+          refs.length <= 12 &&
+          new Set(refs).size === refs.length &&
+          refs.every((k) => available.has(k)),
+      );
+      block.props.references = refs.join("|");
+      logged = true;
+    }
+    if (block.type === "Compose") {
+      const ids = Array.from(
+        block.props.pattern.matchAll(/\{(\w+)\}/g),
+        (m) => m[1],
+      );
+      requireValid(
+        ids.length > 0 &&
+          ids.length <= 32 &&
+          ids.every((k) => available.has(k)) &&
+          !/[{}]/.test(block.props.pattern.replace(/\{\w+\}/g, "")),
+      );
+    }
+    if (
+      (block.type === "Field" && block.props.kind !== "file") ||
+      block.type === "Formula"
+    )
+      available.add(key);
     if (block.type === "TextBlock" && block.props.effect) {
       requireValid(!decorated);
       decorated = true;
@@ -371,6 +465,28 @@ export function results(blocks: Block[], values: Values) {
   return numbers;
 }
 
+export function interpolate(
+  pattern: string,
+  values: Values,
+  numbers: Record<string, number>,
+) {
+  return pattern.replace(/\{(\w+)\}/g, (_, id: string) => {
+    if (Object.hasOwn(numbers, id))
+      return Number.isFinite(numbers[id])
+        ? String(Number(numbers[id].toPrecision(10)))
+        : "—";
+    return Object.hasOwn(values, id) && values[id]
+      ? values[id].slice(0, 4000)
+      : "—";
+  });
+}
+
+export function interactive(blocks: Block[]) {
+  return blocks.some((b) =>
+    ["Formula", "Compose", "Meter", "Bars", "Log"].includes(b.type),
+  );
+}
+
 function parts(raw: string, max: number, size: number) {
   const list = raw.split("|").map((v) => v.trim());
   requireValid(
@@ -424,8 +540,8 @@ export function validateGeneration(
       "The tool changed while this edit was running. Retry with the current version.",
     );
   const code = normalizeOutput(output);
-  const calculator =
-    !base && wantsCalculator(text) && route(text, false) !== "explain";
+  const question = route(text, false) === "explain";
+  const calculator = !base && wantsCalculator(text) && !question;
   const terminal = code.match(
     /^root\s*=\s*Sheet\(\s*\[\s*(\w+)\s*\]\s*\)\s*\n\s*\1\s*=\s*(Ask|DataGrid|OpenTool)\((.*)\)$/,
   );
@@ -444,7 +560,7 @@ export function validateGeneration(
         options: options ? parts(options, 5, 80) : [],
       };
     }
-    requireValid(!base && !calculator);
+    requireValid(!base && !calculator && !question);
     if (terminal[2] === "DataGrid") {
       const { title, columns } = directives.DataGrid.props.parse({
         title: args[0],
@@ -452,14 +568,48 @@ export function validateGeneration(
       });
       return { type: "grid" as const, title, columns: parts(columns, 20, 80) };
     }
+    const selection = directives.OpenTool.props.parse({
+      kind: args[0],
+      query: args[1],
+    });
+    if (isCreation(text) && selection.kind === "inventory")
+      throw Error(
+        "Build a custom inventory with the requested fields, calculations and Log or DataGrid.",
+      );
     return {
       type: "tool" as const,
-      ...directives.OpenTool.props.parse({ kind: args[0], query: args[1] }),
+      ...selection,
     };
   }
-  const question = base && route(text, false) === "explain";
-  const merged = mergeProgram(question ? "" : base, code, revision, latest);
+  const merged = mergeProgram(
+    question ? "" : base,
+    code,
+    revision,
+    latest,
+    /\b(remove|drop|replace|delete|convert|change|optional|instead|switch|redesign|rework)\b/i.test(
+      text,
+    ),
+  );
   const blocks = readProgram(merged);
+  if (
+    !question &&
+    !base &&
+    isCreation(text) &&
+    /\b(form|survey|questionnaire|tracker|calculator|interactive|dashboard|app|planner)\b/i.test(
+      text,
+    ) &&
+    !blocks.some((b) => b.type === "Field")
+  )
+    throw Error(
+      "Build usable fields for this request or ask a precise question with Ask.",
+    );
+  if (
+    base &&
+    !question &&
+    readProgram(base).some((b) => b.type === "Log") &&
+    !blocks.some((b) => b.type === "Log")
+  )
+    throw Error("Keep the existing log so saved entries remain accessible.");
   if (question)
     requireValid(
       blocks.length === 1 &&
@@ -566,6 +716,7 @@ export function mergeProgram(
   delta: string,
   revision: number,
   latest: number,
+  allowFieldChanges = false,
 ) {
   if (revision !== latest)
     throw Error(
@@ -580,7 +731,7 @@ export function mergeProgram(
   const merged = base ? mergeStatements(base, delta) : delta;
   const after = readProgram(merged);
   for (const b of before)
-    if (b.type === "Field" && b.props.required)
+    if (b.type === "Field" && b.props.required && !allowFieldChanges)
       requireValid(
         after.some(
           (a) =>
@@ -600,100 +751,6 @@ export function field(
   options = "",
 ): Block {
   return { type: "Field", id, props: { label, kind, required, options } };
-}
-export function formProgram(text: string) {
-  const list: Block[] = [];
-  if (/workshop/i.test(text)) {
-    list.push(
-      field("name", "Full name", "text", true),
-      field("email", "Email", "email", true),
-      field("attendance", "Applying as", "choice", true, "Individual|Team"),
-      conditional("team", "Team name", "text", "attendance=Team"),
-      conditional("members", "Other members", "long", "attendance=Team"),
-      field("project", "What will you build?", "long", true),
-      field("access", "Access needs"),
-      field(
-        "consent",
-        "I agree to share this application for review",
-        "checkbox",
-        true,
-      ),
-    );
-  } else if (/college|admission|university/i.test(text)) {
-    list.push(
-      field("name", "Full name", "text", true),
-      field("email", "Email", "email", true),
-      field("phone", "Phone"),
-      field("program", "Program", "choice", true, "Undergraduate|Postgraduate"),
-      field("subject", "Subject area", "text", true),
-      field("start", "Start date", "date"),
-      field("school", "School transcript (.txt or .md)", "file", true),
-      conditional(
-        "degree",
-        "Degree transcript (.txt or .md)",
-        "file",
-        "program=Postgraduate",
-      ),
-      field("agreement", "Information is accurate", "checkbox", true),
-    );
-  } else if (/survey|satisfaction|feedback/i.test(text)) {
-    list.push(
-      field(
-        "rating",
-        "How would you rate your experience?",
-        "choice",
-        true,
-        "Excellent|Good|Fair|Poor",
-      ),
-      conditional(
-        "comment",
-        "What could we improve?",
-        "long",
-        "rating=Fair|Poor",
-      ),
-    );
-  } else {
-    list.push(
-      field("name", "Full name", "text", true),
-      field("email", "Email", "email", true),
-    );
-    if (/job|application|hiring|career/i.test(text))
-      list.push(
-        field("role", "Role", "text", true),
-        field("cv", "CV (.txt or .md)", "file", true),
-        field(
-          "consent",
-          "I agree to share my application for review",
-          "checkbox",
-          true,
-        ),
-      );
-    else if (/rsvp|event|registration|signup/i.test(text))
-      list.push(
-        field("attendance", "Attendance", "choice", true, "In person|Online"),
-        field("access", "Access needs", "long"),
-      );
-    else list.push(field("message", "Message", "long"));
-  }
-  return encode(list);
-}
-function conditional(
-  id: string,
-  label: string,
-  kind: "file" | "long" | "text",
-  condition: string,
-): Block {
-  return {
-    id,
-    type: "Field",
-    props: {
-      label,
-      kind,
-      required: kind === "file" || id === "team",
-      options: "",
-      condition,
-    },
-  };
 }
 export function activeBlocks(code: string, values: Values) {
   const visible = new Set<string>();
@@ -746,6 +803,26 @@ export function compatibleValues(
       return [[b.id, values[b.id]]];
     }),
   );
+}
+
+// A model can propose a structural change. Losing an answer or weakening a
+// required field always needs a separate decision on the original revision.
+export function planEdit(base: string, code: string, values: Values) {
+  const after = readProgram(code);
+  const kept = cleanAnswers(code, compatibleValues(base, code, values));
+  const affected = readProgram(base).flatMap((b) => {
+    if (b.type !== "Field") return [];
+    const next = after.find((n) => n.id === b.id);
+    const removed =
+      b.props.required &&
+      (next?.type !== "Field" ||
+        !next.props.required ||
+        next.props.kind !== b.props.kind);
+    return removed || (values[b.id] && !Object.hasOwn(kept, b.id))
+      ? [b.props.label]
+      : [];
+  });
+  return { kept, affected };
 }
 export class AnswerError extends Error {
   constructor(
