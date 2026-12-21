@@ -36,7 +36,7 @@ try {
     waitUntil: "networkidle",
     timeout: 120000,
   });
-  if (await page.locator(".air-gate").count()) await button("Continue With Guest").click();
+  if (await page.locator(".air-gate").count()) await button("Continue as guest").click();
   await button("Settings").click();
   await drawer.locator('svg[data-icon="palette"]').waitFor();
   await drawer.locator('svg[data-icon="user"]').waitFor();
