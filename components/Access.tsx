@@ -1,21 +1,22 @@
 "use client";
-import { useEffect, useState, type ReactNode } from "react";
+import { ArrowRight } from 'lucide-react';
+import { memo, useEffect, useState, type ReactNode } from "react";
 import { db, headers } from "../lib/host";
 import { guest } from "../lib/guest";
 import "./access.css";
 
-function Filaments() {
+const Filaments = memo(function Filaments() {
   return (
     <svg className="gate-art" viewBox="-360 -220 720 440" aria-hidden="true">
       <defs>
         <linearGradient id="thread" x2="1" y2=".28">
           {[
-            "#3844fc",
+            "#2850ff",
             "#558aff",
-            "#ceffff",
+            "#cceaff",
             "#137cff",
-            "#4741ff",
-            "#87faff",
+            "#174bff",
+            "#74c3ff",
             "#327aff",
           ].map((color, i) => (
             <stop key={color} offset={i / 6} stopColor={color} />
@@ -32,18 +33,17 @@ function Filaments() {
             return (j ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1);
           }).join("");
           return (
-            <path
-              key={i}
+            <g key={i}><path
               d={d}
               strokeWidth={i % 15 === 0 ? 1.5 : 0.85}
-              opacity={0.72 + 0.25 * a}
-            />
+              opacity={0.72 + 0.25 * a}/>
+            {i%4===0 && <path className="gate-stream" d={d} pathLength="100" strokeDasharray="4 96" strokeWidth={1.25} strokeLinecap="round" stroke="#e2f6ff" opacity=".8" style={{animationDelay: (-i*.13)+"s"}}/>}</g>
           );
         })}
       </g>
     </svg>
   );
-}
+});
 export default function Access({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(true);
@@ -144,8 +144,8 @@ export default function Access({ children }: { children: ReactNode }) {
             }
           }}
         >
-          <h1>Welcome back</h1>
-          <p>Sign in to your OmniCanvas workspace.</p>
+          <h1>Open your canvas</h1>
+          <p>Sign in or try OmniCanvas as a guest.</p>
           <label htmlFor="gate-email">Email</label>
           <input
             id="gate-email"
@@ -187,7 +187,7 @@ export default function Access({ children }: { children: ReactNode }) {
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="1.7"
+                strokeWidth="1.5"
               >
                 <path d="M2 12Q12 -3 22 12Q12 27 2 12Z" />
                 <circle cx="12" cy="12" r="3" />
@@ -202,7 +202,7 @@ export default function Access({ children }: { children: ReactNode }) {
           )}
           {error && <div role="alert">{error}</div>}
           <button className="gate-login" disabled={busy}>
-            {busy ? "Connecting…" : "Sign in"} <span aria-hidden="true">→</span>
+            {busy ? "Connecting…" : "Sign in"} <ArrowRight size={18} strokeWidth={1.5} aria-hidden/>
           </button>
           <div className="gate-or">or</div>
           <button
@@ -214,10 +214,10 @@ export default function Access({ children }: { children: ReactNode }) {
               setReady(true);
             }}
           >
-            Continue With Guest
+            Continue as guest
           </button>
           <small>
-            Guest work stays in this browser. Up to 6 AI requests per day per
+            Guest work stays in this browser. Up to 6 AI requests a day per
             network, subject to shared limits. Prompts and selected layouts go
             to Gemini or Groq.
           </small>
