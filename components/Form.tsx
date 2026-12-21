@@ -49,17 +49,28 @@ import {
   field,
   fieldSchema,
   readProgram,
+  interactive,
+  interpolate,
   results,
-  formProgram,
   checkAnswers,
   type Block,
 } from "../lib/program";
 import { rebuildJson } from "../lib/structured";
 import { type Data, uid, download } from "../lib/workspace";
 import { makeBoard } from "../lib/board";
+type RecordEntry = {
+  id: string;
+  time: string;
+  fields: { label: string; value: string }[];
+};
+type History = { entries: RecordEntry[]; save: (rows: RecordEntry[]) => void };
 type State = {
   numbers?: Record<string, number>;
   labels?: Record<string, string>;
+  layout?: Record<string, string>;
+  history?: History;
+  draft?: boolean;
+  validate?: () => void;
   invalid?: AnswerError;
   values: Values;
   change: (id: string, v: string) => void;
@@ -71,7 +82,7 @@ const Field = defineComponent({
   name: "Field",
   ...components.Field,
   component: function Control({ props: p, statementId: id = "" }) {
-    const { values, change, error, invalid } = useContext(Bindings)!,
+    const { values, change, error, invalid, layout } = useContext(Bindings)!,
       value = values[id] || "",
       issue = invalid?.fieldId === id ? invalid.message : "",
       issueId = useId();
@@ -170,7 +181,11 @@ const Field = defineComponent({
         className={ui.field}
         ref={fieldRef}
         data-field-id={id}
-        data-compact={!p.control && ["number", "date"].includes(p.kind)}
+        data-compact={
+          layout?.[id]
+            ? layout[id] === "columns" && !["long", "file"].includes(p.kind)
+            : !p.control && ["number", "date"].includes(p.kind)
+        }
         tabIndex={-1}
       >
         {p.control && bitsEnabled ? (
@@ -214,7 +229,14 @@ const numberFormat = new Intl.NumberFormat(undefined, {
   maximumSignificantDigits: 10,
 });
 function numericState(blocks: Block[], values: Values) {
+  let group = "";
+  const layout: Record<string, string> = {};
+  for (const b of blocks) {
+    if (b.type === "Section") group = b.props.layout;
+    layout[b.id] = group;
+  }
   return {
+    layout,
     numbers: results(blocks, values),
     labels: Object.fromEntries(
       blocks.flatMap((b) =>
@@ -285,10 +307,10 @@ const Bars = defineComponent({
                 <div
                   data-negative={Number(n) < 0}
                   style={{
-                    width:
-                      (n && Number.isFinite(n)
-                        ? (100 * Math.abs(n)) / scale
-                        : 0) + "%",
+                    transform:
+                      "scaleX(" +
+                      (n && Number.isFinite(n) ? Math.abs(n) / scale : 0) +
+                      ")",
                   }}
                 />
               </div>
@@ -299,11 +321,238 @@ const Bars = defineComponent({
     );
   },
 });
+const Section = defineComponent({
+  name: "Section",
+  ...components.Section,
+  component: ({ props }) => <h3 className={ui.section}>{props.label}</h3>,
+});
+const percentage = new Intl.NumberFormat(undefined, {
+  style: "percent",
+  maximumFractionDigits: 1,
+});
+const Meter = defineComponent({
+  name: "Meter",
+  ...components.Meter,
+  component: function Gauge({ props }) {
+    const { numbers = {} } = useContext(Bindings)!;
+    const amount = numbers[props.value],
+      target = numbers[props.target] ?? Number(props.target);
+    const known =
+      Number.isFinite(amount) && Number.isFinite(target) && target > 0;
+    const fraction = known ? amount / target : 0;
+    const ratio = Math.max(0, Math.min(1, fraction));
+    return (
+      <div className={ui.gauge}>
+        <div className="row between">
+          <span>{props.label}</span>
+          <strong>
+            {known
+              ? percentage.format(fraction)
+              : Number.isFinite(target) && target <= 0
+                ? "Use a positive target"
+                : "—"}
+          </strong>
+        </div>
+        <div
+          aria-label={props.label}
+          role="meter"
+          aria-valuenow={ratio * 100}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuetext={
+            known
+              ? numberFormat.format(amount) +
+                " / " +
+                numberFormat.format(target)
+              : "Waiting for valid inputs"
+          }
+          className={ui.track}
+        >
+          <div style={{ transform: "scaleX(" + ratio + ")" }} />
+        </div>
+        {known && (
+          <small>
+            {numberFormat.format(amount)} / {numberFormat.format(target)}
+          </small>
+        )}
+      </div>
+    );
+  },
+});
+const Compose = defineComponent({
+  name: "Compose",
+  ...components.Compose,
+  component: function TextOutput({ props }) {
+    const { values, numbers = {}, draft, error } = useContext(Bindings)!;
+    const text = interpolate(props.pattern, values, numbers);
+    const [copied, setCopied] = useState("");
+    return (
+      <div className={ui.composed}>
+        <div className="row between">
+          <b>{props.label}</b>
+          {!draft && (
+            <button
+              type="button"
+              aria-label={"Copy " + props.label}
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(text);
+                  setCopied(text);
+                } catch {
+                  error("Clipboard unavailable. Select the text to copy it.");
+                }
+              }}
+            >
+              <Copy size={14} />
+              {copied === text ? "Copied" : "Copy"}
+            </button>
+          )}
+        </div>
+        <output aria-label={props.label}>{text}</output>
+      </div>
+    );
+  },
+});
+const Log = defineComponent({
+  name: "Log",
+  ...components.Log,
+  component: function Journal({ props }) {
+    const {
+      history,
+      values,
+      numbers = {},
+      labels = {},
+      validate,
+      error,
+    } = useContext(Bindings)!;
+    const [removing, setRemoving] = useState("");
+    const entries = history?.entries ?? [];
+    function save() {
+      if (!history) return;
+      try {
+        validate?.();
+        const fields = props.references.split("|").flatMap((id) => {
+          if (!labels[id]) return [];
+          if (Object.hasOwn(numbers, id) && !Number.isFinite(numbers[id]))
+            throw Error("Check the inputs for " + labels[id] + ".");
+          const value = Object.hasOwn(numbers, id)
+            ? String(numbers[id])
+            : values[id]?.trim();
+          return value ? [{ label: labels[id], value }] : [];
+        });
+        if (!fields.length) throw Error("Enter a value before saving.");
+        if (entries.length >= 200)
+          throw Error(
+            "This log is full. Download your entries before removing any.",
+          );
+        history.save([
+          { id: uid(), time: new Date().toISOString(), fields },
+          ...entries,
+        ]);
+        error("");
+      } catch (e) {
+        error(
+          e instanceof Error ? e.message : "Check your inputs before saving.",
+        );
+      }
+    }
+    return (
+      <div className={ui.log}>
+        <div className="row between">
+          <button
+            type="button"
+            className="primary"
+            disabled={!history}
+            onClick={save}
+          >
+            <Plus size={16} />
+            {props.label}
+          </button>
+          {entries.length > 0 && (
+            <button
+              type="button"
+              onClick={() =>
+                download(
+                  "entries.json",
+                  new Blob([JSON.stringify(entries, null, 2)], {
+                    type: "application/json",
+                  }),
+                )
+              }
+            >
+              <Download size={15} />
+              Download
+            </button>
+          )}
+        </div>
+        {history && (
+          <small role="status">
+            {entries.length
+              ? entries.length +
+                (entries.length === 1 ? " entry" : " entries") +
+                " in this canvas"
+              : "Save a snapshot to this canvas"}
+          </small>
+        )}
+        {entries.map((row) => (
+          <div key={row.id} className={ui.entry}>
+            <div className="row between">
+              <time dateTime={row.time}>
+                {new Date(row.time).toLocaleString()}
+              </time>
+              {removing === row.id ? (
+                <div className="row">
+                  <button type="button" onClick={() => setRemoving("")}>
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      history?.save(entries.filter((e) => e.id !== row.id));
+                      setRemoving("");
+                    }}
+                  >
+                    Remove entry
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  aria-label="Remove saved entry"
+                  onClick={() => setRemoving(row.id)}
+                >
+                  <Trash2 size={15} />
+                </button>
+              )}
+            </div>
+            <dl>
+              {row.fields.map((cell, i) => (
+                <div key={i}>
+                  <dt>{cell.label}</dt>
+                  <dd>{cell.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        ))}
+      </div>
+    );
+  },
+});
 const Sheet = defineComponent({
   name: "Sheet",
   props: z.object({
     children: z.array(
-      z.union([Field.ref, TextBlock.ref, Formula.ref, Bars.ref]),
+      z.union([
+        Field.ref,
+        TextBlock.ref,
+        Formula.ref,
+        Bars.ref,
+        Section.ref,
+        Meter.ref,
+        Compose.ref,
+        Log.ref,
+      ]),
     ),
   }),
   description: "An ordered set of controls",
@@ -313,9 +562,20 @@ const Sheet = defineComponent({
 });
 const library = createLibrary({
   root: "Sheet",
-  components: [Sheet, Field, TextBlock, Formula, Bars],
+  components: [
+    Sheet,
+    Field,
+    TextBlock,
+    Formula,
+    Bars,
+    Section,
+    Meter,
+    Compose,
+    Log,
+  ],
 });
 export function DraftFields({
+  previous,
   code,
   values,
   update,
@@ -323,8 +583,16 @@ export function DraftFields({
   code: string;
   values: Values;
   update?: (next: Values) => void;
+  previous?: string;
 }) {
-  const blocks = readProgram(code);
+  const blocks = activeBlocks(code, values);
+  const before = previous
+    ? new Map(readProgram(previous).map((b) => [b.id, JSON.stringify(b)]))
+    : undefined;
+  const changes = before
+    ? blocks.filter((b) => before.get(b.id) !== JSON.stringify(b))
+    : blocks;
+  const shown = changes.length ? changes : blocks;
   return (
     <fieldset
       disabled={!update}
@@ -344,18 +612,21 @@ export function DraftFields({
           ? "Start filling in while the rest loads"
           : update
             ? "Preview"
-            : "Proposed changes"}
+            : changes.length
+              ? "Proposed changes"
+              : "Updated order"}
       </legend>
       <Bindings.Provider
         value={{
           ...numericState(blocks, values),
+          draft: true,
           values,
-          change: (id, value) => update?.({ ...values, [id]: value }),
+          change: (id, value) => update?.(cleanAnswers(code,{ ...values, [id]: value })),
           error: () => {},
         }}
       >
         <Renderer
-          response={code}
+          response={encode(shown)}
           isStreaming={true}
           library={library}
           publishObservability={false}
@@ -393,6 +664,7 @@ async function api(action: string, data: Data) {
 const message = (e: unknown) =>
   e instanceof Error ? e.message : "Unable to complete this action.";
 function FormView({
+  history,
   code,
   title,
   values,
@@ -401,6 +673,7 @@ function FormView({
   saved,
   saveStep,
 }: {
+  history?: History;
   saved?: number;
   title?: string;
   saveStep?: (n: number) => void;
@@ -426,7 +699,7 @@ function FormView({
       ),
   );
   const fields = visible.filter((b) => b.type === "Field");
-  const calculator = !token && visible.some((b) => b.type === "Formula");
+  const calculator = !token && interactive(visible);
   const pages =
     visible.length >= 6 && fields.length === visible.length
       ? Math.ceil(fields.length / 3)
@@ -610,6 +883,15 @@ function FormView({
           <Bindings.Provider
             value={{
               ...numericState(visible, values),
+              history,
+              validate: () => {
+                try {
+                  checkAnswers(code, values);
+                } catch (e) {
+                  if (e instanceof AnswerError) setInvalid(e);
+                  throw e;
+                }
+              },
               values,
               invalid,
               change: (id, v) => {
@@ -941,11 +1223,11 @@ export default function Form({ item, patch, add, source }: Host) {
     [busy, setBusy] = useState(false);
   const d = item.data,
     id = item.id,
-    code = String(d.code || formProgram(String(d.query || ""))),
-    blocks = readProgram(code),
+    code = String(d.code || ""),
+    blocks = code ? readProgram(code) : [],
     values = (d.values || {}) as Values,
     token = String(d.token || "");
-  const calculator = blocks.some((b) => b.type === "Formula") && !token;
+  const calculator = interactive(blocks) && !token;
   const canCollect =
     process.env.NEXT_PUBLIC_OMNI_HOSTED !== "yes" &&
     !calculator &&
@@ -953,6 +1235,12 @@ export default function Form({ item, patch, add, source }: Host) {
   const url = token ? location.origin + "/respond#" + token : "";
   if (item.kind === "responses")
     return <Responses id={source?.id || ""} add={add} />;
+  if (!code)
+    return (
+      <p role="alert">
+        This saved layout is missing. Restore a previous version from Settings.
+      </p>
+    );
   function changeField(
     index: number,
     props: Partial<Extract<Block, { type: "Field" }>["props"]>,
@@ -1029,7 +1317,7 @@ export default function Form({ item, patch, add, source }: Host) {
                 ) : (
                   <AirIcon name="eye" />
                 )}
-                {calculator && m === "Preview" ? "Calculate" : m}
+                {calculator && m === "Preview" ? "Use" : m}
               </button>
             ))}
           </div>
@@ -1076,6 +1364,10 @@ export default function Form({ item, patch, add, source }: Host) {
       {mode === "Preview" || (mode === "Share" && !canCollect) ? (
         <FormView
           title={item.title}
+          history={{
+            entries: (d.entries as RecordEntry[]) || [],
+            save: (entries) => patch({ entries }),
+          }}
           saved={Number(d.step || 0)}
           saveStep={(step) => patch({ step })}
           code={code}
