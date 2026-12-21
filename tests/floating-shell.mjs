@@ -90,6 +90,17 @@ try {
     assert(await editor.evaluate((e) => e === document.activeElement));
   }
   await p.setViewportSize({ width: 1280, height: 620 });
+  for (const name of ["Activity", "Saved exports"]) {
+    await button(name).click();
+    const panel = p.getByRole("dialog");
+    await panel.waitFor();
+    await p.waitForTimeout(300);
+    assert(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    await p.screenshot({ path: "../qa/air/blue-" + name.replace(" ", "-") + ".png" });
+    await p.keyboard.press("Escape");
+    await panel.waitFor({ state: "hidden" });
+    assert(await button(name).evaluate(el => el === document.activeElement));
+  }
   await button("New tab").click();
   await p.getByRole("tab").last().press("ArrowLeft");
   await button("Close Canvas 2").click();
