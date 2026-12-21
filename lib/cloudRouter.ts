@@ -192,7 +192,9 @@ export function routeStream(
                         repaired = true;
                         repair =
                           e instanceof Error &&
-                          e.message.startsWith("A calculator")
+                          /^(A calculator|Build usable fields|Build a custom inventory|Keep the existing log|Check formula syntax|No changes were made|This edit would remove)/.test(
+                            e.message,
+                          )
                             ? e.message
                             : "Validation failed. Use one Sheet referencing separate named lines. Check supported components, positional arguments, required fields, IDs and earlier numeric dependencies. Use plain fields without effects. If the goal needs clarification, use only Ask.";
                         queue.unshift(route);
