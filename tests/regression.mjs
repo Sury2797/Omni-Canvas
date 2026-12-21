@@ -5,6 +5,9 @@ const origin = process.env.BASE_URL || "http://127.0.0.1:3210";
 const commands = [
   ...[
     "workspace",
+    "generative",
+    "composition",
+    "shell",
     "recovery",
     "flows",
     "tools",
@@ -29,6 +32,7 @@ for (const args of commands) {
     env: {
       ...process.env,
       BASE_URL: origin,
+      OMNI_LIVE_FREE: "0",
       OMNI_ROOM_TEST: origin,
       BOARD_BROWSER: "1",
     },
