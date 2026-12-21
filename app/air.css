@@ -1046,9 +1046,6 @@ svg.air-icon {
   .workspace .canvas-actions :is(.rail,.view-actions) {bottom:max(10px,env(safe-area-inset-bottom))}
   .workspace .handle-actions .icon {width:30px}
 }
-@media(max-width:1099px) and (min-width:721px) {
-  .workspace:not(.empty) .dock[data-folded=true] {margin-bottom:50px}
-}
 :root[style*="--air-height"] .workspace:not(.empty) .canvas-actions {display:none}
 :root[style*="--air-height"] .workspace:not(.empty) :is(.plane,.dock[data-folded]) {margin-block:0}
 @media(prefers-reduced-motion:reduce){
@@ -1254,7 +1251,7 @@ select:not([multiple],[size]):disabled {cursor:not-allowed;opacity:.62}
   padding:10px 12px;
 }
 .workspace .settings-list :is(.settings-action,.settings-keys summary) {
-  width:100%;border-radius:9px;padding:0 6px;gap:10px;
+  width:100%;border-radius:9px;padding:0 6px;gap:10px;justify-content:flex-start;
 }
 .workspace .settings-list :is(.settings-action,.settings-keys summary):hover {background:var(--soft)}
 .workspace .settings-backups small:is(#export-note,#snapshot-note) {padding-left:32px}
@@ -1267,3 +1264,24 @@ select:not([multiple],[size]):disabled {cursor:not-allowed;opacity:.62}
   .workspace .drawer:not([data-anchor]) {animation:air-side-in .24s var(--ease)}
 }
 @keyframes air-side-in {from {opacity:0;translate:18px 0}}
+
+.workspace .drawer .activity-row {
+  display:grid;grid-template-columns:minmax(0,1fr);gap:5px;
+  position:relative;background:none;border:0;padding:4px 2px 6px 22px;
+  font-size:14px;line-height:1.45;
+}
+.workspace .activity-row::before {
+  content:"";position:absolute;top:8px;left:3px;
+  width:7px;height:7px;border-radius:50%;background:var(--control-edge);
+}
+.workspace .activity-row:first-child::before {background:var(--action)}
+.workspace .activity-row:not(:last-child)::after {
+  content:"";position:absolute;top:20px;bottom:-15px;left:6px;
+  border-left:1px solid var(--line);
+}
+.workspace .activity-row .activity-time {white-space:normal;font-size:12px}
+.workspace .drawer .drawer-empty {
+  border:0;background:var(--soft);padding:26px 16px;gap:10px;
+  font-size:14px;line-height:1.5;
+}
+.workspace .drawer .drawer-empty > svg {width:24px;height:24px;color:var(--muted)}
