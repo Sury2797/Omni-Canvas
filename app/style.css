@@ -583,9 +583,6 @@
   .dock:has([role="listbox"]) .welcome {
     visibility: hidden;
   }
-  .drawer .tool-entry {
-    scroll-margin-top: 56px;
-  }
   .hero-title {
     font-size: clamp(25px, min(7.6vw, 6.4vh), 54px);
     letter-spacing: -0.062em;
@@ -631,16 +628,6 @@
   }
   .quick-actions button svg {
     color: var(--link);
-  }
-  .browse kbd {
-    display: grid;
-    place-items: center;
-    width: 19px;
-    height: 20px;
-    border: 1px solid var(--line-strong);
-    color: var(--muted);
-    border-radius: 5px;
-    font: 12px var(--mono);
   }
   .scope {
     min-width: 0;
@@ -1063,8 +1050,7 @@
     font-weight: 500;
     white-space: nowrap;
   }
-  .drawer .entry,
-  .tool-entry {
+  .drawer .entry {
     display: flex;
     align-items: center;
     justify-content: flex-start;
@@ -1076,18 +1062,15 @@
     width: 100%;
     text-align: left;
   }
-  .drawer .entry:hover:not(:disabled),
-  .tool-entry:hover:not(:disabled) {
+  .drawer .entry:hover:not(:disabled) {
     border-color: var(--accent-ring);
     background: var(--soft);
   }
-  .entry svg:last-child,
-  .tool-entry svg:last-child {
+  .entry svg:last-child {
     margin-left: auto;
     color: var(--muted);
   }
-  .drawer .entry svg:first-child,
-  .tool-entry svg:first-child {
+  .drawer .entry svg:first-child {
     color: var(--link);
   }
   .tool-meta {
@@ -1095,10 +1078,6 @@
     gap: 1px;
     min-width: 0;
     flex: 1;
-  }
-  .tool-slash {
-    font: 11px/1.2 var(--mono);
-    color: var(--muted);
   }
   .object-row {
     display: flex;
@@ -1630,9 +1609,6 @@
   .omni-prompt button[aria-label] {
     min-width: 44px;
   }
-  .browse kbd {
-    display: none;
-  }
 }
 @media (max-width: 1020px) {
   .top,
@@ -1732,9 +1708,6 @@
 }
 @media (max-width: 386px) {
   .project .project-label,
-  .tool-slash {
-    display: none;
-  }
   .canvas-actions .modes button {
     padding: 0;
   }
