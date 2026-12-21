@@ -24,7 +24,7 @@ export function IconSymbols() {
               key={name}
               id={"air-icon-" + name}
               viewBox="0 0 24 24"
-              dangerouslySetInnerHTML={{ __html: icon.body }}
+              dangerouslySetInnerHTML={{ __html: icon.body.replace('stroke-width="2"', 'stroke-width="1.8"') }}
             />
           );
         })}
