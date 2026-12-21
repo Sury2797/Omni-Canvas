@@ -29,30 +29,15 @@ try {
   assert.equal(await theme(), "light");
   await shot("light");
   await button("Toggle theme").click();
-  await button("Browse tools").click();
-  const search = page.getByLabel("Filter tools");
-  await page.waitForFunction(() =>
-    document.activeElement?.classList.contains("drawer-search"),
-  );
-  await shot("library");
-  await search.press("ArrowDown");
-  await page.keyboard.press("ArrowDown");
-  assert.equal(
-    await page.evaluate(() => document.activeElement.value),
-    "calculator",
-  );
-  await page.keyboard.press("Escape");
-  await search.waitFor({ state: "hidden" });
-  await page.keyboard.press("/");
-  assert.equal(await search.count(),0);
-  await button("Browse tools").click();
-  await page.waitForFunction(() =>
-    document.activeElement?.classList.contains("drawer-search"),
-  );
+  assert.equal(await button("Browse tools").count(), 0);
   await page.keyboard.press("Control+k");
-  assert.ok(await active(search));
-  await search.fill("cal");
-  await search.press("Enter");
+  await command.pressSequentially("/form");
+  assert.equal(await page.getByRole("listbox").count(), 0);
+  assert.equal(await command.inputValue(), "/form");
+  await command.fill("7*9");
+  await command.press("Enter");
+  await button("Edit numbers").click();
+  assert.equal(await button("Add tool").count(), 0);
   const card = page.getByRole("article");
   await card.waitFor();
   await shot("tool");
@@ -126,7 +111,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    "Theme, tool search, modal shortcuts, deletion confirmation, tab keys, contextual arithmetic and saved dimensions passed",
+    "Theme, prompt-only creation, modal shortcuts, deletion confirmation, tab keys, contextual arithmetic and saved dimensions passed",
   );
 } catch (error) {
   await shot("failure").catch((e) => console.error(e.message));
