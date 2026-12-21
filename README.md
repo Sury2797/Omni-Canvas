@@ -18,7 +18,7 @@ Describe a tool in your own words, use it on the canvas, then select it to ask f
 
 ## First canvas
 
-1. Open the app and choose **Continue With Guest**. Check the model picker for **Auto cloud**. Use non-sensitive prompts.
+1. Open the app and choose **Continue as guest**. Check the model picker for **Auto cloud**. Use non-sensitive prompts.
 2. Try “I weave ribbon at 15 cm an hour. Give me editable speed and hours, show total length and plot the first eight hours.”
 3. Set the duration to 4 hours. Look for 60 cm. Change the speed to 20 and check for 80 cm. Select the tool and ask “Add a field for waste percentage and show usable length.”
 4. Wait for the save indicator, then reload in the same browser profile. A new tab on the canvas can hold a separate task.
