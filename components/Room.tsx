@@ -1416,7 +1416,11 @@ function Player({
           trackFile={
             track.youtube || track.sample !== undefined
               ? undefined
-              : async () => (await localMedia<Blob>(track.id)) ?? undefined
+              : async () => {
+                  // Advancing the queue unmounts this track's caption worker.
+                  pause();
+                  return (await localMedia<Blob>(track.id)) ?? undefined;
+                }
           }
           transcripts={transcripts}
           active={index}

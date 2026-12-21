@@ -222,9 +222,15 @@ export default function Transcriber({
               Stop transcription
             </button>
           ) : track ? (
-            <button type="button" onClick={() => start()}>
-              Transcribe track
-            </button>
+            <>
+              <small>
+                Playback pauses during transcription. Stay on this track with
+                Captions open until the transcript is saved.
+              </small>
+              <button type="button" onClick={() => start()}>
+                Transcribe track
+              </button>
+            </>
           ) : (
             <label>
               Choose audio or video to transcribe

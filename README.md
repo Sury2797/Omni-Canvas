@@ -139,7 +139,11 @@ OpenUI can combine up to four `Lookup(label, source, query)` blocks with other c
 - A generated sheet can combine `Transcript("Interview")` with notes, calculations, logs and other controls. The speech runtime files in `public/speech` are generated from pinned npm packages before development and production builds. Keep the worker and prebuild script in source control.
 
 
-Run `node tests/browse-live.mjs` with BASE_URL set to a local-mode server or the hosted site. Set SPEECH_CLIP to a local speech sample saying “The library opens at nine in the morning. Remember to bring your notebook and a pencil.” to include recognition and export checks. Run `node tests/context-browser.mjs` and `node tests/public-lookup.mjs` against a hosted-mode preview on port 3262 with Chrome and network access.
+Run `node tests/browse-live.mjs` with BASE_URL set to a local-mode server or the hosted site. Set SPEECH_CLIP to a local speech sample saying “The library opens at nine in the morning. Remember to bring your notebook and a pencil.” to include recognition and export checks. Set ROOM_SPEECH=1 with the same clip on a local-mode server at 127.0.0.1 to check that an imported track pauses for captions and reopens with them saved. Keep Captions open during transcription.
+
+Run `node tests/bindings-browser.mjs` against a hosted-mode preview on 127.0.0.1 with BASE_URL set. This uses a controlled model stream and a real Wikipedia search. For a live check, set BASE_URL to https://omnicanvas-air.onrender.com and OMNI_LIVE_FREE=1. This sends two synthetic prompts and uses the shared guest allowance.
+
+Run `node tests/context-browser.mjs` and `node tests/public-lookup.mjs` against a hosted-mode preview on port 3262 with Chrome and network access.
 
 ## Run
 

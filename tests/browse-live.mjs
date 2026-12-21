@@ -22,8 +22,9 @@ p.on("console", (m) => {
 });
 try {
   await p.goto(base, { timeout: 100000 });
-  if (await p.locator(".air-gate").count()) {
-    await btn("Continue as guest").waitFor();
+  const guest = btn("Continue as guest");
+  await guest.or(cmd).first().waitFor({ timeout: 60000 });
+  if (await guest.isVisible()) {
     await shot("access-blue");
     await p.setViewportSize({ width: 375, height: 812 });
     await p.emulateMedia({ reducedMotion: "reduce" });
@@ -95,6 +96,25 @@ try {
     console.log(
       "Actual recording, cancellation, recognition, download, draft, note passed",
     );
+  }
+  if (process.env.ROOM_SPEECH === "1") {
+    assert.match(base, /^http:\/\/127\.0\.0\.1:\d+$/);
+    assert.ok(process.env.SPEECH_CLIP);
+    await p.goto(base + "/room");
+    await p.getByLabel("Import files").setInputFiles(process.env.SPEECH_CLIP);
+    await btn("Captions").click();
+    await btn("Transcribe track").waitFor();
+    await btn("Pause").waitFor();
+    await btn("Transcribe track").click();
+    await btn("Play").waitFor({ timeout: 5000 });
+    const search = p.getByPlaceholder(/Search captions/);
+    await search.waitFor({ timeout: 360000 });
+    await p.reload();
+    await btn("Captions").click();
+    await search.waitFor();
+    await p.getByRole("button", { name: /library|notebook|morning/i }).first().waitFor();
+    await shot("room-speech");
+    console.log("Room transcription paused playback and captions survived reload");
   }
   assert.deepEqual(errors, []);
 } finally {
