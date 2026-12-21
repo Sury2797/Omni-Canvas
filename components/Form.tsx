@@ -34,6 +34,7 @@ import LatticeLoader from "./bits/LatticeLoader";
 import StatusMark from "./bits/StatusMark";
 import WarmTooltip from "./bits/WarmTooltip";
 import ui from "./Form.module.css";
+import { PublicLookup } from "./PublicLookup";
 import { SeriesChart } from "./SeriesChart";
 import { FunctionPlot } from "./FunctionPlot";
 
@@ -284,6 +285,20 @@ const Plot = defineComponent({
   component: function Curve({ props }) {
     const { numbers = {} } = useContext(Bindings)!;
     return <FunctionPlot spec={props} numbers={numbers} />;
+  },
+});
+const Lookup = defineComponent({
+  name: "Lookup",
+  ...components.Lookup,
+  component: function Search({ props }) {
+    const state = useContext(Bindings);
+    return !state || state.draft || state.guest ? (
+      <strong>
+        {props.label} · {props.query}
+      </strong>
+    ) : (
+      <PublicLookup key={JSON.stringify(props)} {...props} />
+    );
   },
 });
 const Border = defineComponent({
@@ -585,6 +600,7 @@ const Sheet = defineComponent({
         TextBlock.ref,
         Formula.ref,
         Chart.ref,
+        Lookup.ref,
         Border.ref,
         Bars.ref,
         Plot.ref,
@@ -609,6 +625,7 @@ const library = createLibrary({
     Formula,
     Bars,
     Chart,
+    Lookup,
     Border,
     Plot,
     Section,

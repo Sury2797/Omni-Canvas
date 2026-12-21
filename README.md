@@ -103,6 +103,24 @@ If a release breaks the site, use the previous successful deploy in Render for i
 | `lib/workspace.ts` | Browser persistence and pending edit recovery |
 | `tests/` | Unit, browser and opt-in live checks |
 
+## Public lookups
+
+Try `Find videos about space` or `What's the weather in London?`. Review the editable terms, then press **Search**. No AI key is needed for these commands.
+
+| Command | What opens |
+| --- | --- |
+| `/videos space` | Internet Archive movies with source links and click-to-load players |
+| `/youtube jazz piano` | A YouTube search link. Results open on YouTube |
+| `/links Saturn` | Wikipedia titles and article links |
+| `/papers solar cells` | Crossref publications and DOI links |
+| `/github charts` | Public repositories, descriptions and star counts |
+| `/weather Lisbon` | Current temperature, humidity and wind from [Open-Meteo](https://open-meteo.com/). Check the matched city |
+| `/rates EUR` | Latest published daily exchange rates from Frankfurter |
+
+OpenUI can combine up to four `Lookup(label, source, query)` blocks with other controls. Each search sends the visible terms directly from your browser to the named source. The model never receives search results automatically. Search terms in a generated layout are part of the saved canvas. Temporary edits, results and refresh preferences reset on reload. **Refresh every 5 min** runs while the component is mounted and the page is visible. Stop cancels the current read and disables scheduled refresh. A failed refresh keeps the previous result and its time. Provider limits, browser policies and media restrictions can affect availability. These commands do not crawl arbitrary sites or transcribe videos.
+
+Run `node tests/public-lookup.mjs` against a hosted-mode preview on port 3262 with Chrome and network access.
+
 ## Run
 
 From the repository root run `npm ci` on first setup. For the current local workspace use `npm run build:local` then `npm run start:local`. Open http://127.0.0.1:3211. These commands isolate the local build in .next-local and keep the hosted guest preview separate. Stop the local server before rebuilding. For development use `npm run dev` on port 3210, which has separate browser storage.

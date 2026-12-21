@@ -180,7 +180,25 @@ const composeSchema = z.object({
   pattern: z.string().trim().min(1).max(1500),
 });
 const logSchema = z.object({ label, references: z.string().max(480) });
+export const lookupSchema = z.object({
+  label,
+  source: z.enum([
+    "videos",
+    "links",
+    "weather",
+    "github",
+    "rates",
+    "papers",
+    "youtube",
+  ]),
+  query: z.string().trim().min(2).max(120),
+});
 export const components = {
+  Lookup: {
+    props: lookupSchema,
+    description:
+      'Lookup("label","source","public query") lets the user run a search. Choose videos for Internet Archive movies, links for Wikipedia, papers for Crossref, weather for a city, github for repositories, rates for a base currency code, youtube for a YouTube search link. Never include personal data or credentials.',
+  },
   Border: {
     props: borderSchema,
     description:
@@ -276,6 +294,7 @@ export const directives = {
 };
 export type Block = { id: string } & (
   | { type: "Chart"; props: z.infer<typeof chartSchema> }
+  | { type: "Lookup"; props: z.infer<typeof lookupSchema> }
   | { type: "Border"; props: z.infer<typeof borderSchema> }
   | { type: "Plot"; props: PlotSpec }
   | { type: "Section"; props: z.infer<typeof sectionSchema> }
@@ -314,11 +333,12 @@ function lines(code: string) {
 }
 function parseBlock(id: string, statement?: string): Block {
   const m = statement?.match(
-    /^(Field|TextBlock|Formula|Bars|Chart|Border|Meter|Section|Compose|Log|Plot)\((.*)\)$/,
+    /^(Field|TextBlock|Formula|Bars|Chart|Lookup|Border|Meter|Section|Compose|Log|Plot)\((.*)\)$/,
   );
   requireValid(m);
   const args: unknown[] = JSON.parse("[" + m[2] + "]");
   if (
+    m[1] === "Lookup" ||
     m[1] === "Chart" ||
     m[1] === "Border" ||
     m[1] === "Plot" ||
@@ -331,6 +351,8 @@ function parseBlock(id: string, statement?: string): Block {
     requireValid(keys.length === args.length);
     const input = Object.fromEntries(keys.map((key, i) => [key, args[i]]));
     switch (m[1]) {
+      case "Lookup":
+        return { id, type: m[1], props: lookupSchema.parse(input) };
       case "Chart":
         return { id, type: m[1], props: chartSchema.parse(input) };
       case "Border":
@@ -410,10 +432,12 @@ export function readProgram(code: string) {
   const available = new Set<string>();
   let decorated = false,
     logged = false;
-  let plots = 0;
+  let plots = 0,
+    lookups = 0;
   return keys.map((key) => {
     requireValid(validId(key));
     const block = parseBlock(key, entries.get(key));
+    if (block.type === "Lookup") requireValid(++lookups <= 4);
     if (block.type === "Plot") {
       const { expression, start, end } = block.props;
       requireValid(
@@ -548,9 +572,16 @@ export function interpolate(
 
 export function interactive(blocks: Block[]) {
   return blocks.some((b) =>
-    ["Formula", "Compose", "Meter", "Bars", "Chart", "Log", "Plot"].includes(
-      b.type,
-    ),
+    [
+      "Formula",
+      "Compose",
+      "Meter",
+      "Bars",
+      "Chart",
+      "Lookup",
+      "Log",
+      "Plot",
+    ].includes(b.type),
   );
 }
 
@@ -841,7 +872,9 @@ export function validateGeneration(
     /\b(form|survey|questionnaire|tracker|calculator|interactive|dashboard|app|planner)\b/i.test(
       text,
     ) &&
-    !blocks.some((b) => b.type === "Field" || b.type === "Plot")
+    !blocks.some(
+      (b) => b.type === "Field" || b.type === "Lookup" || b.type === "Plot",
+    )
   )
     throw Error(
       "Build usable fields for this request or ask a precise question with Ask.",

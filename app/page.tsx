@@ -108,6 +108,7 @@ import {
 } from "../lib/workspace";
 import Tools, { Answer } from "../components/Tools";
 import dynamic from "next/dynamic";
+import { lookupCommand } from "../lib/lookup";
 import { designedField, designProgram, requestedEffect } from "../lib/program";
 import {
   previewProgram,
@@ -1458,6 +1459,22 @@ function Workspace() {
       t = active(p),
       s = selected(t),
       n = calculate(text);
+    const lookup = !t.clarification && lookupCommand(text);
+    if (lookup) {
+      const { label } = lookup;
+      add(
+        "generated",
+        {
+          code: encode([{ id: "lookup", type: "Lookup", props: lookup }]),
+          autoTitle: label,
+          values: {},
+        },
+        undefined,
+        label,
+        t.id,
+      );
+      return;
+    }
     if (text.startsWith("/") && !t.clarification) {
       if (p.model !== "Local") void generate(text, p, t);
       else
