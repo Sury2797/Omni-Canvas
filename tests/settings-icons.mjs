@@ -101,7 +101,7 @@ try {
   await selectFixture(page);
   await command.fill("Create a college admission form");
   await command.press("Enter");
-  await page.getByLabel(/Full name/).waitFor();
+  await page.getByRole("textbox", { name: /Full name/ }).waitFor();
   await page.locator('article svg[data-icon="user"]').first().waitFor();
   await page.locator('article svg[data-icon="mail"]').first().waitFor();
   const fitsCard = await button("Continue").evaluate(
