@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {formProgram} from "../lib/legacyForms";
 import { effects, type Effect } from "../lib/effects";
 import {
   designProgram,
   readProgram,
   encode,
   checkAnswers,
-  formProgram,
   cleanAnswers,
   mergeProgram,
 } from "../lib/program";
