@@ -45,6 +45,8 @@ export function evaluate(
   };
   if (!tokens.length || tokens.length > 128) invalid();
   let i = 0;
+  // A later reciprocal or min/max must not hide an invalid intermediate.
+  const finite = (n: number) => (Number.isFinite(n) ? n : NaN);
   function atom(): number {
     const v = tokens[i++];
     if (v === "(") {
@@ -75,7 +77,7 @@ export function evaluate(
     if (second !== undefined) {
       if (v === "min") return Math.min(first, second);
       if (v === "max") return Math.max(first, second);
-      if (v === "pow") return Math.pow(first, second);
+      if (v === "pow") return finite(Math.pow(first, second));
     } else {
       if (v === "sqrt") return Math.sqrt(first);
       if (v === "round") return Math.round(first);
@@ -95,13 +97,13 @@ export function evaluate(
       return operand();
     }
     const n = atom();
-    return tokens[i] === "^" ? (i++, n ** operand()) : n;
+    return tokens[i] === "^" ? (i++, finite(n ** operand())) : n;
   }
   function product() {
     let n = operand();
     while (tokens[i] === "*" || tokens[i] === "/") {
       const op = tokens[i++];
-      n = op === "*" ? n * operand() : n / operand();
+      n = finite(op === "*" ? n * operand() : n / operand());
     }
     return n;
   }
@@ -109,7 +111,7 @@ export function evaluate(
     let n = product();
     while (tokens[i] === "+" || tokens[i] === "-") {
       const op = tokens[i++];
-      n = op === "+" ? n + product() : n - product();
+      n = finite(op === "+" ? n + product() : n - product());
     }
     return n;
   }
@@ -119,6 +121,90 @@ export function evaluate(
 }
 export const wantsCalculator = (text: string) =>
   /\b(?:calc(?:ulator|ulater)?s?|estimators?|convert(?:er|or)s?)\b/i.test(text);
+
+// Only route unambiguous commands directly to installed tools. Let the model
+// compose requests with extra constraints, outputs or a different purpose.
+export function isDirectToolRequest(request: string) {
+  const text = request
+    .trim()
+    .toLowerCase()
+    .replace(/[.!?]+$/, "")
+    .replace(/^please\s+/, "")
+    .replace(
+      /^(?:open|show|start|launch|use|make|create|build|draft) (?:me )?(?:a |an |the )?/,
+      "",
+    )
+    .replace(/^(?:new|empty|blank) /, "");
+  return /^(?:form|table|note|checklist|inventory|listening room|simulation|(?:solar system|free fall) simulation|(?:image|thumbnail|design) studio|page reader|e?mail|files|spreadsheet|(?:dual )?video comparison (?:player|tool)|compare (?:my |two |these )?(?:files|documents|videos))$/.test(
+    text,
+  );
+}
+
+const polite = /^(?:(?:can|could|will|would) you\s+)?(?:please\s+)?/i;
+const creation =
+  /^(?:build|design|make|create|generate|construct|draft|develop|set up|give me|i (?:need|want|would like))\b/i;
+export function isCreation(text: string) {
+  return creation.test(text.trim().replace(polite, ""));
+}
+
+export function refersToSelection(raw: string) {
+  const text = raw.trim().replace(polite, "");
+  if (/^(?:new|another|separate|different)\b/i.test(text)) return false;
+  if (isCreation(text)) {
+    if (
+      /^(?:make|build|create|design|generate|draft)(?: me)? (?:a|an|another|new|separate|different)\b/i.test(
+        text,
+      )
+    )
+      return false;
+    return /\b(?:this|these|its|it|above|current|selected|same|instead)\b/i.test(
+      text,
+    );
+  }
+  return /^(?:also|now|and|with|without|instead|plus|update|change|add|include|edit|remove|modify|replace|insert|append|rename|reorder|swap|move|simplify|redesign|convert|turn|extend|improve|refine|adjust|rework|switch|rearrange|show me how|explain this|keep|use|put|show|reduce|increase|hide|display)\b|\b(this|here|these|its|it|above|current|selected|same|instead)\b/i.test(
+    text,
+  );
+}
+
+// Explicit operations use on-device engines or a real read connector. A noun
+// in a creative brief never selects a ready-made screen.
+export function shouldGenerate(raw: string, action: ReturnType<typeof route>) {
+  const text = raw.trim().replace(polite, "");
+  if (text.startsWith("/")) return true;
+  if (["pin", "cancel", "restricted"].includes(action)) return false;
+  if (action === "explain") return true;
+  if (
+    /^(?:import|extract|merge|split|compare (?:my |these |two )?(?:files|documents|videos)|play|read (?:https?|page)|edit (?:a |an )?(?:photo|image))\b/i.test(
+      text,
+    ) &&
+    ["files", "room", "pages", "studio"].includes(action)
+  )
+    return false;
+  if (
+    /^(?:find|search|look up|research|fetch|list|show me)\b/i.test(text) &&
+    ["jobs", "research", "monid"].includes(action)
+  )
+    return false;
+  if (
+    /^(?:open|launch|start)\s/i.test(text) &&
+    [
+      "room",
+      "files",
+      "pages",
+      "mail",
+      "studio",
+      "scene",
+      "monid",
+      "jobs",
+      "research",
+    ].includes(action) &&
+    (isDirectToolRequest(text) ||
+      /^(?:open|launch) (?:monid|research|job search)$/i.test(text))
+  )
+    return false;
+  if (/^draft an? e?mail[.!]?$/i.test(text)) return false;
+  return true;
+}
 
 export function route(raw: string, prior: boolean) {
   const text = raw
@@ -133,7 +219,7 @@ export function route(raw: string, prior: boolean) {
   )
     return "cancel";
   if (
-    /^(why|what|when|where|which|who|whose|how|explain|tell me about|is|does|do|are)\b/.test(
+    /^(why|what|when|where|which|who|whose|how|explain|tell me about|is|does|do|are|can i|can this|can it)\b/.test(
       text,
     )
   )
@@ -142,7 +228,13 @@ export function route(raw: string, prior: boolean) {
     /\b(buy|purchase|pay now|send|deploy|bypass|captcha|publish|execute|drive access|system commands?)\b/.test(
       text,
     ) &&
-    !/\b(don't send|do not send|draft|preview|without sending)\b/.test(text)
+    !/\b(don't send|do not send|draft|preview|without sending)\b/.test(text) &&
+    !(
+      isCreation(text) &&
+      /\b(?:button|interface|app|form|field|label|control|dashboard|simulator|calculator)\b/.test(
+        text,
+      )
+    )
   )
     return "restricted";
   if (
@@ -150,6 +242,10 @@ export function route(raw: string, prior: boolean) {
       text,
     ) ||
     (prior &&
+      (!wantsCalculator(text) ||
+        /\b(?:into|as|to|make|create|build|open|this|that|it) (?:a |an |the )?(?:editable |interactive |reusable )?calculator\b/.test(
+          text,
+        )) &&
       /\b(that answer|those numbers|the numbers|these numbers|this result|them|this|that|it)\b/.test(
         text,
       ) &&
@@ -160,6 +256,7 @@ export function route(raw: string, prior: boolean) {
   )
     return "calculator";
   if (wantsCalculator(text)) return "generate";
+  if (isDirectToolRequest(text) && /\bvideos?\b/.test(text)) return "room";
   if (
     /\b(?:build|create|make|design|generate|need|want)\b/.test(text) &&
     /\b(?:tracker|dashboard|planner|tool|app|budget|comparison|interactive|visualizer|widget|quiz|table|spreadsheet|workflow)\b/.test(
