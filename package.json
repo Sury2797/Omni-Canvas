@@ -13,7 +13,10 @@
     "browser": "node tests/workspace.mjs",
     "test:air": "node tests/air-browser.mjs && node --import tsx tests/air-workspace.mjs && node tests/air-charts.mjs",
     "icons": "tsx scripts/icons.tsx",
-    "monitor": "tsx scripts/monitor.ts"
+    "monitor": "tsx scripts/monitor.ts",
+    "build:local": "node scripts/local.mjs build",
+    "start:local": "node scripts/local.mjs start",
+    "check:ai": "node --import tsx scripts/check-ai.mjs"
   },
   "keywords": [],
   "author": "",
