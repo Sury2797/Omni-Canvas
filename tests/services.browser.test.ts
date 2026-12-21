@@ -9,7 +9,8 @@ test(
   { skip: process.env.OMNI_PUBLIC_READS !== "1", timeout: 240000 },
   async () => {
     const browser = await chromium.launch({ channel: "chrome" });
-    const evidence = (process.env.AIR_EVIDENCE_DIR || "../qa/evidence/")+"services-";
+    const evidence =
+      (process.env.AIR_EVIDENCE_DIR || "../qa/evidence/") + "services-";
     mkdirSync("../qa/evidence", { recursive: true });
     try {
       for (const mode of ["jobs", "research"]) {
@@ -67,31 +68,46 @@ test(
           if (mode === "jobs")
             assert.equal(await field.inputValue(), "Android");
           else await field.fill("Android");
-          const response = page.waitForResponse(
-            (r) =>
-              r.url().endsWith("/api/services") &&
-              r.request().postDataJSON().action === mode,
-            { timeout: 75000 },
-          );
-          await button.click();
-          const res = await response;
-          assert.match(res.headers()["content-type"], /ndjson/);
-          await page.waitForFunction(() => "publicSearchBody" in window);
-          const body = await page.evaluate(
-            () =>
-              (
-                window as unknown as Window & {
-                  publicSearchBody: Promise<string>;
-                }
-              ).publicSearchBody,
-          );
-          const stages: string[] = [];
-          const content = await readServiceStream(new Response(body), (stage) =>
-            stages.push(stage),
-          );
-          console.log(mode, stages);
-          assert.ok(stages.length && content.result);
-          const { rows, message } = content.result;
+          const run = async () => {
+            const response = page.waitForResponse(
+              (r) =>
+                r.url().endsWith("/api/services") &&
+                r.request().postDataJSON().action === mode,
+              { timeout: 75000 },
+            );
+            await button.click();
+            const res = await response;
+            assert.match(res.headers()["content-type"], /ndjson/);
+            await page.waitForFunction(() => "publicSearchBody" in window);
+            const body = await page.evaluate(
+              () =>
+                (
+                  window as unknown as Window & {
+                    publicSearchBody: Promise<string>;
+                  }
+                ).publicSearchBody,
+            );
+            const stages: string[] = [];
+            const content = await readServiceStream(
+              new Response(body),
+              (stage) => stages.push(stage),
+            );
+            console.log(mode, stages);
+            assert.ok(stages.length && content.result);
+            return content.result;
+          };
+          let result = await run();
+          const extendWindow = mode === "jobs" && !result.rows.length;
+          if (extendWindow) {
+            console.log("Empty calendar week", result.message);
+            await page.getByText("No matching results").waitFor();
+            await shot("empty-week");
+            await page
+              .getByRole("combobox", { name: /Posted/ })
+              .selectOption("seven");
+            result = await run();
+          }
+          const { rows, message } = result;
           console.log(mode, message);
           assert.ok(
             rows.length > 0,
@@ -110,7 +126,7 @@ test(
           assert.deepEqual(errors, []);
           assert.deepEqual(
             events.filter((a) => a !== "list"),
-            [mode],
+            extendWindow ? ["jobs", "jobs"] : [mode],
           );
           writeFileSync(
             evidence + mode + ".json",
