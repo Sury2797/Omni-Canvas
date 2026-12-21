@@ -46,7 +46,7 @@ export function PublicLookup({
     clean.length > 120
       ? "Shorten your public query to 120 characters."
       : bound !== undefined && clean.length < 2
-        ? "Fill in the linked field to search."
+        ? "Complete the linked fields to search."
         : source === "rates" && !/^[a-z]{3}$/i.test(clean)
           ? "Enter a three-letter currency code such as EUR."
           : source === "youtube" && /^https?:/i.test(clean) && !video
@@ -106,7 +106,7 @@ export function PublicLookup({
     return () => clearInterval(timer);
   }, [watch, busy, bound]);
   const matching = result?.query === clean;
-  const hits = result?.hits ?? [];
+  const hits = matching ? result.hits : [];
   const selected = chosen.length ? chosen : hits;
   const time = result ? new Date(result.time).toLocaleTimeString() : "";
   const playable =
@@ -129,6 +129,9 @@ export function PublicLookup({
           type="search"
           value={bound ?? term}
           readOnly={bound !== undefined}
+          title={
+            bound === undefined ? undefined : "Edit the linked fields above"
+          }
           maxLength={120}
           disabled={busy}
           onChange={(e) => {
@@ -228,7 +231,7 @@ export function PublicLookup({
       )}
       <small role="status">
         {busy ? "Checking " + provider + "…" : problem || message}{" "}
-        {result && source !== "youtube" && (
+        {matching && source !== "youtube" && (
           <>
             {hits.length} for “{result.query}” · {time}
             {hits.length > 1 &&
