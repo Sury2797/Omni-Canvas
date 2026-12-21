@@ -59,6 +59,26 @@ const Filaments = memo(function Filaments() {
     </svg>
   );
 });
+async function connect(asGuest: boolean) {
+  const response = await fetch("/api/generate", {
+    headers: await authHeaders(asGuest),
+    signal: AbortSignal.timeout(12000),
+    cache: "no-store",
+  });
+  if (response.status === 403 || response.status === 401) return false;
+  if (!response.ok) throw Error("Session unavailable");
+  if (asGuest) {
+    const { models } = await response.json();
+    if (!Array.isArray(models)) throw Error("Model discovery failed");
+    guest.auto = models.includes("Auto cloud");
+  }
+  return true;
+}
+async function authorized() {
+  const { data } = await db().auth.getSession();
+  return !!data.session && connect(false);
+}
+
 export default function Access({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [pending, setPending] = useState<"session" | "owner" | "guest" | null>(
@@ -68,25 +88,6 @@ export default function Access({ children }: { children: ReactNode }) {
   const [error, setError] = useState("");
   const [visible, setVisible] = useState(false);
   const [invalid, setInvalid] = useState({ email: "", password: "" });
-  async function connect(asGuest: boolean) {
-    const response = await fetch("/api/generate", {
-      headers: await authHeaders(asGuest),
-      signal: AbortSignal.timeout(12000),
-      cache: "no-store",
-    });
-    if (response.status === 403 || response.status === 401) return false;
-    if (!response.ok) throw Error("Session unavailable");
-    if (asGuest) {
-      const { models } = await response.json();
-      if (!Array.isArray(models)) throw Error("Model discovery failed");
-      guest.auto = models.includes("Auto cloud");
-    }
-    return true;
-  }
-  async function authorized() {
-    const { data } = await db().auth.getSession();
-    return !!data.session && connect(false);
-  }
   async function enterGuest() {
     if (busy) return;
     setError("");
