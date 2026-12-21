@@ -75,7 +75,7 @@ try {
     );
   await page.goto(origin, { timeout: 120000 });
   if (deployed || process.env.GUEST === "1")
-    await button("Continue With Guest").click();
+    await button("Continue as guest").click();
   await button("Auto cloud").waitFor({ timeout: 20000 });
   const article = page.locator("article[data-id]").first();
   const prompt = deployed
@@ -146,7 +146,7 @@ try {
   }
   await page.reload();
   if (deployed || process.env.GUEST === "1")
-    await button("Continue With Guest").click();
+    await button("Continue as guest").click();
   await inputs.first().waitFor();
   assert.equal(await inputs.first().inputValue(), deployed ? "15" : "7");
   if (deployed) {
