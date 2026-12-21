@@ -1,4 +1,5 @@
 .data/
+public/speech/
 .next/
 .next-local/
 node_modules/

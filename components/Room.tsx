@@ -1,5 +1,6 @@
 "use client";
-import {product} from "../lib/air";
+import Transcriber from "./Transcriber";
+import { product } from "../lib/air";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowDown,
@@ -378,7 +379,9 @@ function LinkCard({
   const canvas = useRef<HTMLCanvasElement>(null);
   const [feedback, note] = useState("");
   const embed =
-    '<iframe title="'+product+' ' +
+    '<iframe title="' +
+    product +
+    " " +
     scope +
     '" src="' +
     url +
@@ -464,7 +467,10 @@ function LinkCard({
       </small>
       {url && (
         <>
-          <div className={css.line} style={{ alignItems: "flex-start", gap: 10 }}>
+          <div
+            className={css.line}
+            style={{ alignItems: "flex-start", gap: 10 }}
+          >
             <div
               className={css.qrFrame}
               style={{
@@ -728,6 +734,7 @@ function TranscriptPanel({
   storage,
   study,
   transcripts,
+  trackFile,
   choose,
   active,
   save,
@@ -738,6 +745,7 @@ function TranscriptPanel({
   storage: string;
   study: boolean;
   transcripts: Transcript[];
+  trackFile?: () => Promise<Blob | undefined>;
   choose: (n: number) => void;
   active: number;
   save: (t: Transcript) => Promise<void>;
@@ -769,6 +777,13 @@ function TranscriptPanel({
   }
   return (
     <>
+      {trackFile && (
+        <Transcriber
+          label="Automatic captions"
+          track={trackFile}
+          saveTrack={save}
+        />
+      )}
       <form
         className={css.line}
         onSubmit={async (e) => {
@@ -1397,7 +1412,12 @@ function Player({
       </div>
       {captions && (
         <TranscriptPanel
-          key={String(study)}
+          key={key + String(study)}
+          trackFile={
+            track.youtube || track.sample !== undefined
+              ? undefined
+              : async () => (await localMedia<Blob>(track.id)) ?? undefined
+          }
           transcripts={transcripts}
           active={index}
           duration={duration}
@@ -1622,7 +1642,8 @@ function Host({
                 fontSize: 12.5,
                 padding: "6px 10px",
                 borderRadius: 9,
-                border: "1px solid color-mix(in srgb, var(--accent) 32%, var(--line))",
+                border:
+                  "1px solid color-mix(in srgb, var(--accent) 32%, var(--line))",
                 background: "color-mix(in srgb, var(--accent) 8%, var(--soft))",
                 margin: "4px 0 8px",
               }}
@@ -1758,11 +1779,7 @@ export default function Room({
           }}
         >
           <span className={css.fill}>{notice}</span>
-          <button
-            type="button"
-            aria-label="Dismiss"
-            onClick={() => tell("")}
-          >
+          <button type="button" aria-label="Dismiss" onClick={() => tell("")}>
             <X size={14} aria-hidden />
           </button>
         </div>

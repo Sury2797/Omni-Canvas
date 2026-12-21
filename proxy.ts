@@ -3,7 +3,9 @@ export function proxy(req: NextRequest) {
   if (
     (process.env.RENDER || process.env.NEXT_PUBLIC_OMNI_HOSTED === "yes") &&
     req.nextUrl.pathname.startsWith("/api/") &&
-    !["/api/generate","/api/search"].includes(req.nextUrl.pathname)
+    !["/api/generate", "/api/search", "/api/browse"].includes(
+      req.nextUrl.pathname,
+    )
   )
     return NextResponse.json(
       { error: "This tool requires the local workspace." },

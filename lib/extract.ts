@@ -1,4 +1,6 @@
 import { parse, type DefaultTreeAdapterMap as Tree } from "parse5";
+import { destination } from "./publicAddress";
+export { destination };
 import { safeURL } from "./board";
 type Node = Tree["node"];
 type Tag = Tree["element"];
@@ -98,21 +100,6 @@ export function extract(html: string, source: string) {
     tables,
     checked: new Date().toISOString(),
   };
-}
-export function destination(raw: string) {
-  const url = new URL(raw);
-  if (
-    url.protocol !== "https:" ||
-    url.username ||
-    url.password ||
-    url.port ||
-    !/^([a-z\d-]+\.)+[a-z]{2,}$/i.test(url.hostname) ||
-    /\.(local|internal|localhost|home|lan)$/i.test(url.hostname)
-  )
-    throw Error(
-      "Use a public HTTPS address without credentials or custom ports.",
-    );
-  return url.href;
 }
 export async function retrieve(raw: string, signal: AbortSignal) {
   const url = destination(raw);

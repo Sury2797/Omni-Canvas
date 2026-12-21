@@ -17,6 +17,7 @@ const files = [
 async function scan(dir) {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     const path = dir + "/" + entry.name;
+    if (path === "public/speech") continue;
     assert.ok(!entry.isSymbolicLink() && !entry.name.startsWith("."), path);
     if (entry.isDirectory()) await scan(path);
     else {

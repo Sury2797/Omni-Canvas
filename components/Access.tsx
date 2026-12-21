@@ -1,5 +1,5 @@
 "use client";
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight } from "lucide-react";
 import { memo, useEffect, useState, type ReactNode } from "react";
 import { db, headers } from "../lib/host";
 import { guest } from "../lib/guest";
@@ -33,11 +33,26 @@ const Filaments = memo(function Filaments() {
             return (j ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1);
           }).join("");
           return (
-            <g key={i}><path
-              d={d}
-              strokeWidth={i % 15 === 0 ? 1.5 : 0.85}
-              opacity={0.72 + 0.25 * a}/>
-            {i%4===0 && <path className="gate-stream" d={d} pathLength="100" strokeDasharray="4 96" strokeWidth={1.25} strokeLinecap="round" stroke="#e2f6ff" opacity=".8" style={{animationDelay: (-i*.13)+"s"}}/>}</g>
+            <g key={i}>
+              <path
+                d={d}
+                strokeWidth={i % 15 === 0 ? 1.5 : 0.85}
+                opacity={0.72 + 0.25 * a}
+              />
+              {i % 4 === 0 && (
+                <path
+                  className="gate-stream"
+                  d={d}
+                  pathLength="100"
+                  strokeDasharray="4 96"
+                  strokeWidth={1.25}
+                  strokeLinecap="round"
+                  stroke="#e2f6ff"
+                  opacity=".8"
+                  style={{ animationDelay: -i * 0.13 + "s" }}
+                />
+              )}
+            </g>
           );
         })}
       </g>
@@ -202,7 +217,8 @@ export default function Access({ children }: { children: ReactNode }) {
           )}
           {error && <div role="alert">{error}</div>}
           <button className="gate-login" disabled={busy}>
-            {busy ? "Connecting…" : "Sign in"} <ArrowRight size={18} strokeWidth={1.5} aria-hidden/>
+            {busy ? "Connecting…" : "Sign in"}{" "}
+            <ArrowRight size={18} strokeWidth={1.5} aria-hidden />
           </button>
           <div className="gate-or">or</div>
           <button

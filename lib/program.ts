@@ -194,11 +194,17 @@ export const lookupSchema = z.object({
   ]),
   query: z.string().trim().min(2).max(120),
 });
+const transcriptSchema = z.object({ label });
 export const components = {
+  Transcript: {
+    props: transcriptSchema,
+    description:
+      'Transcript("title") lets users select a local audio or video file to transcribe, search and export captions on-device. Never claim access to remote audio or guess the transcript.',
+  },
   Lookup: {
     props: lookupSchema,
     description:
-      'Lookup("label","source","public query") lets the user run a search. Choose videos for Internet Archive movies, links for Wikipedia, papers for Crossref, weather for a city, github for repositories, rates for a base currency code, youtube for a YouTube search link or a user-provided YouTube video URL. Never guess video IDs. Never include personal data or credentials.',
+      'Lookup("label","source","public query") lets the user run a search. Use "{fieldId}" as the whole query to bind an earlier public text, number or choice Field. Choose videos for Internet Archive movies, links for Wikipedia, papers for Crossref, weather for a city, github for repositories, rates for a base currency code, youtube for a YouTube search link or a user-provided YouTube video URL. Never guess video IDs. Never include personal data or credentials.',
   },
   Border: {
     props: borderSchema,
@@ -295,6 +301,7 @@ export const directives = {
 };
 export type Block = { id: string } & (
   | { type: "Chart"; props: z.infer<typeof chartSchema> }
+  | { type: "Transcript"; props: z.infer<typeof transcriptSchema> }
   | { type: "Lookup"; props: z.infer<typeof lookupSchema> }
   | { type: "Border"; props: z.infer<typeof borderSchema> }
   | { type: "Plot"; props: PlotSpec }
@@ -334,11 +341,12 @@ function lines(code: string) {
 }
 function parseBlock(id: string, statement?: string): Block {
   const m = statement?.match(
-    /^(Field|TextBlock|Formula|Bars|Chart|Lookup|Border|Meter|Section|Compose|Log|Plot)\((.*)\)$/,
+    /^(Field|TextBlock|Formula|Bars|Chart|Lookup|Transcript|Border|Meter|Section|Compose|Log|Plot)\((.*)\)$/,
   );
   requireValid(m);
   const args: unknown[] = JSON.parse("[" + m[2] + "]");
   if (
+    m[1] === "Transcript" ||
     m[1] === "Lookup" ||
     m[1] === "Chart" ||
     m[1] === "Border" ||
@@ -352,6 +360,8 @@ function parseBlock(id: string, statement?: string): Block {
     requireValid(keys.length === args.length);
     const input = Object.fromEntries(keys.map((key, i) => [key, args[i]]));
     switch (m[1]) {
+      case "Transcript":
+        return { id, type: m[1], props: transcriptSchema.parse(input) };
       case "Lookup":
         return { id, type: m[1], props: lookupSchema.parse(input) };
       case "Chart":
@@ -431,6 +441,8 @@ export function readProgram(code: string) {
   const numeric: Record<string, number> = {},
     choices = new Map<string, string[]>();
   const available = new Set<string>();
+  const terms = new Set<string>();
+  let transcript = false;
   let decorated = false,
     logged = false;
   let plots = 0,
@@ -438,7 +450,22 @@ export function readProgram(code: string) {
   return keys.map((key) => {
     requireValid(validId(key));
     const block = parseBlock(key, entries.get(key));
-    if (block.type === "Lookup") requireValid(++lookups <= 4);
+    if (block.type === "Transcript") {
+      requireValid(!transcript);
+      transcript = true;
+    }
+    if (
+      block.type === "Field" &&
+      ["text", "choice", "number"].includes(block.props.kind) &&
+      !block.props.condition
+    )
+      terms.add(key);
+    if (block.type === "Lookup") {
+      requireValid(++lookups <= 4);
+      const query = block.props.query;
+      if (/[{}]/.test(query))
+        requireValid(/^\{\w+\}$/.test(query) && terms.has(query.slice(1, -1)));
+    }
     if (block.type === "Plot") {
       const { expression, start, end } = block.props;
       requireValid(
@@ -579,6 +606,7 @@ export function interactive(blocks: Block[]) {
       "Meter",
       "Bars",
       "Chart",
+      "Transcript",
       "Lookup",
       "Log",
       "Plot",
@@ -877,7 +905,11 @@ export function validateGeneration(
       text,
     ) &&
     !blocks.some(
-      (b) => b.type === "Field" || b.type === "Lookup" || b.type === "Plot",
+      (b) =>
+        b.type === "Field" ||
+        b.type === "Lookup" ||
+        b.type === "Transcript" ||
+        b.type === "Plot",
     )
   )
     throw Error(

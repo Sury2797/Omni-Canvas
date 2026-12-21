@@ -12,6 +12,8 @@ import { youtubeId } from "../lib/roomMedia";
 import styles from "./PublicLookup.module.css";
 
 type Props = Lookup & {
+  bound?: string;
+  browse?: (url: string) => void;
   saveRows?: (rows: Record<string, string>[], title: string) => void;
   compose?: (context: string) => string;
 };
@@ -20,6 +22,8 @@ export function PublicLookup({
   label,
   source,
   query,
+  bound,
+  browse,
   saveRows,
   compose,
 }: Props) {
@@ -36,14 +40,18 @@ export function PublicLookup({
   const [chosen, choose] = useState<Hit[]>([]);
   const pending = useRef<AbortController | null>(null);
   const provider = sources[source];
-  const clean = term.trim();
+  const clean = (bound ?? term).trim();
   const video = source === "youtube" ? youtubeId(clean) : null;
   const problem =
-    source === "rates" && !/^[a-z]{3}$/i.test(clean)
-      ? "Enter a three-letter currency code such as EUR."
-      : source === "youtube" && /^https?:/i.test(clean) && !video
-        ? "Enter a YouTube video link or a search phrase."
-        : "";
+    clean.length > 120
+      ? "Shorten your public query to 120 characters."
+      : bound !== undefined && clean.length < 2
+        ? "Fill in the linked field to search."
+        : source === "rates" && !/^[a-z]{3}$/i.test(clean)
+          ? "Enter a three-letter currency code such as EUR."
+          : source === "youtube" && /^https?:/i.test(clean) && !video
+            ? "Enter a YouTube video link or a search phrase."
+            : "";
   const search = async () => {
     if (pending.current || clean.length < 2 || problem) return;
     const controller = new AbortController();
@@ -91,12 +99,12 @@ export function PublicLookup({
   );
   const refresh = useEffectEvent(search);
   useEffect(() => {
-    if (!watch || busy) return;
+    if (!watch || busy || bound !== undefined) return;
     const timer = setInterval(() => {
       if (document.visibilityState === "visible") void refresh();
     }, 300000);
     return () => clearInterval(timer);
-  }, [watch, busy]);
+  }, [watch, busy, bound]);
   const matching = result?.query === clean;
   const hits = result?.hits ?? [];
   const selected = chosen.length ? chosen : hits;
@@ -119,7 +127,8 @@ export function PublicLookup({
               : "Public search"}
         <input
           type="search"
-          value={term}
+          value={bound ?? term}
+          readOnly={bound !== undefined}
           maxLength={120}
           disabled={busy}
           onChange={(e) => {
@@ -190,20 +199,23 @@ export function PublicLookup({
                 : "Search"}
           </button>
         )}
-        {source !== "youtube" && matching && hits.length > 0 && (
-          <label>
-            <input
-              type="checkbox"
-              checked={watch}
-              disabled={busy}
-              onChange={(e) => {
-                setWatch(e.target.checked);
-                choose([]);
-              }}
-            />
-            Refresh every 5 min
-          </label>
-        )}
+        {bound === undefined &&
+          source !== "youtube" &&
+          matching &&
+          hits.length > 0 && (
+            <label>
+              <input
+                type="checkbox"
+                checked={watch}
+                disabled={busy}
+                onChange={(e) => {
+                  setWatch(e.target.checked);
+                  choose([]);
+                }}
+              />
+              Refresh every 5 min
+            </label>
+          )}
       </div>
       {playable && (
         <iframe
@@ -323,6 +335,13 @@ export function PublicLookup({
                 </a>
               </div>
               {hit.detail && <small>{hit.detail}</small>}
+              {browse &&
+                !hit.player &&
+                ["links", "papers", "github"].includes(source) && (
+                  <button type="button" onClick={() => browse(hit.url)}>
+                    Open in reader
+                  </button>
+                )}
               {hit.player && (
                 <button
                   type="button"

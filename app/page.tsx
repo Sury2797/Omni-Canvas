@@ -1527,14 +1527,82 @@ function Workspace() {
       );
       return;
     }
+    const spokenLink = text.match(
+      /^(?:please )?transcribe(?: (?:this|the))?(?: (?:video|recording))? (https:\/\/\S+)$/i,
+    )?.[1];
+    const spokenVideo = spokenLink && youtubeId(spokenLink);
+    if (
+      !t.clarification &&
+      (spokenVideo ||
+        /^(?:\/transcribe|(?:please )?(?:transcribe|(?:auto(?:matically)? )?(?:generate|create|add) (?:a )?(?:transcript|captions|subtitles)(?: for)?)(?: (?:my|this|a|the|an))?(?: (?:audio|recording|video|lecture|clip|file|podcast)){0,2})[.!?]*$/i.test(
+          text,
+        ))
+    ) {
+      edit({ draft: "" }, false);
+      const label = spokenVideo
+        ? "Video and transcript"
+        : "Transcribe a recording";
+      add(
+        "generated",
+        {
+          code: encode([
+            ...(spokenVideo
+              ? [
+                  {
+                    id: "video",
+                    type: "Lookup" as const,
+                    props: {
+                      label: "Source video",
+                      source: "youtube" as const,
+                      query: "https://youtu.be/" + spokenVideo,
+                    },
+                  },
+                ]
+              : []),
+            {
+              id: "speech",
+              type: "Transcript",
+              props: {
+                label: spokenVideo
+                  ? "YouTube does not share playback audio. Choose an authorized copy."
+                  : label,
+              },
+            },
+          ]),
+          autoTitle: label,
+          values: {},
+        },
+        undefined,
+        label,
+        t.id,
+      );
+      return;
+    }
+    if (
+      !t.clarification &&
+      /^(?:\/browse|(?:open )?(?:web browser|page reader))$/i.test(text)
+    ) {
+      edit({ draft: "" }, false);
+      add("pages", { reader: true }, undefined, "Page reader", t.id);
+      return;
+    }
     const address = text.match(
-      /^(?:(?:please )?(?:read|browse|open|inspect|play|watch|show(?: me)?|fetch)(?: (?:this|the))?(?: (?:page|url|link|video|website))?\s+)?(https:\/\/[^\s]+)$/i,
+      /^(?:(?:please )?(?:read|\/?browse|open|inspect|play|watch|show(?: me)?|fetch)(?: (?:this|the))?(?: (?:page|url|link|video|website))?\s+)?(https:\/\/[^\s]+)$/i,
     )?.[1];
     if (address && !t.clarification) {
       const video = youtubeId(address);
       if (!video) {
         edit({ draft: "" }, false);
-        add("pages", { urls: address }, undefined, "Page reader", t.id);
+        add(
+          "pages",
+          {
+            urls: address,
+            reader: /^(?:https:|(?:please )?\/?browse )/i.test(text),
+          },
+          undefined,
+          "Page reader",
+          t.id,
+        );
         return;
       }
     }
@@ -2899,7 +2967,13 @@ function Workspace() {
                               const draft =
                                 tab.draft.trim() ||
                                 "Summarize the evidence and suggest a next step.";
-                              const next = draft + sourceMarker + context;
+                              const next =
+                                draft +
+                                sourceMarker +
+                                context.replace(
+                                  /\nClarification requested:/gi,
+                                  " Clarification requested:",
+                                );
                               if (next.length > (guest.active ? 1200 : 4000))
                                 return "Select fewer results or shorten the draft.";
                               edit(
@@ -3244,6 +3318,22 @@ function Workspace() {
                     icon: <Paperclip aria-hidden="true" />,
                   },
                   ...(!t.clarification && !t.draft.trim()
+                    ? [
+                        {
+                          key: "browse",
+                          name: "Page reader",
+                          description: "Browse public pages and follow links",
+                          icon: <Globe aria-hidden />,
+                        },
+                        {
+                          key: "transcribe",
+                          name: "Transcribe media",
+                          description: "Audio and video on this device",
+                          icon: <Headphones aria-hidden />,
+                        },
+                      ]
+                    : []),
+                  ...(!t.clarification && !t.draft.trim()
                     ? Object.entries(publicSources).map(([key, name]) => ({
                         key: "lookup:" + key,
                         name,
@@ -3273,6 +3363,10 @@ function Workspace() {
                   }),
                 ]}
                 onPick={(key, rest) => {
+                  if (key === "browse" || key === "transcribe") {
+                    command("/" + key);
+                    return;
+                  }
                   if (key.startsWith("lookup:")) {
                     command("/" + key.slice(7));
                     return;

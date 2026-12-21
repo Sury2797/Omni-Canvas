@@ -34,6 +34,8 @@ import LatticeLoader from "./bits/LatticeLoader";
 import StatusMark from "./bits/StatusMark";
 import WarmTooltip from "./bits/WarmTooltip";
 import ui from "./Form.module.css";
+import dynamic from "next/dynamic";
+const Transcriber = dynamic(() => import("./Transcriber"));
 import { PublicLookup } from "./PublicLookup";
 import { SeriesChart } from "./SeriesChart";
 import { FunctionPlot } from "./FunctionPlot";
@@ -68,6 +70,8 @@ type RecordEntry = {
 };
 type History = { entries: RecordEntry[]; save: (rows: RecordEntry[]) => void };
 type SearchActions = {
+  saveNote: (body: string, title: string) => void;
+  browse: (url: string) => void;
   saveRows: (rows: Record<string, string>[], title: string) => void;
   compose?: Host["compose"];
 };
@@ -292,6 +296,22 @@ const Plot = defineComponent({
     return <FunctionPlot spec={props} numbers={numbers} />;
   },
 });
+const Transcript = defineComponent({
+  name: "Transcript",
+  ...components.Transcript,
+  component: function Speech({ props }) {
+    const state = useContext(Bindings);
+    return !state || state.draft || state.guest ? (
+      <strong>{props.label}</strong>
+    ) : (
+      <Transcriber
+        label={props.label}
+        compose={state.search?.compose}
+        saveNote={state.search?.saveNote}
+      />
+    );
+  },
+});
 const Lookup = defineComponent({
   name: "Lookup",
   ...components.Lookup,
@@ -305,6 +325,11 @@ const Lookup = defineComponent({
       <PublicLookup
         key={JSON.stringify([props.source, props.query])}
         {...props}
+        bound={
+          props.query.startsWith("{")
+            ? (state.values[props.query.slice(1, -1)] ?? "")
+            : undefined
+        }
         {...state.search}
       />
     );
@@ -609,6 +634,7 @@ const Sheet = defineComponent({
         TextBlock.ref,
         Formula.ref,
         Chart.ref,
+        Transcript.ref,
         Lookup.ref,
         Border.ref,
         Bars.ref,
@@ -634,6 +660,7 @@ const library = createLibrary({
     Formula,
     Bars,
     Chart,
+    Transcript,
     Lookup,
     Border,
     Plot,
@@ -1300,7 +1327,9 @@ export default function Form({ item, patch, add, source, compose }: Host) {
     blocks = code ? readProgram(code) : [],
     values = (d.values || {}) as Values,
     token = String(d.token || "");
-  const onlyLookups = blocks.every((b) => b.type === "Lookup");
+  const onlyLookups = blocks.every(
+    (b) => b.type === "Lookup" || b.type === "Transcript",
+  );
   const calculator = interactive(blocks) && !token;
   const canCollect =
     process.env.NEXT_PUBLIC_OMNI_HOSTED !== "yes" &&
@@ -1444,6 +1473,9 @@ export default function Form({ item, patch, add, source, compose }: Host) {
           title={item.title}
           search={{
             compose,
+            saveNote: (body, title) => add("note", { body }, id, title),
+            browse: (urls) =>
+              add("pages", { urls, reader: true }, id, "Page reader"),
             saveRows: (rows, title) =>
               add(
                 "table",

@@ -78,6 +78,7 @@ test("all registry entries have an Air renderer or host integration", () => {
     "Sheet",
     "Stage",
     "TextBlock",
+    "Transcript",
     "WorkspaceTool",
   ]);
   assert.deepEqual(Object.keys(components).sort(), [
@@ -93,6 +94,7 @@ test("all registry entries have an Air renderer or host integration", () => {
     "Plot",
     "Section",
     "TextBlock",
+    "Transcript",
   ]);
   assert.deepEqual(Object.keys(limits).sort(), [...kinds].sort());
   for (const k of kinds) assert.ok(ui.includes('"' + k + '"'), k);

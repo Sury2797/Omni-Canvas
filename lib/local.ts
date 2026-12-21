@@ -144,6 +144,15 @@ export function needsGoal(raw: string) {
     raw.includes("\nPrevious exchange for context only:")
   )
     return false;
+  // A control declared earlier in the same prompt is already in scope.
+  const reference = raw.search(/\b(?:this|that) (?:\w+ )?field\b/i);
+  const context =
+    reference > 0 &&
+    /\b(?:add|include|create|build|with|make)\b[^.!?\n]{0,90}\bfield\b/i.test(
+      raw.slice(0, reference),
+    )
+      ? raw.replace(/\b(?:this|that) (?:\w+ )?field\b/gi, "the input")
+      : raw;
   if (
     !raw.includes("\n") &&
     !/https?:\/\//i.test(raw) &&
@@ -164,7 +173,7 @@ export function needsGoal(raw: string) {
           commandText(raw),
         )) ||
       /\b(?:this|these|that|those|selected|attached|uploaded|the above)\s+(?:\w+\s+)?(?:documents?|conversation|files?|articles?|reports?|videos?|recordings?|lecture|notes?|emails?|images?|photos?|photograph|spreadsheets?|csv|json|data(?:set)?|page|websites?|form|offers?|resumes?|tutorials?|repositor(?:y|ies)|commits?|results?|story|diagram|transcript|footage|project|manual|table|rows?|code|design|message|selection|answer|columns?|fields?|reviews?|links?)\b/i.test(
-        raw,
+        context,
       ) ||
       /^(?:change|rename|update|edit|remove|delete|replace|move)\s+(?:the )?(?:field|question|column|row)\s+\w+/i.test(
         commandText(raw),
