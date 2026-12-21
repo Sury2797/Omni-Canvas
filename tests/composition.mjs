@@ -108,7 +108,7 @@ try {
   await ask(
     live
       ? "Build a print shop quote tracker. Two numeric inputs labeled Copies and Unit price. Show their product as Total, a live meter against a fixed budget of 300, a copyable sentence using the number of copies and total, and a Save estimate button that stores each quote in local history. No table."
-      : "Create a form",
+      : "Create a form for estimating printing costs",
   );
   if (!live) {
     const r = await next(1);
