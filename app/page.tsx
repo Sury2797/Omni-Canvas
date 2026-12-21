@@ -65,6 +65,8 @@ import {
 import {
   calculate,
   isDirectToolRequest,
+  commandText,
+  needsGoal,
   route,
   shouldGenerate,
   refersToSelection,
@@ -1024,6 +1026,7 @@ function Workspace() {
       latest = "";
     const board = item?.data.board as BoardData | undefined;
     const base = item && !board ? String(item.data.code || "") : "";
+    const clarifying = !item && needsGoal(text);
     const start = performance.now();
     setGeneration(start);
     setElapsed(0);
@@ -1075,6 +1078,10 @@ function Workspace() {
               raf = 0;
               if (!ctrl.signal.aborted && pending.current === ctrl) {
                 setPhase("streaming");
+                if (clarifying) {
+                  setRun("Preparing a question");
+                  return;
+                }
                 setPartialText(streamingText(latest));
                 const end = latest.trimEnd().endsWith(")")
                   ? latest.length
@@ -1434,7 +1441,12 @@ function Workspace() {
       edit({ answer: String(n.value), calc: n, draft: "" }, false);
       return;
     }
-    if (/\b(saved (?:exports|files)|export history)\b/i.test(text)) {
+    const operation = commandText(text);
+    if (
+      /^(?:(?:show(?: me)?|view|open|list) )?(?:my |the )?(?:saved (?:exports|files)|export history)$/i.test(
+        operation,
+      )
+    ) {
       edit({ draft: "" }, false);
       showMenu("artifacts");
       return;
@@ -1634,12 +1646,32 @@ function Workspace() {
     }
     const editable =
       s && !s.data.original && ["form", "generated"].includes(s.kind);
+    if (
+      editable &&
+      /^(?:(?:show(?: me)?|view|open|list) )?(?:(?:my|the|all|form|this form's) )?(?:responses|submissions)(?: (?:for|to) this form)?$/i.test(
+        operation,
+      )
+    ) {
+      edit({ draft: "" }, false);
+      add("responses", {}, s.id);
+      return;
+    }
+    if (
+      editable &&
+      /^(?:(?:can|does|will) (?:this|the) form (?:take|accept|collect|process|support)|(?:accept|collect|process|enable|connect)) (?:online )?payments?\b/i.test(
+        operation,
+      )
+    ) {
+      answer(
+        "This form collects responses only. Payment processing requires a separate merchant account.",
+      );
+      return;
+    }
     const editing =
       editable && refersToSelection(text) && !text.startsWith("/");
     if (
       editing &&
       p.model !== "Local" &&
-      !/\b(payments?|submissions?|responses)\b/i.test(text) &&
       action !== "calculator"
     ) {
       if (t.selected.length !== 1) {
@@ -1649,13 +1681,7 @@ function Workspace() {
       void generate(text, p, t, s);
       return;
     }
-    if (
-      s &&
-      editable &&
-      (editing ||
-        (!isCreation(text) &&
-          /\b(responses|submissions|payments?)\b/i.test(text)))
-    ) {
+    if (s && editable && editing && p.model === "Local") {
       if (
         /(?:question|field) (?:one|two|three|four|five|\d+) (?:to|into) (?:multiple choice|a choice)/i.test(
           text,
@@ -1693,39 +1719,6 @@ function Workspace() {
       }
 
       const base = String(s.data.code || "");
-      if (
-        /payment/i.test(text) &&
-        /^(add|include|draft)/i.test(text) &&
-        readProgram(base).length < 38
-      ) {
-        const list = readProgram(base);
-        if (!list.some((k) => k.id === "amount"))
-          patchItem(s.id, {
-            data: {
-              ...s.data,
-              code: encode([
-                ...list,
-                field("amount", "Amount requested · draft", "number"),
-                field("currency", "Currency code"),
-              ]),
-            },
-          });
-        answer(
-          "Draft only. Connect a merchant provider before collecting any payment. Never enter card details.",
-        );
-        return;
-      }
-      if (/payment/i.test(text)) {
-        answer(
-          "This form collects responses only. Payment processing requires a separate merchant account.",
-        );
-        return;
-      }
-      if (/responses|submissions/i.test(text)) {
-        edit({ draft: "" }, false);
-        add("responses", {}, s.id);
-        return;
-      }
       if (/^add\b/i.test(text)) {
         const extra = designedField(text, "f" + uid().slice(0, 8));
         if (extra) {
@@ -1808,8 +1801,8 @@ function Workspace() {
     ) {
       if (
         p.model !== "Local" &&
-        /^(?:please )?(add|insert|include|move|reorder|rearrange|append)\b/i.test(
-          text,
+        /^(add|insert|include|move|reorder|rearrange|append)\b/i.test(
+          operation,
         ) &&
         /\b(columns?|fields?)\b/i.test(text)
       ) {
@@ -3773,6 +3766,7 @@ function Workspace() {
                           disabled={save === "Saving…"}
                           onClick={() => location.reload()}
                         >
+                          <AirIcon name="log-out" />
                           Leave guest workspace
                         </button>
                       )}
