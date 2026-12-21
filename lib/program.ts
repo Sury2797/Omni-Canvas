@@ -204,7 +204,7 @@ export const components = {
   Lookup: {
     props: lookupSchema,
     description:
-      'Lookup("label","source","public query") lets the user run a search. Use "{fieldId}" as the whole query to bind an earlier public text, number or choice Field. Choose videos for Internet Archive movies, links for Wikipedia, papers for Crossref, weather for a city, github for repositories, rates for a base currency code, youtube for a YouTube search link or a user-provided YouTube video URL. Never guess video IDs. Never include personal data or credentials.',
+      'Lookup("label","source","public query") lets the user run a search. Use "{fieldId}" or combine up to four earlier public text, number or choice Fields, e.g. "{subject} in {region}". Choose videos for Internet Archive movies, links for Wikipedia, papers for Crossref, weather for a city, github for repositories, rates for a base currency code, youtube for a YouTube search link or a user-provided YouTube video URL. Never guess video IDs. Never include personal data or credentials.',
   },
   Border: {
     props: borderSchema,
@@ -430,7 +430,20 @@ function parseBlock(id: string, statement?: string): Block {
   if (props.effect) requireValid(props.text.length <= 100);
   return { id, type: "TextBlock", props };
 }
-export function readProgram(code: string) {
+const publicField = /\{(\w+)\}/g;
+
+export function publicQuery(template: string, values: Values) {
+  if (!template.includes("{")) return undefined;
+  let complete = true;
+  const text = template.replace(publicField, (_, id: string) => {
+    const value = Object.hasOwn(values, id) ? values[id]?.trim() : "";
+    if (!value) complete = false;
+    return value || "";
+  });
+  return complete ? text : "";
+}
+
+export function readProgram(code: string, { editing = false } = {}): Block[] {
   const entries = lines(code);
   const root = entries.get("root")?.match(/^Sheet\(\s*\[([\w,\s]+)\]\s*\)$/);
   requireValid(root);
@@ -441,7 +454,7 @@ export function readProgram(code: string) {
   const numeric: Record<string, number> = {},
     choices = new Map<string, string[]>();
   const available = new Set<string>();
-  const terms = new Set<string>();
+  const terms = new Map<string, boolean>();
   let transcript = false;
   let decorated = false,
     logged = false;
@@ -458,13 +471,37 @@ export function readProgram(code: string) {
       block.type === "Field" &&
       ["text", "choice", "number"].includes(block.props.kind) &&
       !block.props.condition
-    )
-      terms.add(key);
+    ) {
+      const privateInput =
+        block.props.control === "CodeSlots" ||
+        /\b(?:password|passcode|secrets?|credentials?|tokens?|api[ _-]?key|credit card|security code|verification code|one[ -]?time code|otp|e-?mail|phone number)\b|^phone$/i.test(
+          block.props.label,
+        );
+      terms.set(key, !privateInput);
+    }
     if (block.type === "Lookup") {
       requireValid(++lookups <= 4);
       const query = block.props.query;
-      if (/[{}]/.test(query))
-        requireValid(/^\{\w+\}$/.test(query) && terms.has(query.slice(1, -1)));
+      if (/[{}]/.test(query)) {
+        const refs = Array.from(query.matchAll(publicField), (m) => m[1]);
+        requireValid(
+          refs.length > 0 &&
+            refs.length <= 4 &&
+            refs.every((id) => terms.has(id)) &&
+            !/[{}]/.test(query.replace(publicField, "")),
+        );
+        if (refs.some((id) => !terms.get(id))) {
+          // An older saved tool can still open without exposing a private input.
+          if (editing) throw Error("Choose a public input for this search.");
+          return {
+            id: key,
+            type: "TextBlock",
+            props: {
+              text: "Search disabled. This field may contain private information.",
+            },
+          };
+        }
+      }
     }
     if (block.type === "Plot") {
       const { expression, start, end } = block.props;
@@ -1070,7 +1107,7 @@ export function mergeProgram(
       );
     }
   }
-  const after = readProgram(merged);
+  const after = readProgram(merged, { editing: true });
   for (const b of before)
     if (b.type === "Field" && b.props.required && !allowFieldChanges)
       requireValid(
