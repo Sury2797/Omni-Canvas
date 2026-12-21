@@ -14,7 +14,7 @@ Describe a tool in your own words, use it on the canvas, then select it to ask f
 
 [![OmniCanvas demo cover showing the running calculator and museum label composer. Powered by OpenUI.](docs/media/omnicanvas-demo-cover.jpg)](docs/media/omnicanvas-demo.mp4?raw=true)
 
-[Watch the 60-second demo (MP4)](docs/media/omnicanvas-demo.mp4?raw=true). See a generated calculator keep its inputs through a follow-up edit, a CSV inventory become a draft order, and a museum label update as you type.
+[Watch the 60-second demo (MP4)](docs/media/omnicanvas-demo.mp4?raw=true). Watch OpenUI build a quote calculator and add a deposit without losing the inputs. Then follow a job search into a linked Kanban board, queue two YouTube videos and copy a museum label.
 
 ## First canvas
 
