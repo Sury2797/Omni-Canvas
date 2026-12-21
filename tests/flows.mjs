@@ -1,4 +1,5 @@
 import { chromium } from "playwright";
+import { fixtureModel, selectFixture } from "./model-fixture.mjs";
 import assert from "node:assert/strict";
 const origin = process.env.BASE_URL || "http://127.0.0.1:3210";
 const browser = await chromium.launch({ channel: "chrome" });
@@ -19,9 +20,12 @@ const ask = async (text) => {
   await c.press("Enter");
 };
 try {
+  const model = await fixtureModel(page);
   await page.goto(origin, { timeout: 90000 });
+  await selectFixture(page);
   await ask("Make a job application form");
-  await page.getByLabel("Full name").fill("Owner draft");
+  const ownerName = page.getByRole("textbox", { name: /Full name/ });
+  await ownerName.fill("Owner draft");
   await button("Share").click();
   await button("Create form link").click();
   const link = await page.getByLabel("Form link", { exact: true }).inputValue();
@@ -35,22 +39,24 @@ try {
   await guest.getByLabel("Role").fill("Android");
   await button("Review", guest).click();
   await guest.getByText(/Check CV/).waitFor();
-  await guest.locator('input[type=file][aria-invalid=true]:focus').waitFor();
+  await guest.locator("input[type=file][aria-invalid=true]:focus").waitFor();
   assert.match(
-    await guest.locator('input[type=file]').evaluate((input) =>
-      document.getElementById(input.getAttribute("aria-describedby"))?.textContent,
-    ),
+    await guest
+      .locator("input[type=file]")
+      .evaluate(
+        (input) =>
+          document.getElementById(input.getAttribute("aria-describedby"))
+            ?.textContent,
+      ),
     /Check CV/,
   );
-  await guest
-    .locator("[type=file]")
-    .setInputFiles({
-      name: "sample.txt",
-      mimeType: "text/plain",
-      buffer: Buffer.from("Kotlin"),
-    });
+  await guest.locator("[type=file]").setInputFiles({
+    name: "sample.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("Kotlin"),
+  });
   await guest.getByRole("checkbox").check();
-  assert.equal(await guest.locator('[aria-invalid=true]').count(), 0);
+  assert.equal(await guest.locator("[aria-invalid=true]").count(), 0);
   await guest.screenshot({ path: "../qa/evidence/guest.png" });
   assert.equal(
     await guest.evaluate(
@@ -67,56 +73,54 @@ try {
   await guest.reload();
   await guest.getByText(/been revoked/).waitFor();
   await button("Preview").click();
-  assert.equal(await page.getByLabel("Full name").inputValue(), "Owner draft");
+  assert.equal(await ownerName.inputValue(), "Owner draft");
   await button("Responses").click();
   await page.getByText(/1 responses?/).waitFor();
   await page.locator("summary").click();
   await page.getByText(/Applicant/).waitFor();
   console.log("Guest, required CV, private response, revocation and draft OK");
   await button("New tab").click();
-  let delta =
+  model.output =
     'root = Sheet([hours, rate, total])\nhours = Field("Hours", "number", true, "")\nrate = Field("Rate", "number", true, "")\ntotal = Formula("Pay", "hours * rate")';
-  let delay = 0;
-  await page.route("**/api/generate", async (route) => {
-    if (route.request().method() === "GET")
-      return route.fulfill({ json: { models: ["Fixture"] } });
-    const data = {
-      id: "1",
-      object: "chat.completion.chunk",
-      choices: [{ index: 0, delta: { content: delta } }],
-    };
-    if (delay) await new Promise((r) => setTimeout(r, delay));
-    await route
-      .fulfill({
-        contentType: "text/event-stream",
-        body: "data: " + JSON.stringify(data) + "\n\ndata: [DONE]\n\n",
-      })
-      .catch(() => {});
-  });
-  await button("Local").click();
-  await button("Fixture").click();
   await ask("Build an hourly pay estimator");
   await page.getByLabel("Hours").fill("4");
   await page.getByRole("spinbutton", { name: "Rate *" }).fill("15");
   await page.getByText("60", { exact: true }).waitFor();
-  delta = 'total = Formula("Weekly pay", "hours * rate * 5")';
+  model.output = 'total = Formula("Weekly pay", "hours * rate * 5")';
   await ask("Change this to weekly pay");
   await page.getByText("300", { exact: true }).waitFor();
   await page.getByRole("article", { name: "Weekly pay calculator" }).waitFor();
   assert.equal(await page.getByLabel("Hours").inputValue(), "4");
-  delay = 1200;
+  const finishStaleEdit = model.hold();
+  model.output = 'total = Formula("Rounded pay", "floor(hours * rate * 5)")';
   await ask("Edit this to round down");
   await button("Stop").waitFor();
   await page.getByLabel("Hours").fill("6");
+  finishStaleEdit();
   await page.getByText(/tool changed while/).waitFor();
+  const finishStoppedEdit = model.hold();
   await ask("Change this again");
   await button("Stop").click();
+  finishStoppedEdit();
+  await page
+    .getByTestId("answer")
+    .getByText(/Stopped generation/)
+    .waitFor();
+  const finishSwitchedEdit = model.hold();
+  await ask("Change the hourly pay label");
+  await button("Stop").waitFor();
   await button("Fixture").click();
   await button("Local · on device").click();
+  finishSwitchedEdit();
+  assert.equal(
+    await page.getByLabel("Command", { exact: true }).inputValue(),
+    "Change the hourly pay label",
+  );
   await page.reload();
   await page.getByText("450", { exact: true }).waitFor();
   await page.screenshot({ path: "../qa/evidence/formula.png" });
   assert.deepEqual(errors, []);
+  assert.deepEqual(model.unexpected, []);
   console.log(
     "Fixture generation, named edit, stale guard, stop, model switch and reload OK",
   );
