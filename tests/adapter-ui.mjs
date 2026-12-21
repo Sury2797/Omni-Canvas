@@ -21,7 +21,7 @@ try {
   await selectFixture(page);
   model.output =
     'root = Sheet([name,email])\nname = Field("Full name","text",true,"")\nemail = Field("Email","email",true,"")';
-  await ask("Make a form");
+  await ask("Make a contact form");
   await page.getByLabel("Full name").first().fill("Owner draft");
   model.output =
     'root = Sheet([name,email,shift])\nshift = Field("Shift","choice",true,"Day|Night","","JellyRadio")';
