@@ -276,18 +276,11 @@ function Btn({
     </WarmTooltip>
   );
 }
-import { guest } from "../lib/guest";
+import { authHeaders, guest } from "../lib/guest";
 const hosted = process.env.NEXT_PUBLIC_OMNI_HOSTED === "yes";
 import { ProviderIcon, ProviderSettings } from "../components/ProviderSettings";
 import { personalName, type Personal } from "../lib/personal";
 const Access = dynamic(() => import("../components/Access"), { ssr: false });
-async function authHeaders(): Promise<Record<string, string>> {
-  return guest.active
-    ? { "X-Omni-Guest": "1" }
-    : hosted
-      ? (await import("../lib/host")).headers()
-      : {};
-}
 export default function Page() {
   return hosted ? (
     <Access>
@@ -528,25 +521,9 @@ function Workspace() {
     let open = true;
     loadProject()
       .then(hydrateLegacyForms)
-      .then(async (p) => {
+      .then((p) => {
         if (open && guest.active && p.rev === 0) {
-          try {
-            const response = await fetch("/api/generate", {
-              headers: await authHeaders(),
-              signal: AbortSignal.timeout(3000),
-              cache: "no-store",
-            });
-            const info = response.ok ? await response.json() : null;
-            if (Array.isArray(info?.models))
-              p = {
-                ...p,
-                model: info.models.includes("Auto cloud")
-                  ? "Auto cloud"
-                  : "Local",
-              };
-          } catch {
-            // Use the build default if discovery is temporarily unreachable.
-          }
+          p = { ...p, model: guest.auto ? "Auto cloud" : "Local" };
         }
         if (open) {
           if (p.model.startsWith("My ")) p = { ...p, model: "Local" };
