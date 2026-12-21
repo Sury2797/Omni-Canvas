@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { collect } from "../lib/stream";
 import { prompt } from "../lib/generator";
-import { formProgram } from "../lib/program";
+import { formProgram } from "../lib/legacyForms";
 test("use a backend edit prompt with the prior tool", () => {
   const prev = formProgram("survey"),
     messages = prompt("add a name field", prev);
