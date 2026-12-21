@@ -34,13 +34,6 @@ export interface PromptBarSource {
   attach?: boolean;
 }
 
-export interface PromptBarCommand {
-  icon?: ReactNode | IconSvgElement;
-  key: string;
-  name: string;
-  description?: string;
-}
-
 export interface PromptBarModel {
   key: string;
   name: string;
@@ -63,7 +56,6 @@ export interface PromptBarProps {
   editorRef: React.RefObject<HTMLTextAreaElement | null>;
   placeholder?: string;
   sources?: PromptBarSource[];
-  commands?: PromptBarCommand[];
   models?: PromptBarModel[];
   defaultModel?: string;
   onModelChange?: (model: PromptBarModel) => void;
@@ -99,7 +91,7 @@ type Row = {
   icon?: ReactNode | IconSvgElement;
   attach?: boolean;
 };
-type Token = { kind: 'at' | 'slash'; query: string; start: number };
+type Token = { query: string; start: number };
 type GlowState = 'off' | 'soft' | 'full';
 type RGB = [number, number, number];
 type Palette = { sparkRgb: RGB; sparkInk: string; isLightBg: boolean };
@@ -132,7 +124,7 @@ const pathAt = (a: number[], b: number[], t: number) => {
 const parseToken = (draft: string): Token | null => {
   const m = /(^|\s)(@)([\p{L}\p{M}\p{N}_-]*)$/u.exec(draft);
   if (!m) return null;
-  return { kind: m[2] === '@' ? 'at' : 'slash', query: m[3].toLowerCase(), start: m.index + m[1].length };
+  return { query: m[3].toLowerCase(), start: m.index + m[1].length };
 };
 
 const parseStaticRgb = (raw: string): RGB | null => {
@@ -386,7 +378,6 @@ const PromptBar: React.FC<PromptBarProps> = ({
   editorRef: inputRef,
   placeholder = 'Ask '+product,
   sources = [],
-  commands = [],
   models = [],
   defaultModel = '',
   onModelChange,
@@ -457,19 +448,13 @@ const PromptBar: React.FC<PromptBarProps> = ({
   const token = !focused || dismissed || modelOpen || effortOpen ? null : parseToken(draft);
   const open = plusOpen
     ? 'at'
-    : (token?.kind ?? (modelOpen ? 'model' : effortOpen && efforts.length ? 'effort' : null));
+    : (token ? 'at' : (modelOpen ? 'model' : effortOpen && efforts.length ? 'effort' : null));
   const query = plusOpen ? '' : (token?.query ?? '');
   const list = useMemo<Row[]>(() => {
     if (open === 'at') return sources.filter(s => s.name.toLowerCase().includes(query));
-    if (open === 'slash') {
-      const prefix = commands.filter(c => c.name.replace(/^\//, '').toLowerCase().startsWith(query));
-      const related = commands.filter(c => !prefix.includes(c) &&
-        [c.name, c.description, c.key].some(s => s?.toLowerCase().includes(query)));
-      return [...prefix, ...related];
-    }
     if (open === 'model') return models;
     return [];
-  }, [open, query, sources, commands, models]);
+  }, [open, query, sources, models]);
   const cursor = Math.min(active, Math.max(0, list.length - 1));
   const canSend = draft.trim().length > 0 || attachments.length > 0;
   const armed = busy || canSend;
@@ -579,13 +564,7 @@ const PromptBar: React.FC<PromptBarProps> = ({
           ? list.length === 1
             ? 'source'
             : 'sources'
-          : open === 'slash'
-            ? list.length === 1
-              ? 'command'
-              : 'commands'
-            : list.length === 1
-              ? 'model'
-              : 'models';
+          : list.length === 1 ? 'model' : 'models';
       nextMessage = `${list.length} ${noun} available`;
     }
     if (nextMessage !== lastAnnouncedMenu.current) {
@@ -594,7 +573,7 @@ const PromptBar: React.FC<PromptBarProps> = ({
     }
   }, [open, list.length, query, level]);
 
-  // Keep the command list reachable when the dock moves or a phone keyboard opens.
+  // Keep the source list reachable when the dock moves or a phone keyboard opens.
   useLayoutEffect(() => {
     const anchor = rootRef.current;
     const popup = popupRef.current;
@@ -1060,7 +1039,7 @@ const PromptBar: React.FC<PromptBarProps> = ({
           id={menuId}
           role={open === 'effort' ? 'dialog' : list.length ? 'listbox' : 'status'}
           aria-label={
-            open === 'at' ? 'Sources' : open === 'slash' ? 'Commands' : open === 'model' ? 'Models' : 'Effort'
+            open === 'at' ? 'Sources' : open === 'model' ? 'Models' : 'Effort'
           }
           data-kind={open}
           onPointerDown={() => {
