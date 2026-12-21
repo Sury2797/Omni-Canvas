@@ -19,7 +19,7 @@ test(
       await page.route("**/api/generate", (route) => {
         if (route.request().method() === "GET")
           return route.fulfill({ json: { models: ["Auto cloud"] } });
-        assert.equal(route.request().postDataJSON().text, "Create a table");
+        assert.equal(route.request().postDataJSON().text, "Create a table for applications");
         const content =
           'root = Sheet([grid])\ngrid = DataGrid("Applications","Title|Company|Date")';
         return route.fulfill({
@@ -45,7 +45,7 @@ test(
       };
       const button = (name: string) =>
         page.getByRole("button", { name, exact: true });
-      await ask("Create a table");
+      await ask("Create a table for applications");
       await button("Import CSV").click();
       await page.getByLabel("Board type").selectOption("jobs");
       await page
