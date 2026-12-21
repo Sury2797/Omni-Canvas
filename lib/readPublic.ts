@@ -1,17 +1,10 @@
-import { guest } from "./guest";
-import { headers } from "./host";
+import { authHeaders } from "./guest";
 import { destination, extract } from "./extract";
 export async function readPublic(input: string, signal: AbortSignal) {
   const url = destination(input);
-  const access =
-    process.env.NEXT_PUBLIC_OMNI_HOSTED !== "yes"
-      ? {}
-      : guest.active
-        ? { "X-Omni-Guest": "1" }
-        : await headers();
   const response = await fetch("/api/browse", {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...access } as HeadersInit,
+    headers: { "Content-Type": "application/json", ...(await authHeaders()) },
     body: JSON.stringify({ url }),
     signal: AbortSignal.any([signal, AbortSignal.timeout(16000)]),
   });
