@@ -78,6 +78,10 @@ try {
     await button("Minimize prompt").click();
     await p.waitForTimeout(360);
     assert(!(await editor.isVisible()));
+    const bubble = await button("Open prompt").boundingBox();
+    const zoom = await p.locator(".view-actions").boundingBox();
+    assert(width - bubble.x - bubble.width <= 20 && height - bubble.y - bubble.height <= 20, JSON.stringify(bubble));
+    assert(zoom.x + zoom.width < bubble.x, "Chat must clear zoom controls");
     if (width === 1280 || width === 375)
       await p.screenshot({ path: "../qa/air/chat-" + width + ".png" });
     await button("Open prompt").click();
