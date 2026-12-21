@@ -21,7 +21,7 @@ try {
     });
   });
   await p.goto(process.env.BASE_URL);
-  await button("Continue With Guest").click();
+  await button("Continue as guest").click();
   const trigger = p.locator(".model-picker:visible").first();
   await trigger.click();
   await button("Gemini").click();
