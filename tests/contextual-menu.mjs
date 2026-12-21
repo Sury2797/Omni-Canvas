@@ -34,7 +34,7 @@ try {
   });
   await p.locator(".workspace,.air-gate").first().waitFor({ timeout: 60000 });
   if (await p.locator(".air-gate").count())
-    await b("Continue With Guest").click();
+    await b("Continue as guest").click();
   const trigger = p.locator(".model-picker:visible").first(),
     panel = p.locator("#model-menu");
   const shot = (name) =>
@@ -80,7 +80,7 @@ try {
   await p.reload();
   await p.locator(".workspace,.air-gate").first().waitFor();
   if (await p.locator(".air-gate").count())
-    await b("Continue With Guest").click();
+    await b("Continue as guest").click();
   const cmd = p.getByLabel("Command", { exact: true });
   if (!/Local/.test(await trigger.innerText())) {
     await trigger.click();
