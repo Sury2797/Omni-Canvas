@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { route } from "../lib/local";
+import { calculate, isDirectToolRequest, route } from "../lib/local";
 import { readProgram } from "../lib/program";
 import { previewFields } from "../lib/draft";
 import * as program from "../lib/program";
@@ -63,6 +63,36 @@ test("specific calculators and new creations reach generation even after arithme
     assert.equal(route(input, true), "generate", input);
   assert.equal(route("let me change those numbers", true), "calculator");
   assert.equal(route("open calculator", false), "calculator");
+  assert.equal(route("turn it into a fitness calculator", true), "generate");
+  assert.equal(
+    route("turn that answer into a calculator I can reuse", true),
+    "calculator",
+  );
+});
+test("concrete local commands keep private media and files on device", () => {
+  assert.equal(route("Make a dual video comparison player", false), "room");
+  for (const request of [
+    "Compare my files",
+    "Draft an email",
+    "Make a dual video comparison player",
+    "Open a blank table",
+  ])
+    assert.equal(isDirectToolRequest(request), true, request);
+  for (const request of [
+    "Create a cost comparison calculator",
+    "Make a table of my goals",
+    "Draft an email form",
+    "How do I compare files?",
+  ])
+    assert.equal(isDirectToolRequest(request), false, request);
+});
+test("undefined intermediate calculations do not become believable numbers", () => {
+  assert.equal(calculate("1 / (1 / 0)"), null);
+  const blocks = readProgram(
+    'root = Sheet([x,y])\nx = Field("X","number",true,"")\ny = Formula("Y","1/(1/x)")',
+  );
+  assert.ok(Number.isNaN(program.results(blocks, { x: "0" }).y));
+  assert.equal(program.results(blocks, { x: "8" }).y, 8);
 });
 
 const unit =
@@ -144,6 +174,21 @@ test("malformed programs get one repair, without accepting the failed draft", as
 });
 
 test("questions and literal labels do not trigger tools or cancellation", () => {
+  assert.throws(() =>
+    program.validateGeneration(
+      "What is a tracker?",
+      "",
+      'root = Sheet([g])\ng = DataGrid("Log","Day|Metric")',
+    ),
+  );
+  assert.throws(() => program.validateGeneration("Explain gravity", "", unit));
+  assert.doesNotThrow(() =>
+    program.validateGeneration(
+      "Explain gravity",
+      "",
+      'root = Sheet([a])\na = TextBlock("Masses attract.")',
+    ),
+  );
   assert.equal(route("Why do websites use cookies?", false), "explain");
   assert.equal(route("How do I stop an email from sending?", false), "explain");
   assert.equal(route("create a form with a stop time field", false), "form");
