@@ -92,6 +92,9 @@ try {
       .getByText("60", { exact: true })
       .first()
       .waitFor({ timeout: 5000 });
+    await inputs.nth(1).fill("6");
+    await article.getByText("90", { exact: true }).first().waitFor({ timeout: 5000 });
+    assert.equal(posts.length, 1);
   } else {
     const slider = article.locator("input[type=range]").last();
     await slider.press("End");
@@ -146,6 +149,11 @@ try {
     await button("Continue With Guest").click();
   await inputs.first().waitFor();
   assert.equal(await inputs.first().inputValue(), deployed ? "15" : "7");
+  if (deployed) {
+    assert.equal(await inputs.nth(1).inputValue(), "6");
+    await article.getByText("90", { exact: true }).first().waitFor({ timeout: 5000 });
+    assert.equal(posts.length, 1);
+  }
   assert.deepEqual(errors, []);
   console.log(name, "recalculation and persistence passed");
 } finally {

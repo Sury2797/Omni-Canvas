@@ -3,6 +3,23 @@ import assert from "node:assert/strict";
 import { collect } from "../lib/stream";
 import { prompt } from "../lib/generator";
 import { formProgram } from "../lib/legacyForms";
+test("cloud reader cleanup cannot replace completion or a provider error", async () => {
+  const read = (terminal: string) => {
+    const response = new Response("", { headers: { "X-Omni-Stream": "cloud" } });
+    const decoded = new ReadableStream<string>({
+      start(controller) {
+        controller.enqueue('data: {"choices":[{"delta":{"content":"ok"}}]}\n\ndata: ' + terminal + '\n\n');
+      },
+      cancel() {
+        throw new TypeError("connection already closed");
+      },
+    });
+    Object.defineProperty(response.body, "pipeThrough", { value: () => decoded });
+    return collect(response, new AbortController().signal, () => {});
+  };
+  assert.equal((await read("[DONE]")).code, "ok");
+  await assert.rejects(read('{"error":"quota"}'), /rate limited/);
+});
 test("use a backend edit prompt with the prior tool", () => {
   const prev = formProgram("survey"),
     messages = prompt("add a name field", prev);

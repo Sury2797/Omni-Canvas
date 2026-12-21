@@ -183,6 +183,8 @@ async function collectCloud(
     }
     throw Error("Cloud stream interrupted. Retry the request.");
   } finally {
-    await reader.cancel();
+    // A transport closing after the terminal event cannot invalidate it.
+    // Do not wait on cancellation of a tee while another reader is active.
+    void reader.cancel().catch(() => {});
   }
 }
