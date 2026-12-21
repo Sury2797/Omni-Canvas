@@ -19,8 +19,9 @@ try {
   assert.ok(await cmd.evaluate((e) => document.activeElement === e));
   await cmd.fill("/cal");
   assert.equal(await page.getByRole("listbox").count(),0);
-  await cmd.fill("open calculator");
+  await cmd.fill("28/7");
   await cmd.press("Enter");
+  await page.getByRole("button",{name:"Edit numbers"}).click();
   await page.locator("article").waitFor();
   await cmd.fill("Read @");
   await page
