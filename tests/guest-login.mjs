@@ -5,7 +5,7 @@ try {
 const p=await browser.newPage();
 p.on("pageerror",e=>console.log(e.message.slice(0,100)));
 await p.goto(process.argv[2],{timeout:120000});
-const guest=p.getByRole('button',{name:'Continue With Guest'});
+const guest=p.getByRole('button',{name:'Continue as guest'});
 await guest.waitFor({timeout:45000});
 assert.equal(await p.getByText(/Continue with Google/i).count(),0);
 for(const [width,height] of [[1440,900],[375,812],[320,568]]){
