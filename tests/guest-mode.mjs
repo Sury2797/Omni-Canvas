@@ -6,7 +6,7 @@ const browser = await chromium.launch({ channel: "chrome" });
 try {
   const page = await browser.newPage();
   const btn = (name) => page.getByRole("button", { name, exact: true });
-  const guest = btn("Continue With Guest");
+  const guest = btn("Continue as guest");
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(origin);
