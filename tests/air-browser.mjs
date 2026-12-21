@@ -202,10 +202,7 @@ try {
       "Production glass elevation must resolve",
     );
     await shot(theme + "-home");
-    await button("Browse tools").click();
-    await page.getByLabel("Filter tools").fill("form");
-    await shot(theme + "-library");
-    await page.keyboard.press("Escape");
+    assert.equal(await button("Browse tools").count(),0);
     await cmd.fill(
       "Compare the last two field surveys\nKeep the entries grouped by survey date\nHighlight missing measurements",
     );
