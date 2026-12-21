@@ -1,2 +1,10 @@
-// Reset on navigation so a guest never resumes an authenticated session in place.
-export const guest = { active: false };
+// Reset on navigation. Guest work stays in this browser profile.
+export const guest = { active: false, auto: false };
+
+export async function authHeaders(
+  asGuest = guest.active,
+): Promise<Record<string, string>> {
+  if (process.env.NEXT_PUBLIC_OMNI_HOSTED !== "yes") return {};
+  if (asGuest) return { "X-Omni-Guest": "1" };
+  return (await import("./host")).headers();
+}
