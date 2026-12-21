@@ -17,7 +17,7 @@ const read = z.discriminatedUnion("action", [
 ]);
 
 export async function POST(req: Request) {
-  const guest = hosted && guestRequest(req);
+  const guest = hosted && (await guestRequest(req));
   if (!guest && !(await authorize(req)))
     return Response.json(
       { error: "Check access to this workspace." },
