@@ -51,8 +51,16 @@ export async function exchange(
       ...params,
     }),
   });
-  const result = await response.json();
-  if (!response.ok) throw new RoomError(result.error, response.status);
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result || typeof result !== "object")
+    throw new RoomError(
+      typeof result?.error === "string" && result.error
+        ? result.error.slice(0, 220)
+        : response.status === 403
+          ? "Room access was denied. Check the room link or sign in again."
+          : "The room did not return a valid response. Please retry.",
+      response.status,
+    );
   return result;
 }
 export function timeLabel(t: number) {
