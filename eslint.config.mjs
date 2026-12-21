@@ -1,3 +1,3 @@
 import next from 'eslint-config-next/core-web-vitals'
 import ts from 'eslint-config-next/typescript'
-const config=[...next,...ts,{ignores:['.next/**','next-env.d.ts','public/**','components/bits/**','.data/**']}];export default config
+const config=[...next,...ts,{ignores:['.next/**','.next-local/**','next-env.d.ts','public/**','components/bits/**','.data/**']}];export default config
