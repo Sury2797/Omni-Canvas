@@ -5,7 +5,7 @@ import { destination } from "../../../lib/publicAddress";
 let reads: number[] = [];
 let active = 0;
 export async function POST(req: Request) {
-  if (!(hosted && guestRequest(req)) && !(await authorize(req)))
+  if (!(hosted && (await guestRequest(req))) && !(await authorize(req)))
     return Response.json(
       { error: "Reopen the workspace to continue." },
       { status: 403 },
