@@ -1,20 +1,4 @@
 @layer components {
-  .drawer[data-panel="library"] {
-    left: 50%;
-    right: auto;
-    top: clamp(10px, 12dvh, 110px);
-    translate: -50% 0;
-    animation: arrive 0.18s var(--ease);
-    width: min(510px, calc(100% - 20px));
-    max-height: min(78dvh, 710px);
-    padding: 16px;
-    background: var(--surface);
-    border-radius: 20px;
-  }
-  .drawer[data-panel="library"] .drawer-header {
-    padding: 0 0 0 6px;
-    border: 0;
-  }
   .drawer .drawer-search {
     position: sticky;
     top: 0;
@@ -41,26 +25,12 @@
     text-transform: none;
     margin: 6px 9px;
   }
-  .drawer .tool-entry {
-    background: none;
-    border-color: transparent;
-  }
-  .drawer .tool-entry svg:first-child {
-    width: 21px;
-    height: 21px;
-  }
   .drawer .tool-meta {
     overflow-wrap: anywhere;
     line-height: 1.45;
   }
   .drawer .tool-meta strong {
     font-size: 14px;
-  }
-  .drawer .tool-entry:focus-visible {
-    background: var(--accent-soft);
-  }
-  .drawer .tool-slash {
-    font-size: 12px;
   }
   .composer {
     position: relative;
@@ -277,10 +247,5 @@
 @media (max-width: 420px) {
   .omni-prompt .scope {
     display: none;
-  }
-  .drawer[data-panel="library"] {
-    padding: 10px;
-    top: 10px;
-    max-height: calc(100dvh - 20px);
   }
 }
