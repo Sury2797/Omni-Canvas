@@ -57,7 +57,7 @@ try {
   await page.keyboard.press("Shift+Tab");
   assert.ok(
     await drawer
-      .locator("summary")
+      .locator(".settings-keys summary")
       .evaluate((el) => el === document.activeElement),
   );
   await page.keyboard.press("Enter");
@@ -77,7 +77,7 @@ try {
   for (const width of [320, 390, 768, 1280]) {
     await page.setViewportSize({ width, height: width === 768 ? 390 : 740 });
     await fits();
-    await drawer.locator("summary").scrollIntoViewIfNeeded();
+    await drawer.locator(".settings-keys summary").scrollIntoViewIfNeeded();
     await shot("settings-" + width);
   }
   await button("Remove restore point").click();
