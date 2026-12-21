@@ -979,7 +979,9 @@ export function encode(blocks: Block[]) {
                   ? [b.props.condition]
                   : []),
             ]
-          : Object.values(b.props)
+          : b.type === "Lookup"
+            ? [b.props.label, b.props.source, b.props.query]
+            : Object.values(b.props)
         )
           .map((v) => JSON.stringify(v))
           .join(", ") +

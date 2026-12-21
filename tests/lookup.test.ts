@@ -24,6 +24,11 @@ test("public lookup validates the provider before rendering a mixed sheet", () =
   assert.throws(() => readProgram(code.replace("Paris", "x".repeat(121))));
 });
 test("lookup shortcuts keep multi-part requests and playback in their own routes", async () => {
+  const props = lookupCommand("Find videos about space")!;
+  assert.deepEqual(
+    readProgram(encode([{ id: "lookup", type: "Lookup", props }]))[0].props,
+    props,
+  );
   assert.equal(
     lookupCommand("Find videos about ocean currents")?.query,
     "ocean currents",

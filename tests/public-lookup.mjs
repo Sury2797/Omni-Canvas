@@ -53,11 +53,37 @@ try {
   await links.getByRole("checkbox").check();
   await page.waitForTimeout(900);
   await page.reload();
+  await page.getByText("Continue With Guest", { exact: true }).click();
   await page
     .getByRole("region", { name: /^Wikipedia/ })
     .first()
     .getByText("Search", { exact: true })
     .waitFor({ timeout: 12000 });
+  const restored = page.getByRole("region", { name: /^Wikipedia/ }).first();
+  await page.route(
+    "https://en.wikipedia.org/**",
+    (r) =>
+      r.fulfill({
+        status: 503,
+        headers: { "access-control-allow-origin": "*" },
+      }),
+    { times: 1 },
+  );
+  await restored.getByText("Search", { exact: true }).click();
+  await restored.getByText(/didn’t respond/).waitFor();
+  await page.route(
+    "https://en.wikipedia.org/**",
+    async (r) => {
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      await r.abort();
+    },
+    { times: 1 },
+  );
+  await restored.getByText("Search", { exact: true }).click();
+  await restored.getByText("Stop", { exact: true }).click();
+  await restored.getByText(/Stopped/).waitFor();
+  await restored.getByText("Search", { exact: true }).click();
+  await restored.locator("a").first().waitFor();
   assert.deepEqual(errors, []);
   console.log("Video embed, links, refresh and restore passed.");
 } finally {
