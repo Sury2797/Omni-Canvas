@@ -1,8 +1,8 @@
 "use client";
 import { ArrowRight } from "lucide-react";
 import { memo, useEffect, useState, type ReactNode } from "react";
-import { db, headers } from "../lib/host";
-import { guest } from "../lib/guest";
+import { db } from "../lib/host";
+import { authHeaders, guest } from "../lib/guest";
 import "./access.css";
 
 const Filaments = memo(function Filaments() {
@@ -61,21 +61,49 @@ const Filaments = memo(function Filaments() {
 });
 export default function Access({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
-  const [busy, setBusy] = useState(true);
+  const [pending, setPending] = useState<"session" | "owner" | "guest" | null>(
+    "session",
+  );
+  const busy = pending !== null;
   const [error, setError] = useState("");
   const [visible, setVisible] = useState(false);
   const [invalid, setInvalid] = useState({ email: "", password: "" });
-  async function authorized() {
-    if (!(await db().auth.getSession()).data.session) return false;
-    const h = await headers();
+  async function connect(asGuest: boolean) {
     const response = await fetch("/api/generate", {
-      headers: h,
+      headers: await authHeaders(asGuest),
       signal: AbortSignal.timeout(12000),
       cache: "no-store",
     });
     if (response.status === 403 || response.status === 401) return false;
     if (!response.ok) throw Error("Session unavailable");
+    if (asGuest) {
+      const { models } = await response.json();
+      if (!Array.isArray(models)) throw Error("Model discovery failed");
+      guest.auto = models.includes("Auto cloud");
+    }
     return true;
+  }
+  async function authorized() {
+    const { data } = await db().auth.getSession();
+    return !!data.session && connect(false);
+  }
+  async function enterGuest() {
+    if (busy) return;
+    setError("");
+    setInvalid({ email: "", password: "" });
+    setPending("guest");
+    try {
+      if (await connect(true)) {
+        guest.active = true;
+        setReady(true);
+      } else setError("Guest access is unavailable. Try again in a minute.");
+    } catch {
+      setError(
+        "Couldn’t open the guest workspace. Check your connection and retry.",
+      );
+    } finally {
+      setPending(null);
+    }
   }
   useEffect(() => {
     let live = true;
@@ -88,7 +116,7 @@ export default function Access({ children }: { children: ReactNode }) {
           setError("Couldn’t check your session. Try signing in again.");
       })
       .finally(() => {
-        if (live) setBusy(false);
+        if (live) setPending(null);
       });
     return () => {
       live = false;
@@ -135,7 +163,7 @@ export default function Access({ children }: { children: ReactNode }) {
               return;
             }
             const form = new FormData(e.currentTarget);
-            setBusy(true);
+            setPending("owner");
             setError("");
             try {
               const result = await db().auth.signInWithPassword({
@@ -155,7 +183,7 @@ export default function Access({ children }: { children: ReactNode }) {
             } catch {
               setError("Connection interrupted. Please try again.");
             } finally {
-              setBusy(false);
+              setPending(null);
             }
           }}
         >
@@ -217,7 +245,7 @@ export default function Access({ children }: { children: ReactNode }) {
           )}
           {error && <div role="alert">{error}</div>}
           <button className="gate-login" disabled={busy}>
-            {busy ? "Connecting…" : "Sign in"}{" "}
+            {pending === "owner" ? "Connecting…" : "Sign in"}{" "}
             <ArrowRight size={18} strokeWidth={1.5} aria-hidden />
           </button>
           <div className="gate-or">or</div>
@@ -225,17 +253,14 @@ export default function Access({ children }: { children: ReactNode }) {
             type="button"
             className="gate-guest"
             disabled={busy}
-            onClick={() => {
-              guest.active = true;
-              setReady(true);
-            }}
+            onClick={enterGuest}
           >
-            Continue as guest
+            {pending === "guest" ? "Opening workspace…" : "Continue as guest"}
           </button>
           <small>
-            Guest work stays in this browser. Up to 6 AI requests a day per
-            network, subject to shared limits. Prompts and selected layouts go
-            to Gemini or Groq.
+            Guest work stays in this browser. Up to 6 AI requests or research
+            searches per network each day, subject to shared limits. Gemini or
+            Groq receives AI prompts and selected layouts.
           </small>
         </form>
       </section>
