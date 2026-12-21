@@ -39,11 +39,12 @@ try {
   });
   const click = (name) =>
     page.getByRole("button", { name, exact: true }).click();
+  await page.route("**/api/generate", (route) => route.abort());
   await page.goto(process.env.BASE_URL || "http://127.0.0.1:3211", {
     waitUntil: "networkidle",
   });
   const c = page.getByLabel("Command", { exact: true });
-  await c.fill("Make a dual video comparison player");
+  await c.fill("Open a dual video comparison player");
   await c.press("Enter");
   const clip = (n) => page.getByLabel("Video " + n, { exact: true });
   await clip("A").setInputFiles(files[0]);
@@ -59,7 +60,7 @@ try {
   await click("Pause both");
   const videos = page.locator("video[aria-label^=Preview]");
   await videos.nth(1).evaluate((v) => (v.currentTime += 1));
-  await page.getByText(/Out of sync/).waitFor();
+  await page.getByText("Out of sync", { exact: true }).waitFor();
   await click("Resync");
   const [a, b] = await videos.evaluateAll((vs) => vs.map((v) => v.currentTime));
   assert.ok(Math.abs(b - a - 2) < 0.12);
