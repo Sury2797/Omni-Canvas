@@ -35,6 +35,20 @@ try{
  await name.blur()
  await page.waitForTimeout(800)
  await page.screenshot({path:dir+"cloud-created.png"})
+ if(process.argv.includes("--switch")){
+   const before = await name.getAttribute("id")
+   let posts = 0
+   page.on("request",r=>{if(r.url()===base+"/api/generate"&&r.method()==="POST")posts++})
+   for(const provider of ["Groq","OpenRouter","Nebius","Auto cloud"]){
+     await page.locator(".model-picker:visible").first().click()
+     await button(provider).click()
+     await page.locator(".model-picker:visible").first().getByText(provider,{exact:true}).waitFor({timeout:4000})
+     assert.equal(await name.inputValue(),"Sable 47")
+     assert.equal(await name.getAttribute("id"),before)
+   }
+   assert.equal(posts,0)
+   console.log("Provider changes retained the draft without generation")
+ }
  await button("Toggle theme").click()
  await ask('Update this form by adding a required plain text field labeled "Supervisor". Retain the other fields and IDs.')
  await page.getByText(/Supervisor/i).first().waitFor({timeout:8000})
