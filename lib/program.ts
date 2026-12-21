@@ -158,6 +158,13 @@ export const formulaSchema = z.object({
   expression: z.string().regex(/^[a-zA-Z0-9_+*/(),.^ -]{1,200}$/),
 });
 const barSchema = z.object({ label, references: z.string().max(480) });
+const chartSchema = barSchema.extend({
+  kind: z.enum(["line", "donut", "columns"]),
+});
+const borderSchema = z.object({
+  label,
+  style: z.enum(["solid", "dashed", "double"]),
+});
 const plotSchema = z.object({
   label,
   axis: label,
@@ -174,6 +181,16 @@ const composeSchema = z.object({
 });
 const logSchema = z.object({ label, references: z.string().max(480) });
 export const components = {
+  Border: {
+    props: borderSchema,
+    description:
+      'A labeled divider between groups. Use Border("label","solid"), "dashed" or "double" for meaningful separation.',
+  },
+  Chart: {
+    props: chartSchema,
+    description:
+      'Live labeled chart. Chart("title","id1|id2|id3","line") uses 2 to 10 earlier numeric fields or formulas in order. Choose "donut" for nonnegative parts of a total, "line" for ordered readings or "columns" for comparisons.',
+  },
   Plot: {
     props: plotSchema,
     description:
@@ -258,6 +275,8 @@ export const directives = {
   },
 };
 export type Block = { id: string } & (
+  | { type: "Chart"; props: z.infer<typeof chartSchema> }
+  | { type: "Border"; props: z.infer<typeof borderSchema> }
   | { type: "Plot"; props: PlotSpec }
   | { type: "Section"; props: z.infer<typeof sectionSchema> }
   | { type: "Meter"; props: z.infer<typeof meterSchema> }
@@ -295,11 +314,13 @@ function lines(code: string) {
 }
 function parseBlock(id: string, statement?: string): Block {
   const m = statement?.match(
-    /^(Field|TextBlock|Formula|Bars|Meter|Section|Compose|Log|Plot)\((.*)\)$/,
+    /^(Field|TextBlock|Formula|Bars|Chart|Border|Meter|Section|Compose|Log|Plot)\((.*)\)$/,
   );
   requireValid(m);
   const args: unknown[] = JSON.parse("[" + m[2] + "]");
   if (
+    m[1] === "Chart" ||
+    m[1] === "Border" ||
     m[1] === "Plot" ||
     m[1] === "Section" ||
     m[1] === "Log" ||
@@ -310,6 +331,10 @@ function parseBlock(id: string, statement?: string): Block {
     requireValid(keys.length === args.length);
     const input = Object.fromEntries(keys.map((key, i) => [key, args[i]]));
     switch (m[1]) {
+      case "Chart":
+        return { id, type: m[1], props: chartSchema.parse(input) };
+      case "Border":
+        return { id, type: m[1], props: borderSchema.parse(input) };
       case "Plot":
         return { id, type: m[1], props: plotSchema.parse(input) };
       case "Section":
@@ -471,7 +496,7 @@ export function readProgram(code: string) {
       evaluate(block.props.expression, numeric, choices);
       numeric[key] = 1;
     }
-    if (block.type === "Bars") {
+    if (block.type === "Bars" || block.type === "Chart") {
       const keys = block.props.references.split("|").map((v) => v.trim());
       requireValid(
         keys.length >= 2 &&
@@ -523,7 +548,9 @@ export function interpolate(
 
 export function interactive(blocks: Block[]) {
   return blocks.some((b) =>
-    ["Formula", "Compose", "Meter", "Bars", "Log", "Plot"].includes(b.type),
+    ["Formula", "Compose", "Meter", "Bars", "Chart", "Log", "Plot"].includes(
+      b.type,
+    ),
   );
 }
 
@@ -791,7 +818,7 @@ export function validateGeneration(
         text,
       ) &&
       blocks.every((b) =>
-        ["TextBlock", "Field", "Section", "Log"].includes(b.type),
+        ["TextBlock", "Field", "Section", "Border", "Log"].includes(b.type),
       );
     if (collection) blocks = blocks.filter((b) => b.type !== "Log");
   }

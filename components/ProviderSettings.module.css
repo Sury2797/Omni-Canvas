@@ -1,0 +1,74 @@
+.icon {
+  --logo: none;
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 1.25rem;
+  height: 1.25rem;
+  background: var(--logo) center/contain no-repeat;
+  border-radius: 4px;
+}
+.icon:is(
+  [data-provider="ollama"],
+  [data-provider="nebius"],
+  [data-provider="openrouter"]
+) {
+  background: var(--ink);
+  mask: var(--logo) center/contain no-repeat;
+}
+.panel {
+  min-width: 0;
+  border-block: 1px solid var(--line);
+}
+.panel summary {
+  cursor: pointer;
+  padding-block: 0.8rem;
+  font-weight: 600;
+}
+.content,
+.content form,
+.content label {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.content {
+  padding-bottom: 0.9rem;
+}
+.content .row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.content :is(input:not([type="checkbox"]), select, button) {
+  min-width: 0;
+  width: 100%;
+  min-height: 42px;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  white-space: normal;
+}
+.content .consent {
+  grid-template-columns: auto minmax(0, 1fr);
+  font-size: 0.85rem;
+  align-items: start;
+}
+.content .consent input {
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.13rem;
+}
+.content button[type="submit"] {
+  color: var(--accent);
+  font-weight: 600;
+  border-color: currentColor;
+}
+@media (max-width: 540px) {
+  .content :is(input, select) {
+    font-size: 16px;
+  }
+}

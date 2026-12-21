@@ -3,7 +3,16 @@ function testerRoutes() {
   return providers().filter((r) => r.name === "Gemini" || r.name === "Groq");
 }
 import { authorize, hosted, limited } from "../../../lib/access";
-import { providers, routeStream } from "../../../lib/cloudRouter";
+import {
+  personalSchema,
+  personalName,
+  personalIssue,
+} from "../../../lib/personal";
+import {
+  providers,
+  personalRoute,
+  routeStream,
+} from "../../../lib/cloudRouter";
 import { z } from "zod";
 import { validateGeneration, validateGridEdit } from "../../../lib/program";
 import { prompt } from "../../../lib/generator";
@@ -60,9 +69,10 @@ export async function POST(req: Request) {
         Number(req.headers.get("content-length")) > 32000)
     )
       return new Response(null, { status: 413 });
-    const { model, text, base, columns } = z
+    const { model, text, base, columns, personal } = z
       .object({
         model: z.string(),
+        personal: personalSchema.optional(),
         text: z.string().min(1).max(4000),
         base: z.string().max(20000),
         columns: z.array(z.string().min(1).max(80)).min(1).max(20).optional(),
@@ -71,9 +81,17 @@ export async function POST(req: Request) {
       .parse(await req.json());
     if (guest && (text.length > 1200 || base.length > 8000))
       return new Response(null, { status: 413 });
-    const routes = (guest ? testerRoutes() : providers()).filter((r) =>
-      model === auto ? r.name !== "Nebius" : model === r.name,
-    );
+    if (
+      personal
+        ? model !== personalName(personal) || personalIssue(personal)
+        : model.startsWith("My ")
+    )
+      return new Response(null, { status: 400 });
+    const routes = personal
+      ? [personalRoute(personal)]
+      : (guest ? testerRoutes() : providers()).filter((r) =>
+          model === auto ? r.name !== "Nebius" : model === r.name,
+        );
     if (guest) {
       if (!routes.length) return new Response(null, { status: 403 });
       const retry = reserveGuest(req);

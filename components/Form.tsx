@@ -34,6 +34,7 @@ import LatticeLoader from "./bits/LatticeLoader";
 import StatusMark from "./bits/StatusMark";
 import WarmTooltip from "./bits/WarmTooltip";
 import ui from "./Form.module.css";
+import { SeriesChart } from "./SeriesChart";
 import { FunctionPlot } from "./FunctionPlot";
 
 const bitsEnabled = process.env.NEXT_PUBLIC_OMNI_BITS !== "off";
@@ -283,6 +284,33 @@ const Plot = defineComponent({
   component: function Curve({ props }) {
     const { numbers = {} } = useContext(Bindings)!;
     return <FunctionPlot spec={props} numbers={numbers} />;
+  },
+});
+const Border = defineComponent({
+  name: "Border",
+  ...components.Border,
+  component: ({ props }) => (
+    <h3
+      className={ui.section}
+      style={{
+        borderTop:
+          (props.style === "double" ? "3px" : "1px") +
+          " " +
+          props.style +
+          " var(--line-strong)",
+        paddingTop: "0.65rem",
+      }}
+    >
+      {props.label}
+    </h3>
+  ),
+});
+const Chart = defineComponent({
+  name: "Chart",
+  ...components.Chart,
+  component: function Series({ props }) {
+    const { numbers, labels } = useContext(Bindings)!;
+    return <SeriesChart {...props} numbers={numbers} labels={labels} />;
   },
 });
 const Bars = defineComponent({
@@ -556,6 +584,8 @@ const Sheet = defineComponent({
         Field.ref,
         TextBlock.ref,
         Formula.ref,
+        Chart.ref,
+        Border.ref,
         Bars.ref,
         Plot.ref,
         Section.ref,
@@ -578,6 +608,8 @@ const library = createLibrary({
     TextBlock,
     Formula,
     Bars,
+    Chart,
+    Border,
     Plot,
     Section,
     Meter,
@@ -632,7 +664,8 @@ export function DraftFields({
           ...numericState(blocks, values),
           draft: true,
           values,
-          change: (id, value) => update?.(cleanAnswers(code,{ ...values, [id]: value })),
+          change: (id, value) =>
+            update?.(cleanAnswers(code, { ...values, [id]: value })),
           error: () => {},
         }}
       >

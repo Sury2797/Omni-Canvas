@@ -27,6 +27,27 @@ The model decides how to compose supported controls. It can make mistakes or ask
 
 Guest generation allows six requests per network and 30 per server process over a rolling 24 hours. The process allows four per minute with a ten-second cooldown per network. Limits reset on process restart. A shared network can exhaust its allowance. You can keep editing existing controls while waiting. See [Render deployment behavior](https://render.com/docs/deploys) and [free instance spin-down](https://render.com/docs/free) if the first visit takes time.
 
+## Personal API keys
+
+Open **Settings → Bring your own key (BYOK)**. Choose Gemini, Groq, OpenRouter or Nebius. Confirm the model ID with your provider, enter your key and check the billing acknowledgement. Choose **Use my … key**. The picker shows **My** before the provider name. Credentials are checked on the first real request. Only use a trusted deployment and an account with paid billing disabled.
+
+The key stays in the tab’s memory and travels through the OmniCanvas server to the chosen provider for generation. It is excluded from canvas data, exports and browser storage. The personal route uses one model with no fallback or automatic model repair. Guest limits still apply. OpenRouter accepts `openrouter/free` or a `:free` model. Nebius requires a model ID. Switch models to pause use, or choose **Forget key and switch to Local** to remove it. Reloading clears the key and returns a personal selection to Local.
+
+## Live charts and dividers
+
+Try “Compare this week’s three greenhouse harvests with editable weights, a donut chart of their shares and a dashed divider before the total.” Change a weight to update the view. Use a line chart for ordered observations, columns for comparisons and a function plot for continuous formulas.
+
+| OpenUI statement | Behavior |
+| --- | --- |
+| `Chart("Harvest","east\|west","donut")` | Shows nonnegative parts of a positive total with values and percentages |
+| `Chart("Readings","start\|end","line")` | Connects ordered measurements |
+| `Chart("Change","before\|after","columns")` | Compares signed values on a shared scale |
+| `Border("Summary","dashed")` | Separates related controls with a labeled solid, dashed or double rule |
+
+Charts reference two to ten distinct earlier numeric fields or formulas. The renderer validates generated statements and updates charts locally. It cannot run arbitrary model code or fetch unspecified live feeds.
+
+The locally bundled [provider assets](public/providers) use [Nebius](https://thesvg.org/icon/nebius), [Groq](https://thesvg.org/icon/groq), [Gemini](https://thesvg.org/icon/gemini), [OpenRouter](https://openrouter.ai/brand) and [Ollama](https://devicons.io/search/?q=ollama&icon=ollama) marks for identification. The cloud symbol is original. Local tools run in the browser even without Ollama installed.
+
 ## Publish changes
 
 Use **main** in this repository for releases. The application lives at the repository root. Keep a single working clone and leave provider keys in the server environment or an ignored local file.

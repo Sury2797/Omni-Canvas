@@ -1,13 +1,29 @@
-type Provider = { name: string; model: string; url: string; key: string };
+import { personalIssue, personalModels, type Personal } from "./personal";
+const endpoints = {
+  Gemini: "generativelanguage.googleapis.com/v1beta/openai",
+  Groq: "api.groq.com/openai/v1",
+  OpenRouter: "openrouter.ai/api/v1",
+  Nebius: "api.tokenfactory.nebius.com/v1",
+};
+function providerUrl(name: keyof typeof endpoints) {
+  return "https://" + endpoints[name] + "/chat/completions";
+}
+type Provider = {
+  personal?: boolean;
+  name: string;
+  model: string;
+  url: string;
+  key: string;
+};
 export function providers(
   env: Record<string, string | undefined> = process.env,
 ) {
   const routes: Provider[] = [];
-  function add(name: string, url: string, model: string, key?: string) {
+  function add(name: keyof typeof endpoints, model: string, key?: string) {
     if (key?.trim() && model)
       routes.push({
         name,
-        url: "https://" + url + "/chat/completions",
+        url: providerUrl(name),
         model,
         key: key.trim(),
       });
@@ -16,33 +32,28 @@ export function providers(
   if (env.GEMINI_FREE_ONLY === "yes")
     add(
       "Gemini",
-      "generativelanguage.googleapis.com/v1beta/openai",
-      env.GEMINI_MODEL || "gemini-3.1-flash-lite",
+      env.GEMINI_MODEL || personalModels.Gemini,
       env.GEMINI_API_KEY,
     );
   if (env.GROQ_FREE_ONLY === "yes")
-    add(
-      "Groq",
-      "api.groq.com/openai/v1",
-      env.GROQ_MODEL || "openai/gpt-oss-120b",
-      env.GROQ_API_KEY,
-    );
+    add("Groq", env.GROQ_MODEL || personalModels.Groq, env.GROQ_API_KEY);
   const model = env.OPENROUTER_MODEL || "google/gemma-4-31b-it:free";
   if (model === "openrouter/free" || /^[\w.-]+\/[\w.-]+:free$/.test(model))
-    add(
-      "OpenRouter",
-      "openrouter.ai/api/v1",
-      model,
-      env.OMNI_OPENROUTER_KEY || env.OPENROUTER_API_KEY,
-    );
+    add("OpenRouter", model, env.OMNI_OPENROUTER_KEY || env.OPENROUTER_API_KEY);
   if (env.NEBIUS_CREDIT_ONLY === "yes")
-    add(
-      "Nebius",
-      "api.tokenfactory.nebius.com/v1",
-      env.NEBIUS_MODEL || "",
-      env.NEBIUS_API_KEY,
-    );
+    add("Nebius", env.NEBIUS_MODEL || "", env.NEBIUS_API_KEY);
   return routes;
+}
+export function personalRoute(p: Personal): Provider {
+  if (personalIssue(p))
+    throw new Error("Invalid personal provider configuration.");
+  return {
+    name: p.provider,
+    model: p.model,
+    url: providerUrl(p.provider),
+    key: p.key,
+    personal: true,
+  };
 }
 const cooldown = new Map<string, number>();
 export function routeStream(
@@ -81,7 +92,7 @@ export function routeStream(
             all.throwIfAborted();
             const id =
               (budget ? "guest/" : "") + route.name + "/" + route.model;
-            if ((cooldown.get(id) || 0) > Date.now()) {
+            if (!route.personal && (cooldown.get(id) || 0) > Date.now()) {
               failure = "quota";
               continue;
             }
@@ -145,7 +156,7 @@ export function routeStream(
                     : [401, 402, 403].includes(res.status)
                       ? "access"
                       : "unavailable";
-                if (res.status === 429) {
+                if (res.status === 429 && !route.personal) {
                   const retry = res.headers.get("retry-after") || "";
                   const delay =
                     Number(retry) * 1000 ||
@@ -202,6 +213,7 @@ export function routeStream(
                     } catch (e) {
                       failure = "invalid";
                       if (
+                        !route.personal &&
                         !repaired &&
                         route.name !== "Nebius" &&
                         !all.aborted

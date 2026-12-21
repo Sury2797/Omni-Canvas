@@ -196,7 +196,7 @@ export function previewProgram(text: string, base = "") {
 export function streamingText(raw: string) {
   const line = raw.trimEnd().split("\n").at(-1);
   const match = line?.match(
-    /^\s*\w+\s*=\s*(?:TextBlock|Ask|Section|Field|Formula|Meter|Compose|Log|DataGrid|Plot)\(\s*"((?:[^"\\]|\\.)*)\\?$/,
+    /^\s*\w+\s*=\s*(?:TextBlock|Ask|Section|Field|Formula|Meter|Compose|Log|DataGrid|Plot|Chart|Bars|Border)\(\s*"((?:[^"\\]|\\.)*)\\?$/,
   );
   if (!match) return "";
   try {

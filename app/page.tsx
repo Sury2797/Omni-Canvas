@@ -269,6 +269,8 @@ function Btn({
 }
 import { guest } from "../lib/guest";
 const hosted = process.env.NEXT_PUBLIC_OMNI_HOSTED === "yes";
+import { ProviderIcon, ProviderSettings } from "../components/ProviderSettings";
+import { personalName, type Personal } from "../lib/personal";
 const Access = dynamic(() => import("../components/Access"), { ssr: false });
 async function authHeaders(): Promise<Record<string, string>> {
   return guest.active
@@ -323,6 +325,7 @@ function Workspace() {
     [focus, setFocus] = useState(""),
     [run, setRun] = useState(""),
     [toast, notify] = useState("");
+  const [personal, setPersonal] = useState<Personal>();
   const [cloud, setCloud] = useState<string[]>([]),
     [models, setModels] = useState<string[]>([]),
     [modelInfo, setModelInfo] = useState(""),
@@ -485,7 +488,9 @@ function Workspace() {
         const panel = drawerRef.current;
         if (!panel) return;
         const preferred =
-          panel.querySelector<HTMLElement>(".model-option[aria-pressed=true]") ??
+          panel.querySelector<HTMLElement>(
+            ".model-option[aria-pressed=true]",
+          ) ??
           panel.querySelector<HTMLElement>(".model-option") ??
           panel.querySelector<HTMLElement>(".confirm-row .ghost") ??
           panel.querySelector<HTMLElement>(".drawer-search") ??
@@ -524,12 +529,18 @@ function Workspace() {
             });
             const info = response.ok ? await response.json() : null;
             if (Array.isArray(info?.models))
-              p = { ...p, model: info.models.includes("Auto cloud") ? "Auto cloud" : "Local" };
+              p = {
+                ...p,
+                model: info.models.includes("Auto cloud")
+                  ? "Auto cloud"
+                  : "Local",
+              };
           } catch {
             // Use the build default if discovery is temporarily unreachable.
           }
         }
         if (open) {
+          if (p.model.startsWith("My ")) p = { ...p, model: "Local" };
           if (
             guest.active &&
             !["Local", "Auto cloud", "Gemini", "Groq"].includes(p.model)
@@ -883,7 +894,7 @@ function Workspace() {
     }
   }
   function switchModel(model: string) {
-    if (live.current?.model === model) {
+    if (live.current?.model === model && !pending.current) {
       showMenu(null, true);
       return;
     }
@@ -1049,10 +1060,15 @@ function Workspace() {
     setRun("Waiting for " + p.model);
     setPreview("");
     edit({ draft: "", answer: undefined }, false);
+    let received = false;
     try {
       const { collect } = await import("../lib/stream");
+      const useKey = p.model.startsWith("My ");
+      if (useKey && (!personal || personalName(personal) !== p.model))
+        throw Error("Add your key again in Settings or select another model.");
       const options = {
         method: "POST",
+        redirect: "error" as const,
         headers: {
           "Content-Type": "application/json",
           ...(await authHeaders()),
@@ -1061,6 +1077,7 @@ function Workspace() {
           text,
           base,
           model: p.model,
+          personal: useKey ? personal : undefined,
           columns: board?.columns,
         }),
         signal: ctrl.signal,
@@ -1165,6 +1182,7 @@ function Workspace() {
         },
       );
 
+      received = true;
       // Leave an active IME in place until the user accepts or leaves its composition.
       const composing = document.activeElement;
       if (
@@ -1391,7 +1409,9 @@ function Workspace() {
             retryText: text,
             answer:
               e instanceof TypeError
-                ? "Connection lost. Your work is unchanged."
+                ? received
+                  ? "The response arrived but the canvas couldn’t apply it. Your work is unchanged. Try a simpler layout."
+                  : "The stream was interrupted. Your work is unchanged. Retry when connected."
                 : e instanceof SyntaxError ||
                     (e instanceof Error && e.name === "ZodError")
                   ? "The model returned an unsupported layout. Retry or choose another model."
@@ -1706,11 +1726,7 @@ function Workspace() {
     }
     const editing =
       editable && refersToSelection(text) && !text.startsWith("/");
-    if (
-      editing &&
-      p.model !== "Local" &&
-      action !== "calculator"
-    ) {
+    if (editing && p.model !== "Local" && action !== "calculator") {
       if (t.selected.length !== 1) {
         answer("Select just one tool to update.");
         return;
@@ -2133,7 +2149,8 @@ function Workspace() {
       event.stopPropagation();
       showMenu(null, true);
     };
-    if (menu === "model") window.addEventListener("keydown", dismissPicker, true);
+    if (menu === "model")
+      window.addEventListener("keydown", dismissPicker, true);
     window.addEventListener("keydown", key);
     window.addEventListener("keyup", release);
     window.addEventListener("blur", release);
@@ -2928,7 +2945,10 @@ function Workspace() {
                           </button>
                         )
                       )}
-                      <button type="button" onClick={(event) => void discover(event.currentTarget)}>
+                      <button
+                        type="button"
+                        onClick={(event) => void discover(event.currentTarget)}
+                      >
                         Choose model
                       </button>
                     </div>
@@ -3128,7 +3148,7 @@ function Workspace() {
                               />
                             </span>
                           ) : (
-                            <span className="dot" aria-hidden="true" />
+                            <ProviderIcon name={p.model} />
                           )}
                           <span>{p.model}</span>
                           <ChevronDown aria-hidden="true" />
@@ -3156,7 +3176,7 @@ function Workspace() {
                           }
                         }}
                       >
-                        <span className="dot" aria-hidden="true" />
+                        <ProviderIcon name={p.model} />
                         <span>{p.model}</span>
                         <ChevronDown aria-hidden="true" />
                       </button>
@@ -3744,6 +3764,13 @@ function Workspace() {
                         </Button>
                       )}
                     </div>
+                    <ProviderSettings
+                      current={personal}
+                      onChange={(next) => {
+                        setPersonal(next);
+                        switchModel(next ? personalName(next) : "Local");
+                      }}
+                    />
                     <h3>Workspace</h3>
                     <label className="memory-field">
                       <span className="field-caption">
@@ -3905,7 +3932,7 @@ function Workspace() {
                         aria-pressed={p.model === "Local"}
                         onClick={() => switchModel("Local")}
                       >
-                        <AirIcon name="cpu" />
+                        <ProviderIcon name="Local" />
                         <span className="tool-meta">
                           <strong>Local · on device</strong>
                           <small id="local-model-info">
@@ -3918,7 +3945,10 @@ function Workspace() {
                           </span>
                         )}
                       </button>
-                      {models.map((m, index) => (
+                      {(personal
+                        ? [personalName(personal), ...models]
+                        : models
+                      ).map((m, index) => (
                         <button
                           type="button"
                           className="entry model-option"
@@ -3928,13 +3958,7 @@ function Workspace() {
                           aria-pressed={p.model === m}
                           onClick={() => switchModel(m)}
                         >
-                          <AirIcon
-                            name={
-                              m === "Auto cloud" || cloud.includes(m)
-                                ? "cloud"
-                                : "cpu"
-                            }
-                          />
+                          <ProviderIcon name={m} />
                           <span className="tool-meta">
                             <strong>{m}</strong>
                             <small id={"server-model-" + index}>
@@ -3943,9 +3967,11 @@ function Workspace() {
                                   cloud
                                     .filter((n) => n !== "Nebius")
                                     .join(" → ")
-                                : cloud.includes(m)
-                                  ? "Cloud · single provider"
-                                  : "Local server model"}
+                                : personal && m === personalName(personal)
+                                  ? "Your key · " + personal.model
+                                  : cloud.includes(m)
+                                    ? "Cloud · single provider"
+                                    : "Local server model"}
                             </small>
                           </span>
                           {p.model === m && (
