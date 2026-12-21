@@ -1,3 +1,4 @@
+import { fixtureModel, selectFixture } from "./model-fixture.mjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 const base = process.env.BASE_URL || "http://127.0.0.1:3211";
@@ -16,8 +17,14 @@ const shot = (name) =>
   page.screenshot({ path: "../qa/evidence/" + name + ".png" });
 try {
   await page.goto(base, { waitUntil: "networkidle", timeout: 90000 });
+  const model = await fixtureModel(page);
+  await selectFixture(page);
+  model.output =
+    'root = Sheet([name,email])\nname = Field("Full name","text",true,"")\nemail = Field("Email","email",true,"")';
   await ask("Make a form");
   await page.getByLabel("Full name").first().fill("Owner draft");
+  model.output =
+    'root = Sheet([name,email,shift])\nshift = Field("Shift","choice",true,"Day|Night","","JellyRadio")';
   await ask('Add radio buttons "Shift" "Day" "Night"');
   await page
     .locator("[data-control=JellyRadio]")
@@ -40,6 +47,7 @@ try {
   await button("Review").click();
   await page.getByText("Shift · Night", { exact: true }).waitFor();
   await button("New tab").click();
+  model.output = 'root = Sheet([h])\nh = TextBlock("Field notes","TiltedCard")';
   await ask('Use React Bits TiltedCard "Field notes"');
   assert.equal(await button("Share").count(), 0);
   const text = page.getByLabel("Text", { exact: true });
@@ -76,6 +84,8 @@ try {
   await page.waitForTimeout(580);
   await shot("tilt-local");
   await button("New tab").click();
+  model.output =
+    'root = Sheet([h])\nh = TextBlock("Press notes","SpecularButton")';
   await ask('Use React Bits SpecularButton "Press notes"');
   const [download] = await Promise.all([
     page.waitForEvent("download"),
