@@ -25,6 +25,13 @@ test("restore only matching fields and requests", () => {
   );
   assert.equal(previewFields('call = TextBlock("Listen","VoicePill")\n'), "");
 });
+test("draft answers keep a visible branch across commit but drop hidden and changed conditions",()=>{
+  const schema='root = Sheet([type, size])\ntype = Field("Type","choice",true,"Single|Set")\nsize = Field("Pieces","number",true,"","type=Set")';
+  const saved={tab:"a",request:"print",schema,values:{type:"Set",size:"12"}};
+  assert.deepEqual(resumeAnswers(saved,"a","print",schema),saved.values);
+  assert.deepEqual(resumeAnswers(saved,"a","print",schema.replace("type=Set","type=Single")),{type:"Set"});
+  assert.deepEqual(resumeAnswers({...saved,values:{...saved.values,type:"Single"}},"a","print",schema),{type:"Single"});
+});
 test("choice labels and user options survive registry encoding", () => {
   const control = designedField(
     'add required radio buttons "Shift" "Day" "Night"',
