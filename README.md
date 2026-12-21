@@ -2,15 +2,23 @@
 
 OmniCanvas turns a request into working controls you can edit, connect and reopen. The workspace runs on one trusted computer. Use a current desktop Chrome browser and Node 24 (tested with 24.14.1 and npm 11.11).
 
+## Clarification and verification
+
+Use Auto cloud for generation. A broad calculator request should prompt for the intended measurement. Choose an option or type a different goal. The original request and answer travel together. A failed draft leaves the last accepted canvas intact.
+
+Run npm test for the offline checks. tests/generative.mjs defaults to controlled responses. The opt-in live catalogue and replay scripts require the full project checkout with ../qa/scenarios.json and the QA evidence directory. The catalogue checks model output structure, while replay checks browser routing and presentation. Neither certifies real external actions. See ../qa/generative/SCENARIOS.md in the full checkout.
+
 ## Private cloud beta
 
 See [HOSTING.md](HOSTING.md) for provider routing, owner authentication and separate Render deployment. The loopback build supports both on-device work and optional cloud generation.
 
 ## Run
 
-From this folder, run `npm ci`, then `npm run build` and `npm start`. Open http://127.0.0.1:3210. For source edits use `npm run dev` instead. An empty environment works. The first build needs npm dependencies. Fonts are bundled.
+From web/ run `npm ci` on first setup. For the current local workspace use `npm run build:local` then `npm run start:local`. Open http://127.0.0.1:3211. These commands isolate the local build in .next-local and keep the hosted guest preview separate. Stop the local server before rebuilding. For development use `npm run dev` on port 3210, which has separate browser storage.
 
-For simultaneous local and hosted previews, set `OMNI_LOCAL_PREVIEW=yes` and `NEXT_PUBLIC_OMNI_HOSTED=no` for both the local build and start commands. Local assets then live in `.next-local`. The hosted preview continues using `.next`.
+Keep credentials in the ignored .env.local file as described in HOSTING.md. With the local server running, use `npm run check:ai` to compare the model menu with local configuration and check provider metadata using the server credentials. This contacts the configured providers without sending prompts. To test free routes with a synthetic form request, run `npm run check:ai -- --live`. This uses provider quota and skips Nebius generation. For a live Chrome creation, model switch, edit and reload check use `node tests/cloud-ui-live.mjs --switch`.
+
+Choose Auto cloud or a named provider in the prompt bar for online generation. Local runs built-in operations. Installed Ollama models appear separately when Ollama is listening on 127.0.0.1:11434. Auto cloud excludes Nebius.
 
 ## Creating and refining an interface
 
