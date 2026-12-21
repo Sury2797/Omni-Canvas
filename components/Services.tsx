@@ -15,7 +15,7 @@ import { FieldCaption } from "./ContextIcon";
 import { Renderer } from "./Air";
 import { z } from "zod";
 import { readServiceStream } from "../lib/service-stream";
-import { guest } from "../lib/guest";
+import { authHeaders } from "../lib/guest";
 const hosted=process.env.NEXT_PUBLIC_OMNI_HOSTED==="yes";
 import CallChip from "./bits/CallChip";
 import LatticeLoader from "./bits/LatticeLoader";
@@ -91,7 +91,7 @@ async function api(
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      ...(hosted ? guest.active?{"X-Omni-Guest":"1"}:await (await import("../lib/host")).headers() : {"X-Omni-Services": owner}),
+      ...(hosted ? await authHeaders() : { "X-Omni-Services": owner }),
       Accept: progress ? "application/x-ndjson" : "application/json",
     },
     body: JSON.stringify(hosted ? body : { ...body, id }),
