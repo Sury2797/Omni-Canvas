@@ -75,6 +75,7 @@ try {
   await ask("Create a fitness calculator");
   await finish();
   await shot("fitness");
+  assert.equal(await card.count(), 0, "Ask about the goal before assuming a metric");
   if (await answer.count()) {
     assert.ok(!(await btn("Retry").count()), "generation failed");
     response = pace;
@@ -83,13 +84,6 @@ try {
     );
     await finish();
     assert.match(requests.at(-1).text, /fitness calculator/i);
-  } else if (live) {
-    assert.ok(await card.locator("output").count());
-    await btn("New tab").click();
-    await ask(
-      "Build a running calculator. Exactly two numeric inputs Distance (km) and Time (minutes). Give pace in min/km and speed in km/h.",
-    );
-    await finish();
   }
   const distance = card
     .getByRole("spinbutton", { name: /distance|km/i })
@@ -147,11 +141,25 @@ try {
     await card.getByLabel("Bed", { exact: true }).fill("Orchard");
     response =
       'root = Sheet([grid])\ngrid = DataGrid("Garden log","Bed|Sown|Water per day|Notes")';
-    await ask("Add a Notes column");
+    await ask("Could you please add a Notes column?");
     await card.getByLabel("Notes row 1").waitFor();
     await card.getByRole("button", { name: "Orchard", exact: true }).waitFor();
     assert.deepEqual(requests.at(-1).columns, ["Bed", "Sown", "Water per day"]);
     assert.ok(!JSON.stringify(requests.at(-1)).includes("Orchard"));
+    await btn("New tab").click();
+    response = 'root = Sheet([f])\nf = Field("Archive name","text",true,"")';
+    await ask("Make a form for tracking my saved files");
+    await card.getByRole("textbox", { name: /Archive name/ }).fill("Autumn");
+    response =
+      'root = Sheet([f,p])\np = Field("Payment status","choice",true,"Pending|Received")';
+    await ask("Add a payment status field for tracking responses");
+    await card.getByRole("combobox", { name: /Payment status/ }).waitFor();
+    assert.ok(requests.at(-1).base.includes("Archive name"));
+    assert.ok(!JSON.stringify(requests.at(-1)).includes("Autumn"));
+    assert.equal(
+      await card.getByRole("textbox", { name: /Archive name/ }).inputValue(),
+      "Autumn",
+    );
     await btn("New tab").click();
     response = 'root = Sheet([unsupported])\nunsupported = Pay("unknown")';
     await ask("Build an events dashboard");
