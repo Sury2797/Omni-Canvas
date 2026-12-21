@@ -2,7 +2,10 @@ import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 const browser = await chromium.launch({ channel: "chrome" });
-const page = await browser.newPage({ colorScheme:"dark", viewport: { width: 1440, height: 950 } });
+const page = await browser.newPage({
+  colorScheme: "dark",
+  viewport: { width: 1440, height: 950 },
+});
 page.setDefaultTimeout(20000);
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
@@ -13,17 +16,16 @@ const ask = async (text) => {
   await c.press("Enter");
 };
 try {
+  await page.route("**/api/generate", (route) => route.abort());
   await page.goto(process.env.BASE_URL || "http://127.0.0.1:3210", {
     waitUntil: "networkidle",
     timeout: 90000,
   });
-  await page
-    .locator(".composer input[type=file]")
-    .setInputFiles({
-      name: "stock.csv",
-      mimeType: "text/csv",
-      buffer: Buffer.from("Item,Stock\nPencils,3\nInk,0\nRulers,\nFolders,9"),
-    });
+  await page.locator(".composer input[type=file]").setInputFiles({
+    name: "stock.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("Item,Stock\nPencils,3\nInk,0\nRulers,\nFolders,9"),
+  });
   await page.getByRole("article", { name: "stock.csv" }).waitFor();
   await ask("How many are below the stock threshold?");
   await page
