@@ -64,7 +64,7 @@ try {
     if (m.text() === "fixture generation") count++;
   });
   await page.goto(url, { timeout: 90000 });
-  await page.getByText("Continue With Guest", { exact: true }).click();
+  await page.getByText("Continue as guest", { exact: true }).click();
   const cmd = page.getByLabel("Command", { exact: true });
   await cmd.fill(
     "Create a crate calculator with two inputs for crates and item count per crate and compute total items.",
