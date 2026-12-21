@@ -20,7 +20,7 @@ const theme = () => page.locator("main").getAttribute("data-theme");
 page.setDefaultTimeout(30000);
 try {
   await page.goto(url, { waitUntil: "networkidle", timeout: 90000 });
-  if (await page.locator(".air-gate").count()) await button("Continue With Guest").click();
+  if (await page.locator(".air-gate").count()) await button("Continue as guest").click();
   await command.waitFor();
   await shot("home");
   assert.equal(await theme(), "dark");
