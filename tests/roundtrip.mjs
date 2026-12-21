@@ -141,7 +141,17 @@ try {
   await ask("Can this form take payments?");
   await page.getByText(/merchant account/).waitFor();
   await ask("Add payments to this form");
-  await page.getByLabel(/Amount requested/).waitFor();
+  await page.getByText(/Choose AI to work on this request/).waitFor();
+  assert.equal(await page.getByRole("spinbutton").count(), 0);
+  await selectFixture(page);
+  model.output =
+    'root = Sheet([line0,line1,line2,fee,notice])\nfee = Field("Seat deposit","number",false,"")\nnotice = TextBlock("Draft only. A merchant connection is required to accept payment.")';
+  await ask("Add payments to this form");
+  await page.getByRole("spinbutton", { name: /Seat deposit/ }).waitFor();
+  await page.getByText(/A merchant connection is required/).waitFor();
+  assert.equal(await page.getByLabel("Number of seats").inputValue(), "Yes");
+  await click("Fixture");
+  await click("Local · on device");
   await ask("Remember I prefer compact tables");
   await page.reload();
   await page.locator(".compact").waitFor();
