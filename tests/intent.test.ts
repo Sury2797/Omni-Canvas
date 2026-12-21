@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { prompt as generationPrompt } from "../lib/generator";
 import assert from "node:assert/strict";
 import { calculate, isDirectToolRequest, route } from "../lib/local";
 import { readProgram } from "../lib/program";
@@ -141,7 +142,34 @@ test("a requested calculator cannot ship a static answer or unrelated board", ()
       'root = Sheet([question])\nquestion = Ask("Which metric?","Pace|Speed")',
     ),
   );
-  assert.doesNotThrow(() => validate(unit));
+  assert.throws(() => validate(unit), /Ask which outcome/);
+  for (const text of [
+    "create fitness calc",
+    "Can you make me a fitness calculator?",
+    "a travel estimator",
+    "Check documentation for my older code",
+    "Export captions as VTT",
+    "Display four live charts",
+  ]) {
+    assert.throws(
+      () => program.validateGeneration(text, "", unit),
+      /Ask which outcome/,
+    );
+  }
+  assert.doesNotThrow(() =>
+    program.validateGeneration(
+      "create fitness calc\nClarification requested: What metric?\nUser chose: running pace and speed",
+      "",
+      unit,
+    ),
+  );
+  assert.doesNotThrow(() =>
+    program.validateGeneration(
+      "calculate running pace with a pace calculator",
+      "",
+      unit,
+    ),
+  );
   assert.throws(() =>
     validate(unit.replace("t/d", "500").replace("60 / pace", "500")),
   );
@@ -173,6 +201,45 @@ test("malformed programs get one repair, without accepting the failed draft", as
   assert.equal(calls, 2);
 });
 
+test("mixed action repair keeps the request and drops the rejected action", async () => {
+  const signal = new AbortController().signal;
+  const request = "What is a tracker?";
+  const invalid =
+    'root = Sheet([a,b])\na = TextBlock("Draft")\nb = OpenTool("room", "unrelated")';
+  const valid =
+    'root = Sheet([a])\na = TextBlock("A tracker records changes over time.")';
+  let calls = 0;
+  const result = routeStream(
+    providers({ GEMINI_FREE_ONLY: "yes", GEMINI_API_KEY: "local-test" }),
+    [
+      { role: "system", content: "Render" },
+      { role: "user", content: request },
+    ],
+    signal,
+    async (_, init) => {
+      const { messages } = JSON.parse(String(init?.body));
+      if (++calls === 2) {
+        assert.equal(messages.at(-1).content, request);
+        assert.equal(messages.length, 2);
+        assert.match(messages[0].content, /Start fresh/);
+      }
+      const content = calls === 1 ? invalid : valid;
+      return new Response(
+        "data: " +
+          JSON.stringify({
+            choices: [{ delta: { content }, finish_reason: "stop" }],
+          }) +
+          "\n\ndata: [DONE]\n\n",
+      );
+    },
+    (code) => {
+      program.validateGeneration(request, "", code);
+    },
+  );
+  assert.equal((await collect(result, signal, () => {})).code, valid);
+  assert.equal(calls, 2);
+});
+
 test("questions and literal labels do not trigger tools or cancellation", () => {
   assert.throws(() =>
     program.validateGeneration(
@@ -190,6 +257,12 @@ test("questions and literal labels do not trigger tools or cancellation", () => 
     ),
   );
   assert.equal(route("Why do websites use cookies?", false), "explain");
+  const rules = generationPrompt("What is momentum? (music playing)", "")[0]
+    .content;
+  assert.equal(route("Show the status of my model request", false), "explain");
+  assert.notEqual(route("Build a model progress tracker", false), "explain");
+  assert.match(rules, /TextBlock/);
+  assert.doesNotMatch(rules, /OpenTool|DataGrid/);
   assert.equal(route("How do I stop an email from sending?", false), "explain");
   assert.equal(route("create a form with a stop time field", false), "form");
   assert.equal(route("cancel", false), "cancel");
