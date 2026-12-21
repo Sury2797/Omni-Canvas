@@ -1,3 +1,4 @@
+import {fixtureModel,selectFixture} from "./model-fixture.mjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
@@ -35,6 +36,7 @@ try {
     waitUntil: "networkidle",
     timeout: 120000,
   });
+  if (await page.locator(".air-gate").count()) await button("Continue With Guest").click();
   await button("Settings").click();
   await drawer.locator('svg[data-icon="palette"]').waitFor();
   await drawer.locator('svg[data-icon="user"]').waitFor();
@@ -83,10 +85,7 @@ try {
   await button("Save restore point").waitFor();
   await page.keyboard.press("Escape");
   await drawer.waitFor({ state: "hidden" });
-  await button("Browse tools").click();
-  await page.getByLabel("Filter tools").waitFor();
-  await shot("library");
-  await page.keyboard.press("Escape");
+  assert.equal(await button("Browse tools").count(),0);
   const command = page.getByLabel("Command", { exact: true });
   await page.keyboard.press("Control+k");
   assert.ok(
@@ -98,6 +97,8 @@ try {
         ) >= 2,
     ),
   );
+  await fixtureModel(page);
+  await selectFixture(page);
   await command.fill("Create a college admission form");
   await command.press("Enter");
   await page.getByLabel(/Full name/).waitFor();
