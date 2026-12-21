@@ -24,8 +24,13 @@
 }
 
 @media (pointer: fine) {
-  .editor:has(.progress), .form:has(.progress) { gap: 9px; }
-  .form:has(.progress) .field > label { gap: 4px; }
+  .editor:has(.progress),
+  .form:has(.progress) {
+    gap: 9px;
+  }
+  .form:has(.progress) .field > label {
+    gap: 4px;
+  }
 }
 
 .sheet > * {
@@ -34,7 +39,8 @@
 }
 
 @container (min-width: 300px) {
-  .form .sheet {
+  .form .sheet,
+  :global(.draft-fields) .sheet {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .field[data-compact="true"]:has(+ [data-compact="true"]),
@@ -43,10 +49,17 @@
     align-self: start;
   }
 }
-@container (max-width:360px){
-  .sheet:has(.result){gap:9px}
-  .calculation .result{padding-block-start:7px;align-items:center;}
-  .calculation .result output{font-size:21px;}
+@container (max-width:360px) {
+  .sheet:has(.result) {
+    gap: 9px;
+  }
+  .calculation .result {
+    padding-block-start: 7px;
+    align-items: center;
+  }
+  .calculation .result output {
+    font-size: 21px;
+  }
 }
 
 .field > label {
@@ -120,21 +133,139 @@
   font-weight: 580;
   letter-spacing: -0.03em;
 }
-.calculation > summary { cursor: pointer; }
-.calculation > summary b::after { content:" ⌄";color:var(--muted); }
-.calculation[open] > summary b::after { content:" ⌃"; }
-.calculation small { overflow-wrap:anywhere; color:var(--muted); }
-.result output[data-invalid="true"] { color:var(--bad);font-size:14px; }
-.chart {display:grid; gap:10px; margin:0; overflow-wrap:anywhere;}
-.chart figcaption {font-weight:600;}
-.track {margin-top:5px; height:8px; background:var(--soft);border-radius:6px;overflow:hidden;}
-.track > div {height:100%;border-radius:inherit;background:var(--link);}
-.track > div[data-negative="true"] {background:var(--bad);}
-@media (prefers-reduced-motion:no-preference) {
-  .track > div {transition:width 200ms ease-out;}
-  .sheet > * {animation:enterBlock 225ms ease-out;}
+.calculation > summary {
+  cursor: pointer;
 }
-@keyframes enterBlock {from {opacity:0;transform:translateY(5px)} to {opacity:1;transform:none}}
+.calculation > summary b::after {
+  content: " ⌄";
+  color: var(--muted);
+}
+.calculation[open] > summary b::after {
+  content: " ⌃";
+}
+.calculation small {
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+.result output[data-invalid="true"] {
+  color: var(--bad);
+  font-size: 14px;
+}
+.chart {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.chart figcaption {
+  font-weight: 600;
+}
+.track {
+  margin-top: 5px;
+  height: 8px;
+  background: var(--soft);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.track > div {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--link);
+  transform-origin: left;
+}
+.sheet .section {
+  margin: 5px 0 0;
+  font-size: 15px;
+  letter-spacing: -0.02em;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.sheet .section:not(:first-child) {
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+}
+.gauge,
+.composed,
+.log {
+  display: grid;
+  gap: 6px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.gauge strong,
+.entry dd {
+  font-variant-numeric: tabular-nums;
+}
+.gauge small,
+.log small,
+.entry time,
+.entry dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+.composed {
+  border-inline-start: 3px solid var(--link);
+  padding-inline-start: 13px;
+}
+.composed output {
+  white-space: pre-wrap;
+  line-height: 1.55;
+  user-select: text;
+}
+.log button,
+.composed button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.entry {
+  padding-block: 7px;
+  border-block-start: 1px solid var(--line);
+}
+.entry dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(110px, 100%), 1fr));
+  gap: 8px;
+  margin: 4px 0;
+}
+.entry dd {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.track > div[data-negative="true"] {
+  background: var(--bad);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .track > div {
+    transition: transform 220ms ease-out;
+  }
+  .sheet > *,
+  .entry {
+    animation: enterBlock 260ms cubic-bezier(0.22, 0.72, 0.24, 1);
+  }
+  .sheet > :nth-child(2) {
+    animation-delay: 30ms;
+    animation-fill-mode: backwards;
+  }
+  .sheet > :nth-child(3) {
+    animation-delay: 60ms;
+    animation-fill-mode: backwards;
+  }
+  .sheet > :nth-child(n + 4) {
+    animation-delay: 85ms;
+    animation-fill-mode: backwards;
+  }
+}
+@keyframes enterBlock {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
 
 .actions,
 .modes {
