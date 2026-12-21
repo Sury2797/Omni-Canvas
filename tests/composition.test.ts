@@ -11,6 +11,28 @@ import {
   results,
 } from "../lib/program";
 import { previewProgram } from "../lib/draft";
+test("generated text cannot stand in for a receipt or a computed validation result", () => {
+  assert.throws(() =>
+    validateGeneration(
+      "Check a schema",
+      "",
+      'root = Sheet([x,y])\nx = Field("Schema","text",true,"")\ny = Formula("Valid","1")',
+    ),
+  );
+  assert.throws(() =>
+    validateGeneration(
+      "Resume a project",
+      "",
+      'root = Sheet([x])\nx = TextBlock("Data synchronized from external device.")',
+    ),
+  );
+  const reply = validateGeneration(
+    "Build an interactive prototype",
+    "",
+    'root = Sheet([x])\nx = TextBlock("I cannot run this workflow with the current connections.", "TechText")',
+  );
+  assert.ok(reply.type === "sheet" && !reply.code.includes("TechText"));
+});
 test("an explicit destructive change requires review and keeps compatible values", () => {
   const base = encode([
     field("part", "Part", "text", true),
@@ -37,6 +59,104 @@ const tool = [
   'log = Log("Save estimate","count|cost|total")',
 ].join("\n");
 
+test("new flat sheets recover omitted section fields without accepting hidden actions", () => {
+  const partial = tool.replace("group, count, cost, total", "group, total");
+  const result = validateGeneration("make a quote tracker", "", partial);
+  assert.ok(result.type === "sheet");
+  assert.equal(result.blocks.length, 7);
+  assert.throws(() =>
+    validateGeneration(
+      "make a quote tracker",
+      "",
+      partial.replace("summary, log", "summary"),
+    ),
+  );
+});
+
+test("a model cannot present a private snapshot as an external submission", () => {
+  const code =
+    'root = Sheet([name,save])\nname = Field("Name","text",true,"")\nsave = Log("Submit registration","name")';
+  const draft = validateGeneration(
+    "Create an event registration form",
+    "",
+    code,
+  );
+  assert.ok(draft.type === "sheet");
+  assert.equal(draft.blocks.length, 1);
+  assert.doesNotMatch(draft.code, /Log/);
+  assert.throws(
+    () => validateGeneration("Build a registration tracker", "", code),
+    /local Log/,
+  );
+});
+
+test("missing source and missing selection require a question", () => {
+  for (const text of [
+    "Turn this document into a form",
+    "Rename field three",
+    "Use this spreadsheet",
+  ]) {
+    assert.throws(
+      () => validateGeneration(text, "", tool),
+      /Ask which outcome/,
+    );
+  }
+});
+
+test("a title cannot conceal multiple actions or route websites to video playback", () => {
+  const code =
+    'root = Sheet([title,r])\ntitle = TextBlock("Compare")\nr = OpenTool("room", "dual-video comparison")';
+  assert.equal(
+    validateGeneration("Build a dual-video comparison player", "", code).type,
+    "tool",
+  );
+  assert.throws(() => validateGeneration("Compare five websites", "", code));
+  assert.throws(() =>
+    validateGeneration(
+      "Compare videos",
+      "",
+      code.replace('TextBlock("Compare")', 'OpenTool("files","compare")'),
+    ),
+  );
+  assert.throws(() =>
+    validateGeneration(
+      "Compare videos",
+      "",
+      code.replace("dual-video", "{source}"),
+    ),
+  );
+});
+test("unsupported engines cannot invent functionality or override the user's query", () => {
+  const tool =
+    'root = Sheet([t])\nt = OpenTool("scene","render a custom world")';
+  assert.throws(() =>
+    validateGeneration("Create an ocean simulation", "", tool),
+  );
+  const result = validateGeneration(
+    "Find remote jobs",
+    "",
+    tool.replace('"scene"', '"jobs"'),
+  );
+  assert.ok(result.type === "tool");
+  assert.equal(result.query, "Find remote jobs");
+});
+test("an incomplete research request asks for the missing value without invoking a tool", () => {
+  const code =
+    'root = Sheet([device,lookup])\ndevice = Field("Laptop model","text",true,"")\nlookup = OpenTool("research","parts for {device}")';
+  assert.deepEqual(validateGeneration("Find compatible parts", "", code), {
+    type: "ask",
+    question: "Laptop model?",
+    options: [],
+  });
+  assert.throws(() =>
+    validateGeneration(
+      "Find compatible parts",
+      "",
+      code.replace("Laptop model", "API key"),
+    ),
+  );
+});
+
 test("creation requests always reach generation, including former shortcut names", () => {
   for (const text of [
     "make a form",
@@ -51,6 +171,8 @@ test("creation requests always reach generation, including former shortcut names
     "create a simulation",
     "make a thumbnail studio",
     "build an app with a send button",
+    "create a pin design",
+    "make a reminder to keep this appointment",
   ]) {
     assert.equal(shouldGenerate(text, route(text, false)), true, text);
   }
@@ -61,6 +183,14 @@ test("creation requests always reach generation, including former shortcut names
     false,
   );
   assert.equal(refersToSelection("create a running calculator"), false);
+  assert.equal(route("pin this answer", false), "pin");
+  assert.equal(
+    shouldGenerate(
+      "Export subtitles as VTT",
+      route("Export subtitles as VTT", false),
+    ),
+    false,
+  );
   assert.equal(
     shouldGenerate("Compare my files", route("Compare my files", false)),
     false,
