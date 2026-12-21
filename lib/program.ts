@@ -2,7 +2,13 @@ import { z } from "zod";
 import { mergeStatements } from "@openuidev/lang-core";
 
 import { effects, type Effect } from "./effects";
-import { evaluate, wantsCalculator, route, isCreation } from "./local";
+import {
+  evaluate,
+  wantsCalculator,
+  route,
+  isCreation,
+  needsGoal,
+} from "./local";
 export const controlTypes = {
   BellToggle: "checkbox",
   OptionWheel: "choice",
@@ -235,7 +241,7 @@ export const directives = {
       query: z.string().trim().min(1).max(2000),
     }),
     description:
-      "Open a real workspace tool for a specific request. Pass only the user's intended query, or actual content for a note/checklist. Does not authorize execution.",
+      "Use as the ONLY statement inside the Sheet. room handles video comparison, captions and audio. scene is for physics, studio for image editing, files for local conversions, mail for drafts, pages for public page reads, research for public sources. Pass the actual request, never placeholders. Does not authorize execution.",
   },
 };
 export type Block = { id: string } & (
@@ -504,13 +510,22 @@ function parts(raw: string, max: number, size: number) {
   return list;
 }
 export function normalizeOutput(code: string) {
-  return code
+  const clean = code
     .trim()
     .replace(
       /^\x60{3}(?:openui(?:-lang)?|lang)?\s*\n([\s\S]+?)\n\x60{3}$/i,
       "$1",
     )
     .trim();
+  // Some providers prepend a decorative title to a standalone directive.
+  // Only discard a validated heading, never a control or action.
+  const title = clean.match(
+    /^root\s*=\s*Sheet\(\s*\[\s*(\w+)\s*,\s*(\w+)\s*\]\s*\)\s*\n\1\s*=\s*(TextBlock\(.*\))\s*\n(\2\s*=\s*(?:DataGrid|OpenTool|Ask)\(.*\))$/,
+  );
+  if (!title) return clean;
+  requireValid(validId(title[1]) && title[1] !== title[2]);
+  requireValid(parseBlock(title[1], title[3]).type === "TextBlock");
+  return "root = Sheet([" + title[2] + "])\n" + title[4];
 }
 export function validateGridEdit(
   output: string,
@@ -528,6 +543,85 @@ export function validateGridEdit(
     throw Error("No columns changed. Try naming the columns to add or move.");
   return plan;
 }
+
+// A model may propose a lookup and a missing input together. Turn this
+// into a clarification. Never interpolate answers into a connector call.
+function pendingLookup(code: string) {
+  if (!code.includes("OpenTool(") || !code.includes("Field(")) return;
+  const entries = lines(code);
+  const order = entries
+    .get("root")
+    ?.match(/^Sheet\(\s*\[([\w,\s]+)\]\s*\)$/)?.[1]
+    .split(",")
+    .map((id) => id.trim());
+  if (
+    !order ||
+    order.length < 2 ||
+    order.length > 3 ||
+    entries.size !== order.length + 1 ||
+    new Set(order).size !== order.length
+  )
+    return;
+  const [target, input, heading] = order.reverse();
+  if (heading && parseBlock(heading, entries.get(heading)).type !== "TextBlock")
+    return;
+  const statement = entries.get(target)?.match(/^OpenTool\((.*)\)$/);
+  if (!statement) return;
+  const args = JSON.parse("[" + statement[1] + "]");
+  requireValid(args.length === 2);
+  const tool = directives.OpenTool.props.parse({
+    kind: args[0],
+    query: args[1],
+  });
+  if (
+    !["jobs", "research", "pages"].includes(tool.kind) ||
+    !tool.query.includes("{" + input + "}")
+  )
+    return;
+  const requested = parseBlock(input, entries.get(input));
+  if (
+    requested.type !== "Field" ||
+    !["text", "number", "choice"].includes(requested.props.kind)
+  )
+    return;
+  const { label, kind, options } = requested.props;
+  if (
+    /\b(password|secret|credentials?|token|api key|credit card|security code)\b/i.test(
+      label,
+    )
+  )
+    return;
+  return {
+    type: "ask" as const,
+    question: label.replace(/[?:.]+$/, "") + "?",
+    options: kind === "choice" ? parts(options, 5, 80) : [],
+  };
+}
+// Available engines are constrained by the actual inputs and operations the
+// workspace supports. A model cannot declare an arbitrary service by name.
+export function availableEngines(text: string) {
+  const matches = {
+    room: /\b(?:compare.{0,22}videos?|dual.video|video comparison|captions?|subtitles?|playlist|audio|listening|playback|music player|play video)\b/i,
+    scene: /\b(?:solar system|orbits?|gravity|free fall|planetary motion)\b/i,
+    studio:
+      /\b(?:image editor|photographs?|photo editor|thumbnails?|typo(?:graphy)? playground|colour grading|color grading|crop|resize)\b/i,
+    mail: /\b(?:emails?|mail|inbox|gmail|eml|replies)\b/i,
+    files:
+      /\b(?:files?|archives?|documents?|spreadsheets?|json|pdf|csv|zip|openapi)\b/i,
+    pages: /\b(?:public pages?|websites?|web pages?|urls?|html|https?)\b/i,
+    jobs: /\b(?:jobs?|vacancies|hiring|openings?|roles?)\b/i,
+    research:
+      /\b(?:find|discover|look up|search|research|sources?|wikipedia|competitors?|tutorials?|trends|verify|investigate|where|latest)\b/i,
+    monid: /\bmonid\b/i,
+    inventory: /\b(?:inventory|stock|supplies)\b/i,
+    note: /\b(?:note|notes|memo|markdown|draft)\b/i,
+    checklist: /\b(?:checklist|tasks|to-do|todo)\b/i,
+  };
+  return directives.OpenTool.props.shape.kind.options.filter((kind) =>
+    matches[kind].test(text),
+  );
+}
+
 export function validateGeneration(
   text: string,
   base: string,
@@ -539,12 +633,32 @@ export function validateGeneration(
     throw Error(
       "The tool changed while this edit was running. Retry with the current version.",
     );
-  const code = normalizeOutput(output);
+  const normalized = normalizeOutput(output);
+  // Decorative effects have shorter labels. Keep unsolicited decoration
+  // from converting long answers into broken or truncated headings.
+  const code =
+    !base &&
+    !requestedEffects(text).length &&
+    !/\b(?:effect|animate|animated|style)\b/i.test(text)
+      ? normalized.replace(
+          /^(\w+\s*=\s*TextBlock\("(?:[^"\\\r\n]|\\.)*")\s*,\s*"(\w+)"\)$/gm,
+          (line, prefix, name) =>
+            Object.hasOwn(effects, name) ? prefix + ")" : line,
+        )
+      : normalized;
   const question = route(text, false) === "explain";
   const calculator = !base && wantsCalculator(text) && !question;
+  if (!base && !calculator && !question && !text.includes("\nUser chose:")) {
+    const missing = pendingLookup(code);
+    if (missing) return missing;
+  }
   const terminal = code.match(
     /^root\s*=\s*Sheet\(\s*\[\s*(\w+)\s*\]\s*\)\s*\n\s*\1\s*=\s*(Ask|DataGrid|OpenTool)\((.*)\)$/,
   );
+  if (!base && needsGoal(text) && terminal?.[2] !== "Ask")
+    throw Error(
+      "Ask which outcome the user wants. Return only a Sheet with one Ask.",
+    );
   if (terminal) {
     requireValid(validId(terminal[1]));
     const args: unknown[] = JSON.parse("[" + terminal[3] + "]");
@@ -554,6 +668,10 @@ export function validateGeneration(
         question: args[0],
         options: args[1],
       });
+      if (text.includes("\nClarification requested: " + question + "\n"))
+        throw Error(
+          "Do not repeat an answered question. Use the answer already supplied.",
+        );
       return {
         type: "ask" as const,
         question,
@@ -572,13 +690,22 @@ export function validateGeneration(
       kind: args[0],
       query: args[1],
     });
+    if (/\{\w+\}/.test(selection.query))
+      throw Error("Ask for the missing input. A tool query must be complete.");
+    if (!availableEngines(text).includes(selection.kind))
+      throw Error(
+        "The tool does not match the requested source. Ask for missing context or explain what is unavailable.",
+      );
     if (isCreation(text) && selection.kind === "inventory")
       throw Error(
         "Build a custom inventory with the requested fields, calculations and Log or DataGrid.",
       );
     return {
       type: "tool" as const,
-      ...selection,
+      kind: selection.kind,
+      query: ["note", "checklist"].includes(selection.kind)
+        ? selection.query
+        : text,
     };
   }
   const merged = mergeProgram(
@@ -590,10 +717,65 @@ export function validateGeneration(
       text,
     ),
   );
-  const blocks = readProgram(merged);
+  let blocks = readProgram(merged);
+  const limitation =
+    blocks.length === 1 &&
+    blocks[0].type === "TextBlock" &&
+    /^(?:I|We) (?:cannot|can't|can’t|am unable|are unable|do not have|don't have)\b/i.test(
+      blocks[0].props.text.trim(),
+    );
+  const inputs = new Set(
+    blocks.filter((b) => b.type === "Field").map((b) => b.id),
+  );
+  for (const b of blocks) {
+    if (b.type === "Formula") {
+      const refs = b.props.expression.match(/[a-zA-Z_]\w*/g) || [];
+      if (!refs.some((id) => inputs.has(id)))
+        throw Error(
+          "A calculator needs a live dependency. Do not report a constant as a result or validation status.",
+        );
+      inputs.add(b.id);
+    }
+    if (
+      b.type === "TextBlock" &&
+      /(?:\bI(?:'ve| have| am|’ve) (?:currently )?(?:sent|submitted|published|charged|deployed|monitoring|accessed|synchronized)|^(?:data|project|files?|email|payment|application) (?:successfully )?(?:synchronized|synced|submitted|sent|processed|uploaded|published)\b)/i.test(
+        b.props.text.trim(),
+      )
+    )
+      throw Error(
+        "No action receipt exists. Do not claim execution or live access. Explain the missing connection.",
+      );
+  }
+  // A snapshot cannot submit a form or contact another service. Retain the
+  // host's real review flow for collection forms on first creation.
+  if (!base && blocks.some((b) => b.type === "Log")) {
+    const collection =
+      /\b(form|application|registration|survey|questionnaire|rsvp)\b/i.test(
+        text,
+      ) &&
+      !/\b(track(?:er)?|log|history|snapshot|save (?:a |each )?entry)\b/i.test(
+        text,
+      ) &&
+      blocks.every((b) =>
+        ["TextBlock", "Field", "Section", "Log"].includes(b.type),
+      );
+    if (collection) blocks = blocks.filter((b) => b.type !== "Log");
+  }
+  for (const b of blocks) {
+    if (
+      b.type === "Log" &&
+      /\b(submit|pay|send|upload|download|publish|email|order now|export|book now|apply now|charge)\b/i.test(
+        b.props.label,
+      )
+    )
+      throw Error(
+        "A local Log can only save an entry to this canvas. Use a truthful local save label or ask what connection is needed.",
+      );
+  }
   if (
     !question &&
     !base &&
+    !limitation &&
     isCreation(text) &&
     /\b(form|survey|questionnaire|tracker|calculator|interactive|dashboard|app|planner)\b/i.test(
       text,
@@ -728,7 +910,34 @@ export function mergeProgram(
     if (id === "root") requireValid(/^Sheet\(\s*\[[\w,\s]+\]\s*\)$/.test(stmt));
     else if (stmt !== "null") parseBlock(id, stmt);
   }
-  const merged = base ? mergeStatements(base, delta) : delta;
+  let merged = base ? mergeStatements(base, delta) : delta;
+  // A Section is a sibling, not a container. Some models list only the
+  // headings in the root. Recover omitted fields in declaration order
+  // only for a new sheet with a consistent, unambiguous root.
+  if (!base && patch.has("root")) {
+    const order = patch
+      .get("root")!
+      .slice(6, -1)
+      .trim()
+      .slice(1, -1)
+      .split(",")
+      .map((s) => s.trim());
+    const declared = [...patch.keys()].filter((k) => k !== "root");
+    const present = new Set(order);
+    if (
+      order.length < declared.length &&
+      declared.filter((k) => present.has(k)).join(",") === order.join(",") &&
+      order.some((k) => patch.get(k)?.startsWith("Section(")) &&
+      declared.every(
+        (k) => present.has(k) || patch.get(k)?.startsWith("Field("),
+      )
+    ) {
+      merged = delta.replace(
+        /^root\s*=\s*Sheet\([^\n]*\)/m,
+        "root = Sheet([" + declared.join(",") + "])",
+      );
+    }
+  }
   const after = readProgram(merged);
   for (const b of before)
     if (b.type === "Field" && b.props.required && !allowFieldChanges)
