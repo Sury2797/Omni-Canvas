@@ -47,6 +47,7 @@ import {
   activeBlocks,
   AnswerError,
   cleanAnswers,
+  publicQuery,
   type Values,
   components,
   controlTypes,
@@ -317,19 +318,16 @@ const Lookup = defineComponent({
   ...components.Lookup,
   component: function Search({ props }) {
     const state = useContext(Bindings);
+    const bound = publicQuery(props.query, state?.values ?? {});
     return !state || state.draft || state.guest ? (
       <strong>
         {props.label} · {props.query}
       </strong>
     ) : (
       <PublicLookup
-        key={JSON.stringify([props.source, props.query])}
+        key={JSON.stringify([props.source, props.query, bound])}
         {...props}
-        bound={
-          props.query.startsWith("{")
-            ? (state.values[props.query.slice(1, -1)] ?? "")
-            : undefined
-        }
+        bound={bound}
         {...state.search}
       />
     );
@@ -1359,7 +1357,7 @@ export default function Form({ item, patch, add, source, compose }: Host) {
   function edit(list: Block[]) {
     const code = encode(list);
     try {
-      readProgram(code);
+      readProgram(code, { editing: true });
       setError("");
     } catch {
       setError("Check the field length, choices and any formulas using it.");
@@ -1664,7 +1662,7 @@ export default function Form({ item, patch, add, source, compose }: Host) {
                       v === b ? { ...b, props: { ...b.props, expression } } : v,
                     );
                     try {
-                      readProgram(encode(next));
+                      readProgram(encode(next), { editing: true });
                       edit(next);
                     } catch {
                       e.currentTarget.value = b.props.expression;
