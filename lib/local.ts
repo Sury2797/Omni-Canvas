@@ -122,6 +122,65 @@ export function evaluate(
 export const wantsCalculator = (text: string) =>
   /\b(?:calc(?:ulator|ulater)?s?|estimators?|convert(?:er|or)s?)\b/i.test(text);
 
+// A category describes the subject, not the result the user wants. This
+// guard only decides whether to ask. The model supplies the question and choices.
+export function needsGoal(raw: string) {
+  if (
+    raw.includes("\nUser chose:") ||
+    raw.includes("\nPrevious exchange for context only:")
+  )
+    return false;
+  if (
+    !raw.includes("\n") &&
+    !/https?:\/\//i.test(raw) &&
+    ((/\b(?:live|real[ -]?time|streaming)\s+(?:visuali[sz]ations?|charts?|graphs?|panels?|dashboards?)\b/i.test(
+      raw,
+    ) &&
+      !/\b(?:of|from|using|for|about|via)\s+\S+/i.test(raw) &&
+      /^(?:show|display|open|load|create|build|make|add)\b/i.test(
+        commandText(raw),
+      )) ||
+      /^(?:export|convert|transcribe|translate)\s+(?:the |my )?(?:subtitles?|captions?|recordings?|transcripts?|documents?|files?)\s+(?:to|as|into|from)\b/i.test(
+        commandText(raw),
+      ) ||
+      (/\bmy\s+(?:\w+\s+)?(?:code|repository|documents?|recordings?|transcripts?)\b/i.test(
+        raw,
+      ) &&
+        /^(?:check|inspect|summarize|review|debug|fix)\b/i.test(
+          commandText(raw),
+        )) ||
+      /\b(?:this|these|that|those|selected|attached|uploaded|the above)\s+(?:\w+\s+)?(?:documents?|conversation|files?|articles?|reports?|videos?|recordings?|lecture|notes?|emails?|images?|photos?|photograph|spreadsheets?|csv|json|data(?:set)?|page|websites?|form|offers?|resumes?|tutorials?|repositor(?:y|ies)|commits?|results?|story|diagram|transcript|footage|project|manual|table|rows?|code|design|message|selection|answer|columns?|fields?|reviews?|links?)\b/i.test(
+        raw,
+      ) ||
+      /^(?:change|rename|update|edit|remove|delete|replace|move)\s+(?:the )?(?:field|question|column|row)\s+\w+/i.test(
+        commandText(raw),
+      ))
+  )
+    return true;
+  if (route(raw, false) === "explain") return false;
+  const brief = commandText(raw)
+    .toLowerCase()
+    .replace(creation, "")
+    .replace(
+      /\b(?:me|us|my|an?|the|some|new|custom|simple|interactive|advanced|personalized|please|for|to|about|related|based|on|in|with|and|that|i|can|use)\b/g,
+      " ",
+    )
+    .replace(/[-\s]+/g, " ")
+    .trim();
+  if (
+    /^(?:app|tool|dashboard|planner|tracker|form|interface|table|survey|calculator|calc|converter|estimator)$/.test(
+      brief,
+    )
+  )
+    return true;
+  if (!wantsCalculator(brief)) return false;
+  const domain =
+    /^(fitness|workouts?|exercise|training|gym|sports?|running|health|wellness|nutrition|finance|financial|business|travel|cooking|math|school|science|engineering|personal|daily|home|work|project|data|design|body|general|purpose|unique)$/;
+  return brief
+    .split(" ")
+    .every((word) => wantsCalculator(word) || domain.test(word));
+}
+
 // Only route unambiguous commands directly to installed tools. Let the model
 // compose requests with extra constraints, outputs or a different purpose.
 export function isDirectToolRequest(request: string) {
@@ -141,6 +200,15 @@ export function isDirectToolRequest(request: string) {
 }
 
 const polite = /^(?:(?:can|could|will|would) you\s+)?(?:please\s+)?/i;
+// Match explicit local operations on a normalized copy. Send the original
+// wording to the model, including punctuation and any quoted labels.
+export function commandText(text: string) {
+  return text
+    .trim()
+    .replace(polite, "")
+    .replace(/[.!?]+$/, "")
+    .trim();
+}
 const creation =
   /^(?:build|design|make|create|generate|construct|draft|develop|set up|give me|i (?:need|want|would like))\b/i;
 export function isCreation(text: string) {
@@ -173,6 +241,13 @@ export function shouldGenerate(raw: string, action: ReturnType<typeof route>) {
   if (text.startsWith("/")) return true;
   if (["pin", "cancel", "restricted"].includes(action)) return false;
   if (action === "explain") return true;
+  if (
+    action === "room" &&
+    /^(export|download|save|convert)\b.*\b(subtitles?|captions?|srt|vtt)\b/i.test(
+      text,
+    )
+  )
+    return false;
   if (
     /^(?:import|extract|merge|split|compare (?:my |these |two )?(?:files|documents|videos)|play|read (?:https?|page)|edit (?:a |an )?(?:photo|image))\b/i.test(
       text,
@@ -219,6 +294,10 @@ export function route(raw: string, prior: boolean) {
   )
     return "cancel";
   if (
+    (/^(?:show|report|check|ask for|give me|tell me)\b/.test(text) &&
+      /\b(?:progress|status|elapsed time|time remaining)\b/.test(text) &&
+      /\b(?:generation|model|response|request|agent|stream)\b/.test(text) &&
+      !/\b(?:tracker|template|widget|dashboard|component)\b/.test(text)) ||
     /^(why|what|when|where|which|who|whose|how|explain|tell me about|is|does|do|are|can i|can this|can it)\b/.test(
       text,
     )
@@ -326,6 +405,11 @@ export function route(raw: string, prior: boolean) {
   if (/\b(checklist|tasks?|todo|to-do)\b/.test(text)) return "checklist";
   if (/\b(notes?|text|markdown|draft|document|email|memo)\b/.test(text))
     return "note";
-  if (/\b(pin|save that|keep this)\b/.test(text)) return "pin";
+  if (
+    /^(?:pin(?: (?:that|this|it|the))?|save that|keep this)(?: (?:answer|result|response))?$/i.test(
+      commandText(text),
+    )
+  )
+    return "pin";
   return "unknown";
 }
