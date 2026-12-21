@@ -2,6 +2,14 @@
 
 The local build stays on loopback and retains IndexedDB, SQLite and Ollama. The hosted build supports one private owner and limited guests. Guest work stays in that browser profile. It has a separate origin and data store. Use synthetic or non-sensitive inputs only. Hosting does not transfer the original profile.
 
+## Guest sign-in
+
+The existing **Continue as guest** button uses a restricted guest role. To associate that role with a dedicated confirmed Supabase account, set both `OMNI_GUEST_EMAIL` and `OMNI_GUEST_PASSWORD` in the Render service environment. Use a separate non-owner account, keep public registration disabled and keep these values out of Git and all `NEXT_PUBLIC_` settings. Use a strong unique password. Update the private variables and redeploy when rotating credentials.
+
+The server validates the configured credentials with the project's Supabase Auth service. It checks the returned identity against the owner and retains only the verification outcome for up to four minutes per process. Visitors receive neither a Supabase token nor access to the shared account's files. Browser profiles keep separate workspaces. Visitors on the same browser profile can reopen prior guest work.
+
+If only one setting is supplied or authentication fails, guest access is denied. Check confirmation status and the configured project, then retry after a minute. Render requires both settings. A self-hosted preview outside Render can omit both for anonymous guest testing. Neither mode grants owner permissions.
+
 ## Configure generation
 
 Edit the ignored .env.local, then rebuild and restart the server. The build exposes a yes/no flag for Auto availability. Provider credentials stay server-side. For Render set server secrets through Environment and redeploy. Never prefix provider keys with NEXT_PUBLIC or share them in chat.
