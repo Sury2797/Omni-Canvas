@@ -158,6 +158,14 @@ export const formulaSchema = z.object({
   expression: z.string().regex(/^[a-zA-Z0-9_+*/(),.^ -]{1,200}$/),
 });
 const barSchema = z.object({ label, references: z.string().max(480) });
+const plotSchema = z.object({
+  label,
+  axis: label,
+  expression: formulaSchema.shape.expression,
+  start: label,
+  end: label,
+});
+export type PlotSpec = z.infer<typeof plotSchema>;
 const sectionSchema = z.object({ label, layout: z.enum(["stack", "columns"]) });
 const meterSchema = z.object({ label, value: label, target: label });
 const composeSchema = z.object({
@@ -166,6 +174,11 @@ const composeSchema = z.object({
 });
 const logSchema = z.object({ label, references: z.string().max(480) });
 export const components = {
+  Plot: {
+    props: plotSchema,
+    description:
+      "Live function graph with a movable probe. Arguments are five strings: vertical label with unit, horizontal label with unit, expression in x, lower bound, upper bound. Use x only as the independent variable, never a field ID. Bounds are numbers or earlier numeric IDs. Use earlier numeric fields for adjustable parameters. Same math as Formula except pick. No external data.",
+  },
   Section: {
     props: sectionSchema,
     description:
@@ -245,6 +258,7 @@ export const directives = {
   },
 };
 export type Block = { id: string } & (
+  | { type: "Plot"; props: PlotSpec }
   | { type: "Section"; props: z.infer<typeof sectionSchema> }
   | { type: "Meter"; props: z.infer<typeof meterSchema> }
   | { type: "Compose"; props: z.infer<typeof composeSchema> }
@@ -281,11 +295,12 @@ function lines(code: string) {
 }
 function parseBlock(id: string, statement?: string): Block {
   const m = statement?.match(
-    /^(Field|TextBlock|Formula|Bars|Meter|Section|Compose|Log)\((.*)\)$/,
+    /^(Field|TextBlock|Formula|Bars|Meter|Section|Compose|Log|Plot)\((.*)\)$/,
   );
   requireValid(m);
   const args: unknown[] = JSON.parse("[" + m[2] + "]");
   if (
+    m[1] === "Plot" ||
     m[1] === "Section" ||
     m[1] === "Log" ||
     m[1] === "Compose" ||
@@ -295,6 +310,8 @@ function parseBlock(id: string, statement?: string): Block {
     requireValid(keys.length === args.length);
     const input = Object.fromEntries(keys.map((key, i) => [key, args[i]]));
     switch (m[1]) {
+      case "Plot":
+        return { id, type: m[1], props: plotSchema.parse(input) };
       case "Section":
         return { id, type: m[1], props: sectionSchema.parse(input) };
       case "Meter":
@@ -368,9 +385,26 @@ export function readProgram(code: string) {
   const available = new Set<string>();
   let decorated = false,
     logged = false;
+  let plots = 0;
   return keys.map((key) => {
     requireValid(validId(key));
     const block = parseBlock(key, entries.get(key));
+    if (block.type === "Plot") {
+      const { expression, start, end } = block.props;
+      requireValid(
+        ++plots <= 4 &&
+          !Object.hasOwn(numeric, "x") &&
+          /\bx\b/.test(expression),
+      );
+      for (const bound of [start, end])
+        requireValid(
+          Object.hasOwn(numeric, bound) ||
+            (/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(bound) &&
+              Number.isFinite(Number(bound))),
+        );
+      requireValid(start !== end && !(Number(start) >= Number(end)));
+      evaluate(expression, { ...numeric, x: 1 });
+    }
     if (block.type === "Meter") {
       const { value, target } = block.props;
       requireValid(
@@ -489,7 +523,7 @@ export function interpolate(
 
 export function interactive(blocks: Block[]) {
   return blocks.some((b) =>
-    ["Formula", "Compose", "Meter", "Bars", "Log"].includes(b.type),
+    ["Formula", "Compose", "Meter", "Bars", "Log", "Plot"].includes(b.type),
   );
 }
 
@@ -780,7 +814,7 @@ export function validateGeneration(
     /\b(form|survey|questionnaire|tracker|calculator|interactive|dashboard|app|planner)\b/i.test(
       text,
     ) &&
-    !blocks.some((b) => b.type === "Field")
+    !blocks.some((b) => b.type === "Field" || b.type === "Plot")
   )
     throw Error(
       "Build usable fields for this request or ask a precise question with Ask.",

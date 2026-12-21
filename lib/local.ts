@@ -80,6 +80,10 @@ export function evaluate(
       if (v === "pow") return finite(Math.pow(first, second));
     } else {
       if (v === "sqrt") return Math.sqrt(first);
+      if (v === "sin") return Math.sin(first);
+      if (v === "cos") return Math.cos(first);
+      if (v === "exp") return finite(Math.exp(first));
+      if (v === "log") return finite(Math.log(first));
       if (v === "round") return Math.round(first);
       if (v === "abs") return Math.abs(first);
       if (v === "ceil") return Math.ceil(first);
@@ -218,6 +222,23 @@ export function isCreation(text: string) {
 export function refersToSelection(raw: string) {
   const text = raw.trim().replace(polite, "");
   if (/^(?:new|another|separate|different)\b/i.test(text)) return false;
+  if (
+    /^(?:show|give|create|build|make|design|generate|draw|plot|render)(?: me)? (?:an? )?(?:new|another|separate|different)\b/i.test(
+      text,
+    )
+  )
+    return false;
+  if (
+    /\b(?:of|from|using|based on|for|to|in) (?:this|these|the selected|the current|its|it)\b/i.test(
+      text,
+    )
+  )
+    return true;
+  if (
+    /^(?:show|draw|plot|render)(?: me)? an? /i.test(text) &&
+    !/\b(?:this|these|its|it|above|current|selected|same|instead)\b/i.test(text)
+  )
+    return false;
   if (isCreation(text)) {
     if (
       /^(?:make|build|create|design|generate|draft)(?: me)? (?:a|an|another|new|separate|different)\b/i.test(
@@ -234,6 +255,16 @@ export function refersToSelection(raw: string) {
   );
 }
 
+// A question can also specify how its answer should work. Keep incidental
+// mentions ("how does a graph work?") on the compact answer path.
+function requestsInterface(text: string) {
+  return (
+    /\b(?:show|give|build|make|create|render|draw|design|include|add|provide|use|with|using|as|via)\b[^?!.\n]{0,90}\b(?:interactive|editable|controls?|inputs?|slider|graph|chart|dashboard|tracker|planner|board|widget|interface|calculator|simulator|visuali[sz]ation)\b/i.test(
+      text,
+    ) || /^(?:graph|plot|visuali[sz]e)\s/i.test(text)
+  );
+}
+
 // Explicit operations use on-device engines or a real read connector. A noun
 // in a creative brief never selects a ready-made screen.
 export function shouldGenerate(raw: string, action: ReturnType<typeof route>) {
@@ -241,6 +272,7 @@ export function shouldGenerate(raw: string, action: ReturnType<typeof route>) {
   if (text.startsWith("/")) return true;
   if (["pin", "cancel", "restricted"].includes(action)) return false;
   if (action === "explain") return true;
+  if (requestsInterface(text) && !isDirectToolRequest(text)) return true;
   if (
     action === "room" &&
     /^(export|download|save|convert)\b.*\b(subtitles?|captions?|srt|vtt)\b/i.test(
@@ -283,6 +315,7 @@ export function shouldGenerate(raw: string, action: ReturnType<typeof route>) {
 
 export function route(raw: string, prior: boolean) {
   const text = raw
+    .split("\nPrevious exchange for context only:", 1)[0]
     .trim()
     .toLowerCase()
     .replace(/^please\s+/, "")
@@ -298,9 +331,10 @@ export function route(raw: string, prior: boolean) {
       /\b(?:progress|status|elapsed time|time remaining)\b/.test(text) &&
       /\b(?:generation|model|response|request|agent|stream)\b/.test(text) &&
       !/\b(?:tracker|template|widget|dashboard|component)\b/.test(text)) ||
-    /^(why|what|when|where|which|who|whose|how|explain|tell me about|is|does|do|are|can i|can this|can it)\b/.test(
-      text,
-    )
+    (!requestsInterface(text) &&
+      /^(why|what|when|where|which|who|whose|how|explain|tell me about|is|does|do|are|can i|can this|can it)\b/.test(
+        text,
+      ))
   )
     return "explain";
   if (

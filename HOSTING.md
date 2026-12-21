@@ -1,10 +1,10 @@
-# OmniCanvas private beta
+# OmniCanvas hosting
 
-The local build stays on loopback and retains IndexedDB, SQLite and Ollama. The hosted build is for one trusted adult owner on private devices. It has a separate origin and data store. Use synthetic or non-sensitive inputs only. Hosting does not transfer the original profile.
+The local build stays on loopback and retains IndexedDB, SQLite and Ollama. The hosted build supports one private owner and limited guests. Guest work stays in that browser profile. It has a separate origin and data store. Use synthetic or non-sensitive inputs only. Hosting does not transfer the original profile.
 
 ## Configure generation
 
-Edit the ignored web/.env.local, then rebuild and restart the server. The build exposes a yes/no flag for Auto availability. Provider credentials stay server-side. For Render set server secrets through Environment and redeploy. Never prefix provider keys with NEXT_PUBLIC or share them in chat.
+Edit the ignored .env.local, then rebuild and restart the server. The build exposes a yes/no flag for Auto availability. Provider credentials stay server-side. For Render set server secrets through Environment and redeploy. Never prefix provider keys with NEXT_PUBLIC or share them in chat.
 
 The hosted public search route accepts only job and research queries with access checks and rate limits. It does not use the local services database. Auto cloud excludes Nebius. A manual model selection can use a separately enabled provider.
 
@@ -19,8 +19,8 @@ Choose Auto cloud in the PromptBar to allow routing through the displayed provid
 ## Deploy from the web folder as repository root
 
 1. Create a free Supabase project and an invited, confirmed owner. Disable public registrations. In schema.sql replace every zero UUID with that owner's UUID and run once in the SQL editor. Keep the bucket private. Do not use the service role key. Configure Google OAuth in Supabase if desired, including the Google client credentials, callback URL and the app origin in the Supabase redirect list.
-2. In a private repository use render.yaml as a Render Blueprint. Keep the free plan and a single instance. Supply the Supabase project HTTPS URL, publishable or anon key, owner UUID and valid free model credential. The public Supabase URL and public key must be available during build. Set OMNI_ORIGIN only for a custom HTTPS origin without trailing slash. Use Node 24. The app requires NEXT_PUBLIC_OMNI_HOSTED=yes at build and runtime.
-3. Confirm anonymous generation requests fail. Verify sign-in, two-device save and reload, conflicting revision rejection, backup in omni-private, sign-out, live provider streaming, cancellation and quota handling with non-sensitive examples before use. The first workspace save inserts a row. Subsequent writes require the previous revision. On conflict download a copy before reload. Maximum workspace size is 4 MB. The storage button backs up workspace JSON only.
+2. For the existing omnicanvas-air service, track main from the repository root with Auto-Deploy set to On Commit. Use render.yaml as a reference for a new service only. Keep the free plan and a single instance. Supply the Supabase project HTTPS URL, publishable or anon key, owner UUID and valid free model credential. The public Supabase URL and public key must be available during build. Set OMNI_ORIGIN only for a custom HTTPS origin without trailing slash. Use Node 24. The app requires NEXT_PUBLIC_OMNI_HOSTED=yes at build and runtime.
+3. Confirm unauthorized owner requests fail and a guest can generate through the same-origin guest route. Verify sign-in, two-device save and reload, conflicting revision rejection, backup in omni-private, sign-out, live provider streaming, cancellation and quota handling with non-sensitive examples before use. The first workspace save inserts a row. Subsequent writes require the previous revision. On conflict download a copy before reload. Maximum workspace size is 4 MB. The storage button backs up workspace JSON only.
 4. No continuous multiplayer sync, media migration, shared-device guarantees or always-on worker. Forms, rooms, services and server exports remain local-only and their API routes are blocked on Render. Keep the existing loopback instance for these tools. Never expose the local build. Do not enable paid plans or automatic top-ups for a free beta.
 
 Run npm ci, npm run check, npm run lint, npm test and npm run build. Run node tests/routing-browser.mjs against local production with a configured route. The browser test uses a fixture for generation and an isolated profile.

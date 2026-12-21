@@ -188,18 +188,25 @@ export async function loadProject(): Promise<Project> {
   try {
     raw = sessionStorage.getItem(journalKey);
   } catch {}
+  let recovery: { originWriter?: string; base: number; latest: Stored } | null = null;
   if (raw) {
-    const {
-      base,
-      latest,
-      originWriter: initial,
-    } = JSON.parse(raw) as {
-      originWriter?: string;
-      base: number;
-      latest: Stored;
-    };
+    try {
+      recovery = JSON.parse(raw);
+    } catch {
+      // A truncated pagehide snapshot must not block the durable workspace.
+      try {
+        sessionStorage.setItem(journalKey + ".damaged", raw);
+        sessionStorage.removeItem(journalKey);
+      } catch {}
+    }
+  }
+  if (recovery) {
+    const { base, latest, originWriter: initial } = recovery;
     if (
       latest?.version === 1 &&
+      Array.isArray(latest.tabs) &&
+      latest.tabs.some((t) => t?.id === latest.active) &&
+      latest.tabs.every((t) => Array.isArray(t?.items) && Array.isArray(t?.selected)) &&
       latest.writer &&
       Number.isSafeInteger(base) &&
       base >= 0 &&

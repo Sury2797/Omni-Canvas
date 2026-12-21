@@ -67,6 +67,7 @@ test("all registry entries have an Air renderer or host integration", () => {
     "Log",
     "Meter",
     "Parameters",
+    "Plot",
     "RecordLink",
     "RunView",
     "SaveRecords",
@@ -83,6 +84,7 @@ test("all registry entries have an Air renderer or host integration", () => {
     "Formula",
     "Log",
     "Meter",
+    "Plot",
     "Section",
     "TextBlock",
   ]);

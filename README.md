@@ -1,20 +1,84 @@
-# OmniCanvas · local alpha
+# OmniCanvas
 
-OmniCanvas turns a request into working controls you can edit, connect and reopen. The workspace runs on one trusted computer. Use a current desktop Chrome browser and Node 24 (tested with 24.14.1 and npm 11.11).
+[![Open OmniCanvas](https://img.shields.io/badge/Open-OmniCanvas-11685c)](https://omnicanvas-air.onrender.com/)
+[![Release branch](https://img.shields.io/badge/branch-main-24292f?logo=github)](https://github.com/Sury2797/Omni-Canvas/tree/main)
+![Node.js 24](https://img.shields.io/badge/Node.js-24-336633?logo=nodedotjs)
+![Next.js 16](https://img.shields.io/badge/Next.js-16-111111?logo=nextdotjs)
+![React 19](https://img.shields.io/badge/React-19-234456?logo=react)
 
-## Clarification and verification
+Describe a tool in your own words, use it on the canvas, then select it to ask for a change. OmniCanvas streams an OpenUI description into a renderer that checks each component and expression. Inputs update calculations and plots in the browser without a new model request for every edit.
 
-Use Auto cloud for generation. A broad calculator request should prompt for the intended measurement. Choose an option or type a different goal. The original request and answer travel together. A failed draft leaves the last accepted canvas intact.
+[Try the hosted app](https://omnicanvas-air.onrender.com/) · [Local setup](#run) · [Publish changes](#publish-changes) · [Hosting guide](HOSTING.md) · [Tests](#verify) · [Extension API](#air-extensions)
 
-Run npm test for the offline checks. tests/generative.mjs defaults to controlled responses. The opt-in live catalogue and replay scripts require the full project checkout with ../qa/scenarios.json and the QA evidence directory. The catalogue checks model output structure, while replay checks browser routing and presentation. Neither certifies real external actions. See ../qa/generative/SCENARIOS.md in the full checkout.
+## First canvas
 
-## Private cloud beta
+1. Open the app and choose **Continue With Guest**. Check the model picker for **Auto cloud**. Use non-sensitive prompts.
+2. Try “I weave ribbon at 15 cm an hour. Give me editable speed and hours, show total length and plot the first eight hours.”
+3. Set the duration to 4 hours. Look for 60 cm. Change the speed to 20 and check for 80 cm. Select the tool and ask “Add a field for waste percentage and show usable length.”
+4. Wait for the save indicator, then reload in the same browser profile. A new tab on the canvas can hold a separate task.
 
-See [HOSTING.md](HOSTING.md) for provider routing, owner authentication and separate Render deployment. The loopback build supports both on-device work and optional cloud generation.
+The model decides how to compose supported controls. It can make mistakes or ask a question. Check formulas before relying on them. **Local** handles built-in operations without a cloud model. It cannot generate arbitrary new interfaces by itself.
+
+| Mode | Workspace | What to expect |
+| --- | --- | --- |
+| Hosted guest | Browser storage on the site origin | Limited cloud generation, canvas edits and reloads |
+| Hosted owner | Private Supabase workspace | Sign-in, revision checks and workspace backup |
+| Local server | Browser storage and local SQLite | Full local tools, optional Ollama and configured cloud providers |
+
+Guest generation allows six requests per network and 30 per server process over a rolling 24 hours. The process allows four per minute with a ten-second cooldown per network. Limits reset on process restart. A shared network can exhaust its allowance. You can keep editing existing controls while waiting. See [Render deployment behavior](https://render.com/docs/deploys) and [free instance spin-down](https://render.com/docs/free) if the first visit takes time.
+
+## Publish changes
+
+Use **main** in this repository for releases. The application lives at the repository root. Keep a single working clone and leave provider keys in the server environment or an ignored local file.
+
+```sh
+git clone https://github.com/Sury2797/Omni-Canvas.git
+cd Omni-Canvas
+npm ci
+```
+
+For later changes, start with a clean working tree and run `git pull --ff-only origin main` before editing. Run each check below and stop on a failure.
+
+```sh
+npm run check
+npm run lint
+npm test
+npm run build
+git status --short
+git add -p
+git diff --cached --check
+git diff --cached --stat
+git commit -m "Describe what changed"
+git push origin main
+```
+
+Stage new files explicitly with `git add -- path/to/file`. Review the staged diff before committing. Keep .env.local, .data, credentials and generated output private.
+
+In the existing **omnicanvas-air** service, select **Settings → Build & Deploy → Branch → main** and **Auto-Deploy → On Commit**. After a push, match the commit in **Events** with GitHub. Wait for **Live** and repeat the first canvas test in a private window. Use **Manual Deploy → Deploy latest commit** only if the expected deployment did not start. Avoid creating another service from the Blueprint.
+
+If a release breaks the site, use the previous successful deploy in Render for immediate recovery. Check auto-deploy settings after rollback. Revert the faulty commit on main, retest and push the fix. For a merge commit, confirm the parent you need to keep before using `git revert -m 1`. Never force-push a shared release branch.
+
+| Symptom | Check |
+| --- | --- |
+| Only Local appears | Check server credentials and free-provider flags in [HOSTING.md](HOSTING.md), redeploy and open the picker again. |
+| An old calculator appears | Verify the deployed commit, reload, select Auto cloud and ask in a fresh canvas with no object selected. |
+| Generation stops | Wait for the cooldown, check provider availability and shorten the prompt. The last accepted tool stays usable. |
+| A workspace looks empty | Check guest versus owner, browser profile, hostname and port before clearing any data. |
+
+## How it works
+
+| Source | Responsibility |
+| --- | --- |
+| `app/page.tsx` | Canvas, tabs, prompt routing and edit lifecycle |
+| `app/api/generate/route.ts` and `lib/cloudRouter.ts` | Model discovery, provider selection and streaming |
+| `lib/program.ts` and `components/Form.tsx` | Validate and render generated interfaces |
+| `lib/plot.ts` and `components/FunctionPlot.tsx` | Sample expressions and inspect curves |
+| `lib/workspace.ts` | Browser persistence and pending edit recovery |
+| `tests/` | Unit, browser and opt-in live checks |
 
 ## Run
 
-From web/ run `npm ci` on first setup. For the current local workspace use `npm run build:local` then `npm run start:local`. Open http://127.0.0.1:3211. These commands isolate the local build in .next-local and keep the hosted guest preview separate. Stop the local server before rebuilding. For development use `npm run dev` on port 3210, which has separate browser storage.
+From the repository root run `npm ci` on first setup. For the current local workspace use `npm run build:local` then `npm run start:local`. Open http://127.0.0.1:3211. These commands isolate the local build in .next-local and keep the hosted guest preview separate. Stop the local server before rebuilding. For development use `npm run dev` on port 3210, which has separate browser storage.
 
 Keep credentials in the ignored .env.local file as described in HOSTING.md. With the local server running, use `npm run check:ai` to compare the model menu with local configuration and check provider metadata using the server credentials. This contacts the configured providers without sending prompts. To test free routes with a synthetic form request, run `npm run check:ai -- --live`. This uses provider quota and skips Nebius generation. For a live Chrome creation, model switch, edit and reload check use `node tests/cloud-ui-live.mjs --switch`.
 
@@ -44,11 +108,11 @@ Keep the same browser profile, protocol, hostname and port. The canvas and local
 
 Wait for Saved locally before closing the browser. When a page navigates during a write, OmniCanvas tries to preserve the pending revision in that tab's session storage and reconcile it on reload. Storage quotas, process crashes and closing the tab can prevent recovery. If another window has saved changes, use Download backup in the older window before reloading. Keep one editing window open per workspace. This version uses the original v1 storage format with an optional writer ID. Back up the profile and .data before switching versions.
 
-Use only on loopback. There is no production account system, tenant isolation or encrypted cloud backup. Phone dimensions can be tested locally. A physical phone cannot use the laptop's loopback URL. Do not expose the server publicly. Calendar files do not write events to a provider. Imported mail and HTML are snapshots. Drafting does not send mail, place orders or publish content.
+Keep the local build on loopback. It has no account isolation. Hosted access uses a separate configuration. Phone dimensions can be tested locally. A physical phone cannot use the laptop's loopback URL. Do not expose the server publicly. Calendar files do not write events to a provider. Imported mail and HTML are snapshots. Drafting does not send mail, place orders or publish content.
 
 ## Optional services
 
-The model picker shows the active route. A fresh workspace defaults to Auto cloud when a free route is configured at build time. Saved model choices persist. With Local selected, choose a model or use Continue with Auto cloud for generative requests. A compatible Ollama model on 127.0.0.1:11434 is another option. Keep secrets out of prompts and field labels. Generation may send the prompt, relevant preceding exchange, selected OpenUI layout or column names to configured providers. Local arithmetic needs no provider.
+The model picker shows the active route. A fresh workspace defaults to Auto cloud when a free route is configured at build time. New hosted guests also check available models at startup. Saved model choices persist. With Local selected, choose a model or use Continue with Auto cloud for generative requests. A compatible Ollama model on 127.0.0.1:11434 is another option. Keep secrets out of prompts and field labels. Generation may send the prompt, relevant preceding exchange, selected OpenUI layout or column names to configured providers. Local arithmetic needs no provider.
 
 OpenUI Lang and Renderer share a typed component registry. Only validated fragments enter the preview. Stop cancels the draft. Interrupted edits preserve the saved tool. The cloud router can request one repair of invalid output. Changing models does not resubmit the request. Existing documents retain support for legacy schemas.
 

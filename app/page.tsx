@@ -514,13 +514,27 @@ function Workspace() {
     let open = true;
     loadProject()
       .then(hydrateLegacyForms)
-      .then((p) => {
+      .then(async (p) => {
+        if (open && guest.active && p.rev === 0) {
+          try {
+            const response = await fetch("/api/generate", {
+              headers: await authHeaders(),
+              signal: AbortSignal.timeout(3000),
+              cache: "no-store",
+            });
+            const info = response.ok ? await response.json() : null;
+            if (Array.isArray(info?.models))
+              p = { ...p, model: info.models.includes("Auto cloud") ? "Auto cloud" : "Local" };
+          } catch {
+            // Use the build default if discovery is temporarily unreachable.
+          }
+        }
         if (open) {
           if (
             guest.active &&
-            !["Auto cloud", "Gemini", "Groq"].includes(p.model)
+            !["Local", "Auto cloud", "Gemini", "Groq"].includes(p.model)
           )
-            p = { ...p, model: "Auto cloud" };
+            p = { ...p, model: "Local" };
           live.current = p;
           setProject(p);
           setSave(hosted ? "Saved to cloud" : "Saved locally");
@@ -1037,7 +1051,7 @@ function Workspace() {
     edit({ draft: "", answer: undefined }, false);
     try {
       const { collect } = await import("../lib/stream");
-      const res = await fetch("/api/generate", {
+      const options = {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -1050,7 +1064,30 @@ function Workspace() {
           columns: board?.columns,
         }),
         signal: ctrl.signal,
-      });
+      };
+      const request = () => fetch("/api/generate", options);
+      let res = await request();
+      // The guest gateway rejects rapid follow-ups before reserving a model
+      // call. Wait through one short cooldown only. Never replay a stream.
+      const delay = Number(res.headers.get("Retry-After"));
+      if (guest.active && res.status === 429 && delay > 0 && delay <= 10) {
+        ctrl.signal.throwIfAborted();
+        setRun("Guest cooldown · retry in " + delay + "s");
+        await new Promise<void>((resolve, reject) => {
+          const cancel = () => {
+            clearTimeout(timer);
+            reject(ctrl.signal.reason);
+          };
+          const timer = setTimeout(() => {
+            ctrl.signal.removeEventListener("abort", cancel);
+            resolve();
+          }, delay * 1000);
+          ctrl.signal.addEventListener("abort", cancel, { once: true });
+        });
+        ctrl.signal.throwIfAborted();
+        setRun("Waiting for " + p.model);
+        res = await request();
+      }
       if (guest.active && res.status === 429) {
         const seconds = Number(res.headers.get("Retry-After")) || 60;
         throw Error(

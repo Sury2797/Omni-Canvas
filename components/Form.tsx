@@ -34,6 +34,7 @@ import LatticeLoader from "./bits/LatticeLoader";
 import StatusMark from "./bits/StatusMark";
 import WarmTooltip from "./bits/WarmTooltip";
 import ui from "./Form.module.css";
+import { FunctionPlot } from "./FunctionPlot";
 
 const bitsEnabled = process.env.NEXT_PUBLIC_OMNI_BITS !== "off";
 import { effects, type Effect } from "../lib/effects";
@@ -274,6 +275,14 @@ const Formula = defineComponent({
         <small>{formula}</small>
       </details>
     );
+  },
+});
+const Plot = defineComponent({
+  name: "Plot",
+  ...components.Plot,
+  component: function Curve({ props }) {
+    const { numbers = {} } = useContext(Bindings)!;
+    return <FunctionPlot spec={props} numbers={numbers} />;
   },
 });
 const Bars = defineComponent({
@@ -548,6 +557,7 @@ const Sheet = defineComponent({
         TextBlock.ref,
         Formula.ref,
         Bars.ref,
+        Plot.ref,
         Section.ref,
         Meter.ref,
         Compose.ref,
@@ -568,6 +578,7 @@ const library = createLibrary({
     TextBlock,
     Formula,
     Bars,
+    Plot,
     Section,
     Meter,
     Compose,
