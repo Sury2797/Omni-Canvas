@@ -38,17 +38,75 @@ const price = z.object({
   notes,
   flatFee: z.number().nonnegative().nullish(),
 });
+// Current catalog amounts carry their own currency. Never infer USD.
+function normalizePrice(raw: unknown) {
+  const p = data(raw);
+  const amount = data(p.amount);
+  const fee = data(p.flatFee);
+  const currency = amount.currency ?? p.currency;
+  if (
+    (p.currency != null && currency !== p.currency) ||
+    [amount, fee].some(
+      (m) =>
+        (m.unit != null && m.unit !== "DOLLAR") ||
+        (m.currency != null && m.currency !== currency),
+    ) ||
+    (p.tiers != null && (!Array.isArray(p.tiers) || p.tiers.length))
+  )
+    return null;
+  return {
+    ...p,
+    currency,
+    amount: amount.value ?? p.amount,
+    flatFee: fee.value ?? p.flatFee,
+  };
+}
 const candidate = z.object({
   ...endpoint,
   description: z.string().catch(""),
   providerName: z.string().catch(""),
-  price: price.nullable().catch(null),
+  price: z.preprocess(normalizePrice, price.nullable()).catch(null),
 });
 const input = z.record(z.string(), z.unknown());
-const inspect = candidate.extend({ inputSchema: input.nullish().transform(v => v ?? null), notes });
+const inspect = candidate
+  .extend({ inputSchema: input.nullish(), input: input.nullish(), notes })
+  .transform(({ input, inputSchema, ...tool }) => {
+    if (!input) return { ...tool, inputSchema: inputSchema ?? null };
+    const groups = Object.entries(input).filter(
+      ([key, spec]) =>
+        ["pathParams", "queryParams", "body"].includes(key) &&
+        spec != null &&
+        Object.keys(data(spec)).length,
+    );
+    if (!groups.length || groups.some(([, s]) => !data(s).properties))
+      return { ...tool, inputSchema: null };
+    const properties = Object.fromEntries(
+      groups.map(([key, s]) => [
+        key,
+        { ...data(s), type: "object", additionalProperties: false },
+      ]),
+    );
+    const required = groups
+      .filter(([, s]) => {
+        const r = data(s).required;
+        return Array.isArray(r) && r.length;
+      })
+      .map(([key]) => key);
+    return {
+      ...tool,
+      inputSchema: {
+        type: "object",
+        properties,
+        required,
+        additionalProperties: false,
+      },
+      grouped: true,
+    };
+  });
 
 function discoverTools(body: Data) {
-  const results = body.results ?? data(body.data).results ?? body.tools ?? body.data;
+  const results =
+    body.results ?? data(body.data).results ?? body.tools ?? body.data;
   if (!Array.isArray(results)) fail("Monid did not return a tool list.");
   const tools: Tool[] = [];
   for (const raw of results) {
@@ -60,7 +118,9 @@ function discoverTools(body: Data) {
   }
   if (results.length && !tools.length) {
     const first = candidate.safeParse(results[0]);
-    const field = first.success ? "" : String(first.error.issues[0]?.path[0] ?? "record");
+    const field = first.success
+      ? ""
+      : String(first.error.issues[0]?.path[0] ?? "record");
     fail("Monid returned an unsupported tool " + field + ".");
   }
   return tools;
@@ -376,12 +436,13 @@ export function createServices(
     ? Number(config.maxUSD)
     : 0;
   const reads = new Set(config.reads.split(",").map((x) => x.trim()));
-  async function monid(path: string, body?: unknown) {
+  async function monid(path: string, body?: unknown, operation?: string) {
     if (!config.key) fail("Monid needs a server API key.");
     return read("https://api.monid.ai/v1/" + path, fetcher, {
       method: body ? "POST" : "GET",
       headers: {
         Authorization: "Bearer " + config.key,
+        ...(operation ? { "Idempotency-Key": operation } : {}),
         "Content-Type": "application/json",
       },
       body: body ? JSON.stringify(body) : undefined,
@@ -611,11 +672,15 @@ export function createServices(
       let result: Saved;
       try {
         stage("Waiting for Monid");
-        const { body, status } = await monid("run", {
-          provider: s.provider,
-          endpoint: s.endpoint,
-          input: req.input,
-        });
+        const { body, status } = await monid(
+          "run",
+          {
+            provider: s.provider,
+            endpoint: s.endpoint,
+            input: req.input,
+          },
+          op,
+        );
         stage("Verifying provider response");
         result = outcome(sending, body, status, now);
       } catch (e) {
@@ -709,7 +774,9 @@ export function createServices(
 
 export function localServices() {
   mkdirSync(".data", { recursive: true });
-  const db = new DatabaseSync(process.env.OMNI_SERVICES_DB || ".data/services.db");
+  const db = new DatabaseSync(
+    process.env.OMNI_SERVICES_DB || ".data/services.db",
+  );
   return createServices(db, {
     key: process.env.MONID_API_KEY ?? "",
     maxUSD: process.env.MONID_MAX_USD ?? "0",

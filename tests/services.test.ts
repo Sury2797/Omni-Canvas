@@ -371,3 +371,41 @@ test("job search coverage distinguishes unverified dates and seniority", async (
   assert.equal(found.rows[0].Seniority, "Unknown");
   assert.match(found.message, /1 date/);
 });
+
+test("grouped Monid inputs preserve routing, currency, validation and idempotency", async () => {
+  const db = new DatabaseSync(":memory:");
+  const input = { queryParams: { role: "Android" } };
+  let money = { value: 0.003, currency: "USD" };
+  let key = "";
+  const service = createServices(db, config, async (url, init) => {
+    if (String(url).endsWith("/inspect"))
+      return Response.json({
+        ...identity,
+        price: { type: "PER_CALL", amount: money },
+        input: { queryParams: tool.inputSchema },
+      });
+    key = new Headers(init?.headers).get("Idempotency-Key") ?? "";
+    assert.deepEqual(JSON.parse(String(init?.body)).input, input);
+    return Response.json({ ...done, input });
+  });
+  const send = (body: object) => service.handle(owner, { id, ...body }, now);
+  const inspect = () => send({ ...identity, action: "inspect" });
+  const quote = (await inspect()).quote!;
+  assert.equal(quote.block, "");
+  assert.equal(quote.price?.amount, 0.003);
+  const review = { action: "review", quote: quote.id };
+  await assert.rejects(send({ ...review, input: { role: "wrong group" } }));
+  await assert.rejects(
+    send({ ...review, input: { queryParams: { role: "a", extra: "no" } } }),
+  );
+  const op = (await send({ ...review, input })).receipt!.op;
+  assert.equal(
+    (await send({ action: "run", input, op, approveUSD: 0.003 })).receipt
+      ?.state,
+    "done",
+  );
+  assert.equal(key, op);
+  money = { value: 0, currency: "EUR" };
+  assert.ok((await inspect()).quote?.block);
+  db.close();
+});

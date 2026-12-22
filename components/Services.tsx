@@ -120,23 +120,30 @@ async function api(
 }
 
 function fields(q: Quote) {
-  return Object.entries(data(q.inputSchema?.properties)).map(([name, spec]) => {
-    const field = data(spec);
-    const required =
-      Array.isArray(q.inputSchema?.required) &&
-      q.inputSchema.required.includes(name);
-    const type = String(field.type || "string");
-    const choices = Array.isArray(field.enum)
-      ? field.enum
-      : type === "boolean"
-        ? [true, false]
-        : [];
-    return { name, field, required, type, choices };
-  });
+  const groups =
+    "grouped" in q && q.grouped
+      ? Object.entries(data(q.inputSchema?.properties))
+      : [["", q.inputSchema] as const];
+  return groups.flatMap(([group, schema]) =>
+    Object.entries(data(data(schema).properties)).map(([key, spec]) => {
+      const name = group ? group + "." + key : key;
+      const requiredKeys = data(schema).required;
+      const field = data(spec);
+      const required =
+        Array.isArray(requiredKeys) && requiredKeys.includes(key);
+      const type = String(field.type || "string");
+      const choices = Array.isArray(field.enum)
+        ? field.enum
+        : type === "boolean"
+          ? [true, false]
+          : [];
+      return { name, field, required, type, choices, group, key };
+    }),
+  );
 }
 function parseValues(q: Quote, values: Values) {
-  const entries: [string, unknown][] = [];
-  for (const { name, type, required, choices } of fields(q)) {
+  const result = Object.create(null);
+  for (const { name, type, required, choices, group, key } of fields(q)) {
     const v = Object.hasOwn(values, name) ? values[name] : "";
     if (!v.trim()) {
       if (required) throw Error("Enter " + name + " first.");
@@ -152,9 +159,10 @@ function parseValues(q: Quote, values: Values) {
         throw Error("Check the JSON in " + name + ".");
       }
     }
-    entries.push([name, value]);
+    const target = group ? (result[group] ??= Object.create(null)) : result;
+    target[key] = value;
   }
-  return Object.fromEntries(entries);
+  return result;
 }
 type FieldBinding = { quote: Quote; values: Values; set: (v: Values) => void };
 const Inputs = createContext<FieldBinding | null>(null);
