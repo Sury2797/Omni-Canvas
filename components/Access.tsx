@@ -105,6 +105,9 @@ export default function Access({ children }: { children: ReactNode }) {
       // The browser workspace does not require the cloud service.
     }
     guest.active = true;
+    try {
+      sessionStorage.setItem("omni.free.tab", "1");
+    } catch {}
     setReady(true);
     setPending(null);
   }
@@ -117,9 +120,15 @@ export default function Access({ children }: { children: ReactNode }) {
         "Session check timed out. Sign in again or open a free workspace.",
       );
     }, 8000);
-    authorized()
+    let resume = false;
+    try {
+      resume = sessionStorage.getItem("omni.free.tab") === "1";
+    } catch {}
+    (resume ? connect(true).catch(() => false) : authorized())
       .then((ok) => {
-        if (live) setReady(ok);
+        if (!live) return;
+        if (resume) guest.active = true;
+        setReady(resume || ok);
       })
       .catch(() => {
         if (live)
@@ -279,7 +288,8 @@ export default function Access({ children }: { children: ReactNode }) {
             Free workspaces stay in this browser. If cloud access fails, local
             tools open instead. Up to 6 AI requests or research searches per
             network each day, subject to shared limits. Gemini or Groq receives
-            AI prompts and selected layouts.
+            AI prompts and selected layouts. Auto cloud sends public searches to
+            Monid and TinyFish. Keep private details out of searches.
           </small>
         </form>
       </section>

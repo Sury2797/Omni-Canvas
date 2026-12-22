@@ -14,6 +14,7 @@ import { createLibrary, defineComponent } from "@openuidev/react-lang";
 import { FieldCaption } from "./ContextIcon";
 import { Renderer } from "./Air";
 import { z } from "zod";
+import { takeLookup } from "../lib/auto-lookup";
 import { readServiceStream } from "../lib/service-stream";
 import { authHeaders } from "../lib/guest";
 const hosted = process.env.NEXT_PUBLIC_OMNI_HOSTED === "yes";
@@ -308,14 +309,16 @@ const RecordLink = defineComponent({
     if (!row) return null;
     return (
       <div className={styles.snippet}>
-        {/^https:\/\//.test(row.URL) ? (
-          <a href={row.URL} target="_blank" rel="noreferrer">
-            {row.Title || row.URL} <ArrowUpRight />
+        {/^https:\/\//.test(row.URL || row.url) ? (
+          <a href={row.URL || row.url} target="_blank" rel="noreferrer">
+            {row.Title || row.title || row.URL || row.url} <ArrowUpRight />
           </a>
         ) : (
           Object.values(row)[0]
         )}
-        {row.Source && <small>{row.Source}</small>}
+        {(row.Source || row.site_name) && (
+          <small>{row.Source || row.site_name}</small>
+        )}
       </div>
     );
   },
@@ -421,6 +424,7 @@ export default function Services({ id, query, mode, onResult }: Props) {
   const [days, setDays] = useState(14);
   const pending = useRef<AbortController | null>(null);
   const counter = useRef(0);
+  const automatic = useRef(false);
 
   const refresh = useCallback(
     async (signal?: AbortSignal) => {
@@ -497,6 +501,7 @@ export default function Services({ id, query, mode, onResult }: Props) {
           });
         return response;
       } catch (e) {
+        automatic.current = false;
         if (ctrl.signal.aborted)
           setError(
             body.action === "run"
@@ -513,6 +518,26 @@ export default function Services({ id, query, mode, onResult }: Props) {
     },
     [id, refresh],
   );
+  useEffect(() => {
+    if (!hosted || mode !== "monid") return;
+    const timer = setTimeout(() => {
+      if (!takeLookup(id, query)) return;
+      automatic.current = true;
+      void run("Choosing a source", { action: "lookup", query });
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [id, mode, query, run]);
+  useEffect(() => {
+    if (!automatic.current || !receipt || receipt.state === "pending") return;
+    automatic.current = false;
+    if (receipt.state === "done" && receipt.rows.length) {
+      onResult(
+        term.slice(0, 70),
+        receipt.rows,
+        "Monid · " + receipt.provider + " · " + receipt.runId,
+      );
+    }
+  }, [receipt, onResult, term]);
   useEffect(() => {
     if (!receipt || !poll || busy) return;
     const handle = setTimeout(() => {
@@ -677,6 +702,7 @@ export default function Services({ id, query, mode, onResult }: Props) {
               }
             }}
             onChange={(e) => {
+              automatic.current = false;
               setTerm(e.target.value);
               if (monid) {
                 setTools(undefined);

@@ -1,7 +1,8 @@
 import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { hosted, authorize } from "../../../lib/access";
-import { guestRequest } from "../../../lib/guestQuota";
+import { autoRead } from "../../../lib/auto-read";
+import { guestRequest, reserveGuest } from "../../../lib/guestQuota";
 import { createServices } from "../../../lib/services";
 import { ServiceError } from "../../../lib/services-search";
 import { serviceStream } from "../../../lib/service-stream";
@@ -10,6 +11,7 @@ export const runtime = "nodejs";
 const envelope = z.looseObject({
   id: z.string().regex(/^[\w:.-]{1,120}$/),
   action: z.enum([
+    "lookup",
     "list",
     "discover",
     "inspect",
@@ -88,7 +90,17 @@ export async function POST(req: Request) {
       id: (guest ? "guest:" : "owner:") + parsed.data.id,
     };
     const work = (stage?: (label: string) => void) =>
-      service.handle(client.data, input, now, stage);
+      input.action === "lookup"
+        ? autoRead(
+            service,
+            client.data,
+            input.id,
+            z.string().max(220).parse(parsed.data.query),
+            req.signal,
+            !guest || reserveGuest(req) === 0,
+            stage ?? (() => {}),
+          )
+        : service.handle(client.data, input, now, stage);
     if (req.headers.get("accept") === "application/x-ndjson")
       return serviceStream(work, failure);
     return Response.json(await work(), {

@@ -276,6 +276,7 @@ function Btn({
     </WarmTooltip>
   );
 }
+import {armLookup,publicLookup} from "../lib/auto-lookup";
 import { authHeaders, guest } from "../lib/guest";
 const hosted = process.env.NEXT_PUBLIC_OMNI_HOSTED === "yes";
 import { ProviderIcon, ProviderSettings } from "../components/ProviderSettings";
@@ -705,6 +706,7 @@ function Workspace() {
     setFocus("");
     showMenu(null);
     setMode("Work");
+    return item.id;
   }
   function zoom(value?: number) {
     const t = active(live.current!),
@@ -1582,6 +1584,13 @@ function Workspace() {
         );
         return;
       }
+    }
+    if (!t.clarification && process.env.NEXT_PUBLIC_OMNI_HOSTED === "yes" &&
+      p.model === "Auto cloud" && publicLookup(text) && route(text,false)!=="restricted") {
+      edit({ draft: "" }, false);
+      const id = add("monid", { query: text }, undefined, "Live search", t.id);
+      if (id) armLookup(id, text);
+      return;
     }
     const lookups =
       answering && !cancelled
@@ -4090,6 +4099,7 @@ function Workspace() {
                               const { error } = await db().auth.signOut({ scope: "local" });
                               if (error) return notify("Unable to sign out. Please retry.");
                             }
+                            try { sessionStorage.removeItem("omni.free.tab"); } catch {}
                             location.reload();
                           }}
                         >
