@@ -107,7 +107,7 @@ test("discovery and schema inspection prepare a single reviewed input, including
   const data = await send({ action: "discover", query: "Find work" });
   assert.equal(data.tools?.[0].provider, "indeed");
   const { quote } = await send({ action: "inspect", ...identity });
-  assert.equal(quote?.price.amount, 0.003);
+  assert.equal(quote?.price?.amount, 0.003);
   for (const bad of [{}, { role: 3 }, { role: "a", hidden: true }])
     await assert.rejects(
       send({ action: "review", quote: quote!.id, input: bad }),

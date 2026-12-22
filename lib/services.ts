@@ -28,7 +28,7 @@ const jobs = {
 };
 const endpoint = {
   provider: z.string().regex(/^[\w.-]{1,80}$/),
-  endpoint: z.string().regex(/^\/[a-zA-Z0-9_{}./:-]{1,240}$/),
+  endpoint: z.string().regex(/^[a-zA-Z0-9_{}./:@~-]{1,240}$/),
 };
 const notes = z.array(z.string()).nullish();
 const price = z.object({
@@ -40,12 +40,31 @@ const price = z.object({
 });
 const candidate = z.object({
   ...endpoint,
-  description: z.string(),
-  providerName: z.string(),
-  price,
+  description: z.string().catch(""),
+  providerName: z.string().catch(""),
+  price: price.nullable().catch(null),
 });
 const input = z.record(z.string(), z.unknown());
-const inspect = candidate.extend({ inputSchema: input.nullable(), notes });
+const inspect = candidate.extend({ inputSchema: input.nullish().transform(v => v ?? null), notes });
+
+function discoverTools(body: Data) {
+  const results = body.results ?? data(body.data).results ?? body.tools ?? body.data;
+  if (!Array.isArray(results)) fail("Monid did not return a tool list.");
+  const tools: Tool[] = [];
+  for (const raw of results) {
+    const result = candidate.safeParse(raw);
+    if (!result.success) continue;
+    const tool = result.data;
+    tools.push({ ...tool, providerName: tool.providerName || tool.provider });
+    if (tools.length === 6) break;
+  }
+  if (results.length && !tools.length) {
+    const first = candidate.safeParse(results[0]);
+    const field = first.success ? "" : String(first.error.issues[0]?.path[0] ?? "record");
+    fail("Monid returned an unsupported tool " + field + ".");
+  }
+  return tools;
+}
 const request = z.discriminatedUnion("action", [
   z.object({ action: z.literal("list") }),
   z.object({ action: z.literal("jobs"), ...jobs }),
@@ -373,11 +392,13 @@ export function createServices(
     endpoint,
   }: Pick<Tool, "provider" | "endpoint">): Promise<Quote> {
     const response = await monid("inspect", { provider, endpoint });
-    const q = inspect.parse(response.body);
+    const q = inspect.parse(response.body.data ?? response.body);
+    q.providerName ||= q.provider;
     if (q.provider !== provider || q.endpoint !== endpoint)
       fail("Provider changed during inspection.");
     const p = q.price;
     const block =
+      !p ||
       p.type !== "PER_CALL" ||
       p.currency !== "USD" ||
       p.flatFee ||
@@ -474,7 +495,7 @@ export function createServices(
     }
     if (req.action === "discover") {
       const { body } = await monid("discover", { query: req.query, limit: 6 });
-      return { tools: z.array(candidate).parse(body.results).slice(0, 6) };
+      return { tools: discoverTools(body) };
     }
     if (req.action === "inspect") {
       const quote = await inspectTool(req);
@@ -493,7 +514,7 @@ export function createServices(
       if (row.phase !== "quote" || Number(row.created) + 600000 <= now)
         fail("Quote expired. Inspect again.");
       const quote: Quote = JSON.parse(String(row.saved));
-      if (quote.block) fail(quote.block);
+      if (quote.block || !quote.price) fail(quote.block || "Unknown price.");
       validate(quote.inputSchema, req.input);
       const s: Saved = {
         op,
@@ -567,7 +588,7 @@ export function createServices(
             "Review changed terms. $" +
             s.quotedUSD +
             " → $" +
-            fresh.price.amount +
+            (fresh.price?.amount ?? "unknown") +
             ". " +
             (fingerprint(s.quote.inputSchema) !== fingerprint(fresh.inputSchema)
               ? "Input schema changed. "

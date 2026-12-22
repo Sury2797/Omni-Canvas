@@ -47,7 +47,13 @@ test("hosted Monid isolates receipts, verifies grants and refuses paid calls", a
         price: { currency: "USD", amount, type: "PER_CALL" },
       };
       if (String(url).endsWith("/discover"))
-        return Response.json({ results: [item] });
+        return Response.json({
+          results: [
+            { provider: "broken" },
+            { ...item, providerName: null, description: null },
+            { ...item, endpoint: "/alternative", price: null },
+          ],
+        });
       if (String(url).endsWith("/inspect")) return Response.json(item);
       assert.ok(String(url).endsWith("/run"));
       runs++;
@@ -86,7 +92,7 @@ test("hosted Monid isolates receipts, verifies grants and refuses paid calls", a
   assert.equal((await post({ action: "list" })).cap, 0);
   assert.equal(
     (await post({ action: "discover", query: "weather" })).tools.length,
-    1,
+    2,
   );
   const inspect = { action: "inspect", provider: "demo", endpoint: "/lookup" },
     input = { topic: "rain" };

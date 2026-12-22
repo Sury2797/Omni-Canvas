@@ -966,8 +966,14 @@ export default function Services({ id, query, mode, onResult }: Props) {
                 </strong>
                 <small>{t.description}</small>
                 <span>
-                  Inspect · {t.price.amount} {t.price.currency}{" "}
-                  {t.price.type.toLowerCase().replace("_", " ")}
+                  Inspect ·{" "}
+                  {t.price
+                    ? t.price.amount +
+                      " " +
+                      t.price.currency +
+                      " " +
+                      t.price.type.toLowerCase().replace("_", " ")
+                    : "Check price"}
                 </span>
               </button>
             ))}
@@ -991,12 +997,17 @@ export default function Services({ id, query, mode, onResult }: Props) {
                 </button>
               </div>
               <small>
-                {quote.price.amount} {quote.price.currency}{" "}
-                {quote.price.type.toLowerCase().replace("_", " ")}{" "}
-                {quote.price.flatFee
-                  ? " + " + quote.price.flatFee + " base"
-                  : ""}{" "}
-                {quote.price.notes?.join(" ")} {quote.notes?.join(" ")}
+                {quote.price && (
+                  <>
+                    {quote.price.amount} {quote.price.currency}{" "}
+                    {quote.price.type.toLowerCase().replace("_", " ")}{" "}
+                    {quote.price.flatFee
+                      ? " + " + quote.price.flatFee + " base"
+                      : ""}{" "}
+                    {quote.price.notes?.join(" ")}
+                  </>
+                )}{" "}
+                {quote.notes?.join(" ")}
               </small>
               {quote.block && (
                 <p
