@@ -181,7 +181,10 @@ const Argument = defineComponent({
     return (
       <label key={name}>
         <FieldCaption
-          label={name + (required ? " *" : "")}
+          label={
+            (spec.group ? spec.key.replaceAll("_", " ") : name) +
+            (required ? " *" : "")
+          }
           kind={choices.length ? "choice" : type}
         />
         {choices.length ? (
@@ -548,7 +551,9 @@ export default function Services({ id, query, mode, onResult }: Props) {
         action: "review",
         quote: q.id,
         input,
-        asJobs: useJobs,
+        asJobs:
+          useJobs &&
+          !(q.provider === "tinyfish" && q.endpoint === "/free/search"),
       });
       if (reply?.receipt?.state === "review") setPreview(input);
     } catch (e) {
@@ -763,6 +768,22 @@ export default function Services({ id, query, mode, onResult }: Props) {
               ? "Search remote jobs"
               : "Find sources"}
         </button>
+        {hosted && monid && configured && !quote && (
+          <button
+            type="button"
+            onClick={async () => {
+              setPoll(false);
+              const reply = await run("Checking web search price and inputs", {
+                action: "inspect",
+                provider: "tinyfish",
+                endpoint: "/free/search",
+              });
+              if (reply?.quote) setValues({ "queryParams.query": term.trim() });
+            }}
+          >
+            Review web search
+          </button>
+        )}
       </fieldset>
       {busy && (
         <div

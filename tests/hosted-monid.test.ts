@@ -18,7 +18,7 @@ test("hosted Monid isolates receipts, verifies grants and refuses paid calls", a
     NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon",
     MONID_API_KEY: "test-server-secret",
     MONID_MAX_USD: "20",
-    MONID_READ_ENDPOINTS: "demo:/lookup",
+    MONID_READ_ENDPOINTS: "demo:/lookup,tinyfish:/free/search",
   });
   const { POST } = await import("../app/api/monid/route");
   const tool = {
@@ -54,7 +54,29 @@ test("hosted Monid isolates receipts, verifies grants and refuses paid calls", a
             { ...item, endpoint: "/alternative", price: null },
           ],
         });
-      if (String(url).endsWith("/inspect")) return Response.json(item);
+      if (String(url).endsWith("/inspect")) {
+        const request = JSON.parse(String(init?.body));
+        if (request.provider === "tinyfish")
+          return Response.json({
+            ...request,
+            price: {
+              type: "PER_CALL",
+              amount: { value: amount, currency: "USD" },
+            },
+            input: {
+              queryParams: {
+                $schema: "https://json-schema.org/draft/2020-12/schema",
+                type: "object",
+                properties: {
+                  query: { type: "string" },
+                  after_date: { type: "string", pattern: "date" },
+                },
+                required: ["query"],
+              },
+            },
+          });
+        return Response.json(item);
+      }
       assert.ok(String(url).endsWith("/run"));
       runs++;
       return Response.json(
@@ -94,6 +116,39 @@ test("hosted Monid isolates receipts, verifies grants and refuses paid calls", a
     (await post({ action: "discover", query: "weather" })).tools.length,
     2,
   );
+  const lookup = {
+    action: "inspect",
+    provider: "tinyfish",
+    endpoint: "/free/search",
+  };
+  const search = await post(lookup);
+  assert.equal(search.quote.block, "");
+  const review = { action: "review", quote: search.quote.id };
+  assert.ok(
+    (
+      await post({
+        ...review,
+        input: { queryParams: { query: "weather", after_date: "date" } },
+      })
+    ).error,
+  );
+  const searchInput = { queryParams: { query: "weather" } };
+  const approved = await post({ ...review, input: searchInput });
+  assert.equal(approved.receipt.state, "review");
+  amount = 1;
+  assert.equal(
+    (
+      await post({
+        action: "run",
+        op: approved.receipt.op,
+        approveUSD: 0,
+        input: searchInput,
+      })
+    ).receipt.state,
+    "changed",
+  );
+  assert.equal(runs, 0);
+  amount = 0;
   const inspect = { action: "inspect", provider: "demo", endpoint: "/lookup" },
     input = { topic: "rain" };
   const quote = (await post(inspect)).quote.id;

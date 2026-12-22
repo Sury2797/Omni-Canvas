@@ -27,7 +27,7 @@ function createHosted() {
     {
       key: process.env.MONID_API_KEY?.trim() ?? "",
       maxUSD: "0",
-      reads: process.env.MONID_READ_ENDPOINTS ?? "",
+      reads: process.env.MONID_READ_ENDPOINTS ?? "tinyfish:/free/search",
     },
     (url, init) => {
       // Account-wide history cannot safely identify a browser's lost response.

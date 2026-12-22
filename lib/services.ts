@@ -68,6 +68,42 @@ const candidate = z.object({
   price: z.preprocess(normalizePrice, price.nullable()).catch(null),
 });
 const input = z.record(z.string(), z.unknown());
+// Expose a bounded subset of TinyFish's optional filters. Other filters
+// contain remote regexes that must never be compiled by the validator.
+function searchSchema(schema: Data): Data {
+  const props = data(schema.properties);
+  const required = schema.required;
+  if (
+    schema.type !== "object" ||
+    !Array.isArray(required) ||
+    required.length !== 1 ||
+    required[0] !== "query" ||
+    data(props.query).type !== "string" ||
+    Object.keys(schema).some(
+      (k) =>
+        ![
+          "$schema",
+          "type",
+          "properties",
+          "required",
+          "additionalProperties",
+        ].includes(k),
+    )
+  )
+    fail("Search inputs changed. Inspect again later.");
+  const properties = Object.fromEntries(
+    Object.entries(props).filter(([k]) =>
+      [
+        "query",
+        "domain_type",
+        "language",
+        "location",
+        "recency_minutes",
+      ].includes(k),
+    ),
+  );
+  return { type: "object", required, properties, additionalProperties: false };
+}
 const inspect = candidate
   .extend({ inputSchema: input.nullish(), input: input.nullish(), notes })
   .transform(({ input, inputSchema, ...tool }) => {
@@ -83,7 +119,11 @@ const inspect = candidate
     const properties = Object.fromEntries(
       groups.map(([key, s]) => [
         key,
-        { ...data(s), type: "object", additionalProperties: false },
+        tool.provider === "tinyfish" &&
+        tool.endpoint === "/free/search" &&
+        key === "queryParams"
+          ? searchSchema(data(s))
+          : { ...data(s), type: "object", additionalProperties: false },
       ]),
     );
     const required = groups
