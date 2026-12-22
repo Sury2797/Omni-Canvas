@@ -168,7 +168,13 @@ function Body({ kind }: { kind: Kind }) {
           key={JSON.stringify([d.custom, d.composition, layout])}
           proposal={d.composition}
           custom={!!d.custom}
-          save={(composition) => patch({ composition, custom: true })}
+          save={(composition) =>
+            patch({
+              composition,
+              custom: true,
+              board: { ...board, resultSettings: {} },
+            })
+          }
           board={board}
           update={(delta) => patch({ board: { ...board, ...delta } })}
           switchView={(resultLayout) => patch({ resultLayout, custom: false })}
@@ -202,7 +208,7 @@ function Body({ kind }: { kind: Kind }) {
         id={item.id}
         query={String(d.query || "")}
         mode={kind}
-        onResult={(title, rows, origin, layout, composition) =>
+        onResult={(title, rows, origin, layout, composition, liveBoard) =>
           add(
             "table",
             {
@@ -213,13 +219,15 @@ function Body({ kind }: { kind: Kind }) {
                     custom: layout !== "Table",
                   }
                 : {}),
-              board: makeBoard(
-                rows,
-                origin,
-                kind === "jobs" || (rows.length && "India" in rows[0])
-                  ? "jobs"
-                  : "table",
-              ),
+              board: liveBoard
+                ? { ...liveBoard, source: origin }
+                : makeBoard(
+                    rows,
+                    origin,
+                    kind === "jobs" || (rows.length && "India" in rows[0])
+                      ? "jobs"
+                      : "table",
+                  ),
             },
             item.id,
             title,

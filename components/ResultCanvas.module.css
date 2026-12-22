@@ -293,3 +293,59 @@
     grid-column: span 2;
   }
 }
+
+.lens {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lens small {
+  color: var(--muted);
+}
+.lens > div {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  max-height: 245px;
+  overflow: auto;
+  padding: 3px;
+}
+.canvas .lens button {
+  width: 100%;
+  min-width: 0;
+  justify-self: stretch;
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.lens button > span {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 3px;
+  align-items: baseline;
+}
+.lens i {
+  background: var(--accent);
+  height: 3px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+.canvas .lens button[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lens {
+    animation: revealLens 0.22s ease-out;
+  }
+  @keyframes revealLens {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+}

@@ -1,7 +1,16 @@
 import type { Reply } from "./services";
-type Frame = { stage: string } | { result: Reply } | { error: string };
+import type { Design } from "./composition";
+import type { Layout } from "./result-layout";
+import type { Row } from "./services-search";
+export type CanvasFrame = { design: Design; layout: Layout; rows?: Row[] };
+export type Preview = (frame: CanvasFrame) => void;
+type Frame =
+  | { canvas: CanvasFrame }
+  | { stage: string }
+  | { result: Reply }
+  | { error: string };
 export function serviceStream(
-  work: (progress: (s: string) => void) => Promise<Reply>,
+  work: (progress: (s: string) => void, preview: Preview) => Promise<Reply>,
   failure: (e: unknown) => string,
 ) {
   let listening = true;
@@ -13,7 +22,10 @@ export function serviceStream(
           controller.enqueue(encoder.encode(JSON.stringify(frame) + "\n"));
       }
       try {
-        const result = await work((stage) => send({ stage }));
+        const result = await work(
+          (stage) => send({ stage }),
+          (canvas) => send({ canvas }),
+        );
         send({ result });
       } catch (e) {
         send({ error: failure(e) });
@@ -37,6 +49,7 @@ export function serviceStream(
 export async function readServiceStream(
   res: Response,
   progress: (s: string) => void,
+  preview?: Preview,
 ) {
   const reader = res.body
     ?.pipeThrough(new TextDecoderStream("utf-8", { fatal: true }))
@@ -58,6 +71,7 @@ export async function readServiceStream(
         if (reply) throw Error("Unexpected data after receipt.");
         if ("error" in frame) throw Error(frame.error);
         if ("stage" in frame) progress(frame.stage);
+        else if ("canvas" in frame) preview?.(frame.canvas);
         else reply = frame.result;
       }
     }

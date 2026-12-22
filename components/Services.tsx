@@ -15,7 +15,13 @@ import { FieldCaption } from "./ContextIcon";
 import { Renderer } from "./Air";
 import { z } from "zod";
 import { takeLookup } from "../lib/auto-lookup";
-import { readServiceStream } from "../lib/service-stream";
+import ResultCanvas from "./ResultCanvas";
+import { makeBoard, type BoardData } from "../lib/board";
+import {
+  readServiceStream,
+  type CanvasFrame,
+  type Preview,
+} from "../lib/service-stream";
 import { authHeaders } from "../lib/guest";
 const hosted = process.env.NEXT_PUBLIC_OMNI_HOSTED === "yes";
 import CallChip from "./bits/CallChip";
@@ -73,6 +79,7 @@ type Props = {
     source: string,
     layout?: import("../lib/result-layout").Layout,
     design?: import("../lib/composition").Design,
+    liveBoard?: BoardData,
   ) => void;
 };
 type Values = Record<string, string>;
@@ -90,6 +97,7 @@ async function api(
   body: Data,
   signal?: AbortSignal,
   progress?: (s: string) => void,
+  preview?: Preview,
 ): Promise<Reply> {
   const publicSearch =
     hosted && (body.action === "jobs" || body.action === "research");
@@ -120,7 +128,7 @@ async function api(
     res.ok &&
     res.headers.get("content-type")?.startsWith("application/x-ndjson")
   )
-    return readServiceStream(res, progress);
+    return readServiceStream(res, progress, preview);
   const payload = await res.json();
   if (!res.ok) throw new Error(payload.error || "Unable to reach the service.");
   return payload;
@@ -545,11 +553,14 @@ export default function Services({ id, query, mode, onResult }: Props) {
   const [error, setError] = useState("");
   const [steps, setSteps] = useState<string[]>([]);
   const busy = steps.at(-1) || "";
+  const [lookingUp, setLookingUp] = useState(false);
   const [poll, setPoll] = useState(false);
   const [days, setDays] = useState(14);
   const pending = useRef<AbortController | null>(null);
   const counter = useRef(0);
   const automatic = useRef(false);
+  const [live, setLive] = useState<{ frame: CanvasFrame; board: BoardData }>();
+  const [liveSearch, setSearch] = useState("");
 
   const refresh = useCallback(
     async (signal?: AbortSignal) => {
@@ -588,13 +599,33 @@ export default function Services({ id, query, mode, onResult }: Props) {
       pending.current = ctrl;
       setError("");
       setSteps([label]);
+      if (body.action === "lookup") {
+        setLookingUp(true);
+        setReceipt(undefined);
+        setLive(undefined);
+        setSearch("");
+      }
       try {
-        const response = await api(id, body, ctrl.signal, (stage) => {
-          if (!ctrl.signal.aborted)
-            setSteps((prev) =>
-              prev.at(-1) === stage ? prev : [...prev.slice(-5), stage],
+        const response = await api(
+          id,
+          body,
+          ctrl.signal,
+          (stage) => {
+            if (!ctrl.signal.aborted)
+              setSteps((prev) =>
+                prev.at(-1) === stage ? prev : [...prev.slice(-5), stage],
+              );
+          },
+          (frame) => {
+            if (ctrl.signal.aborted || !automatic.current) return;
+            const board = frame.rows
+              ? makeBoard(frame.rows, "Monid", "table")
+              : undefined;
+            setLive((old) =>
+              board ? { frame, board } : old ? { ...old, frame } : undefined,
             );
-        });
+          },
+        );
         if (ctrl.signal.aborted) return;
         if (response.receipt) {
           const r = response.receipt;
@@ -639,6 +670,7 @@ export default function Services({ id, query, mode, onResult }: Props) {
       } finally {
         pending.current = null;
         setSteps([]);
+        setLookingUp(false);
       }
     },
     [id, refresh],
@@ -662,9 +694,11 @@ export default function Services({ id, query, mode, onResult }: Props) {
         "Monid · " + receipt.provider + " · " + receipt.runId,
         receipt.layout ?? "Gallery",
         receipt.design,
+        live ? { ...live.board, search: liveSearch } : undefined,
       );
     }
-  }, [receipt, onResult, term]);
+    setLive(undefined);
+  }, [receipt, onResult, term, live, liveSearch]);
   useEffect(() => {
     if (!receipt || !poll || busy) return;
     const handle = setTimeout(() => {
@@ -785,6 +819,51 @@ export default function Services({ id, query, mode, onResult }: Props) {
   }
   return (
     <div className={styles.root}>
+      {busy && (
+        <div
+          className={styles.row}
+          data-air-service={steps.length > 1 ? "streaming" : "processing"}
+        >
+          <RunOutput
+            steps={steps.slice(-2)}
+            source={monid ? "Monid" : "Public sources"}
+          />
+          <button type="button" onClick={() => pending.current?.abort()}>
+            Stop waiting
+          </button>
+        </div>
+      )}
+      {busy && lookingUp && (
+        <section aria-label="Live canvas" className={styles.result}>
+          {live ? (
+            <ResultCanvas
+              streaming
+              board={{ ...live.board, search: liveSearch }}
+              layout={live.frame.layout}
+              custom
+              proposal={live.frame.design}
+              save={() => {}}
+              switchView={() => {}}
+              update={(delta) => {
+                if (delta.search !== undefined) setSearch(delta.search);
+                setLive((old) =>
+                  old ? { ...old, board: { ...old.board, ...delta } } : old,
+                );
+              }}
+            />
+          ) : (
+            <label>
+              Filter incoming results
+              <input
+                type="search"
+                placeholder="Search within results"
+                value={liveSearch}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </label>
+          )}
+        </section>
+      )}
       {mode !== "monid" && (
         <div className={styles.switcher}>
           <button
@@ -805,7 +884,7 @@ export default function Services({ id, query, mode, onResult }: Props) {
           </button>
         </div>
       )}
-      <fieldset disabled={!!busy}>
+      <fieldset hidden={lookingUp} disabled={!!busy}>
         <label>
           {monid
             ? "Describe the data you need"
@@ -941,20 +1020,6 @@ export default function Services({ id, query, mode, onResult }: Props) {
           </button>
         )}
       </fieldset>
-      {busy && (
-        <div
-          className={styles.row}
-          data-air-service={steps.length > 1 ? "streaming" : "processing"}
-        >
-          <RunOutput
-            steps={steps.slice(-2)}
-            source={monid ? "Monid" : "Public sources"}
-          />
-          <button type="button" onClick={() => pending.current?.abort()}>
-            Stop waiting
-          </button>
-        </div>
-      )}
       {poll && !busy && receipt && (
         <div className={styles.row}>
           {bitsEnabled ? (

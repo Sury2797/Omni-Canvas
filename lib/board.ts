@@ -20,6 +20,7 @@ type Plan = {
 };
 type Criterion = "India" | "Remote";
 export type BoardData = {
+  resultSettings?: Record<number,string>;
   kind: "jobs" | "inventory" | "table";
   source: string;
   loaded: string;

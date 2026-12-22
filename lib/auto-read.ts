@@ -1,3 +1,5 @@
+import { generateLenses } from "./generate-lenses";
+import type { Preview } from "./service-stream";
 import { makeBoard } from "./board";
 import { design, resolveDesign } from "./composition";
 import { layouts, chooseLayout } from "./result-layout";
@@ -163,6 +165,7 @@ export async function autoRead(
   signal: AbortSignal,
   allowModel: boolean,
   stage: (label: string) => void,
+  preview?: Preview,
 ) {
   // A live read-only grant is scoped to one lookup, never to a user session.
   const scope = new Set<string>();
@@ -188,7 +191,7 @@ export async function autoRead(
       : selected;
   if (plan.source === "skip")
     throw new ServiceError("No public lookup matched. Try a specific topic.");
-  const present = (result: Awaited<ReturnType<typeof send>>) => {
+  const present = async (result: Awaited<ReturnType<typeof send>>) => {
     if (result.receipt?.state === "done" && result.receipt.rows.length) {
       result.receipt.layout = chooseLayout(
         text,
@@ -201,13 +204,29 @@ export async function autoRead(
           ? "Binding AI controls to results"
           : "Matching controls to result fields",
       );
-      result.receipt.design = resolveDesign(
-        makeBoard(result.receipt.rows, "Monid", "table"),
-        result.receipt.layout,
-        text,
-        proposal,
-      );
-      stage("Preparing " + result.receipt.layout.toLowerCase() + " view");
+      const receipt = result.receipt;
+      const board = makeBoard(receipt.rows, "Monid", "table");
+      const base = resolveDesign(board, result.receipt.layout, text, proposal);
+      receipt.design = base;
+      const layout = result.receipt.layout;
+      if (preview && layout !== "Table") {
+        preview({ layout, design: base, rows: receipt.rows });
+        if (allowModel) {
+          stage("Composing interactive breakdowns");
+          const extras: typeof base = [];
+          await generateLenses(board, text, signal, (spec) => {
+            extras.push({ kind: "Lens", field: spec.group, spec });
+            const at = base.reduce((pos, b, i) => (b.field ? i + 1 : pos), 0);
+            receipt.design = [
+              ...base.slice(0, at),
+              ...extras,
+              ...base.slice(at),
+            ];
+            preview({ layout, design: receipt.design });
+          });
+        }
+      }
+      stage("Preparing " + layout.toLowerCase() + " view");
     }
     return result;
   };

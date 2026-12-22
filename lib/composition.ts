@@ -1,3 +1,4 @@
+import { lens, bindLens } from "./lens";
 import { z } from "zod";
 import { numberValue, profile, type Layout } from "./result-layout";
 import type { BoardData } from "./board";
@@ -14,14 +15,19 @@ export const parts = [
   "Reader",
   "Timeline",
   "Compare",
+  "Lens",
 ] as const;
 export type Part = (typeof parts)[number];
 export const design = z
   .array(
-    z.object({ kind: z.enum(parts), field: z.string().max(64).optional() }),
+    z.object({
+      kind: z.enum(parts),
+      spec: lens.optional(),
+      field: z.string().max(64).optional(),
+    }),
   )
   .min(1)
-  .max(10);
+  .max(12);
 export type Design = z.infer<typeof design>;
 const lists: Part[] = ["Gallery", "Reader", "Timeline", "Compare"];
 export function compose(board: BoardData, layout: Layout, proposal: unknown) {
@@ -35,7 +41,13 @@ export function compose(board: BoardData, layout: Layout, proposal: unknown) {
   if (f.source) fallback.unshift({ kind: "Filter" });
   if (f.metrics.length) fallback.splice(1, 0, { kind: "Range" });
   const blocks: Design = [];
-  for (const { kind, field } of parsed.success ? parsed.data : fallback) {
+  for (const { kind, field, spec } of parsed.success ? parsed.data : fallback) {
+    if (kind === "Lens") {
+      const bound = bindLens(board, spec);
+      if (bound && !blocks.some((b) => b.spec?.group === bound.group))
+        blocks.push({ kind, spec: bound, field: bound.group });
+      continue;
+    }
     const numeric = kind === "Range" || kind === "Total" || kind === "Average";
     const pool = numeric ? f.metrics : board.columns;
     const exact = pool.find(
@@ -62,10 +74,10 @@ export function compose(board: BoardData, layout: Layout, proposal: unknown) {
     blocks.push(target ? { kind, field: target } : { kind });
   }
   if (!blocks.some((b) => lists.includes(b.kind) || b.kind === "Chart")) {
-    if (blocks.length === 10) blocks.pop();
+    if (blocks.length === 12) blocks.pop();
     blocks.push({ kind: layout === "Table" ? "Reader" : layout });
   }
-  return blocks.slice(0, 10);
+  return blocks.slice(0, 12);
 }
 
 // Bind explicit requests after inspection, when the provider's actual fields are known.
@@ -122,6 +134,7 @@ export function resolveDesign(
 
 export function program(blocks: Design) {
   const calls = blocks.map(({ kind }, i) => {
+    if (kind === "Lens") return "DataLens(" + i + ")";
     if (lists.includes(kind)) return 'ResultList("' + kind + '")';
     if (kind === "Chart") return "ResultBars(" + i + ")";
     return "DataControl(" + i + ")";
@@ -144,7 +157,7 @@ export function applyControls(
   blocks.forEach(({ kind, field }, i) => {
     const val = settings[i];
     if (!field || !val) return;
-    if (kind === "Filter")
+    if (kind === "Filter" || kind === "Lens")
       output = output.filter((r) => r.values[field] === val);
     if (kind === "Range")
       output = output.filter(
@@ -195,5 +208,5 @@ export function editDesign(
   if (/remove|drop/.test(verb)) return keep.length ? keep : undefined;
   const item = { kind, field };
   const next = /bottom|last|end/.test(tail) ? [...keep, item] : [item, ...keep];
-  return compose(board, layout, next.slice(0, 10));
+  return compose(board, layout, next.slice(0, 12));
 }

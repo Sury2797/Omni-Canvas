@@ -6,7 +6,7 @@ import { autoRead } from "../../../lib/auto-read";
 import { guestRequest, reserveGuest } from "../../../lib/guestQuota";
 import { createServices } from "../../../lib/services";
 import { ServiceError } from "../../../lib/services-search";
-import { serviceStream } from "../../../lib/service-stream";
+import { serviceStream, type Preview } from "../../../lib/service-stream";
 
 export const runtime = "nodejs";
 const envelope = z.looseObject({
@@ -94,7 +94,7 @@ export async function POST(req: Request) {
       ...parsed.data,
       id: (guest ? "guest:" : "owner:") + parsed.data.id,
     };
-    const work = (stage?: (label: string) => void) =>
+    const work = (stage?: (label: string) => void, preview?: Preview) =>
       input.action === "lookup"
         ? autoRead(
             service,
@@ -104,6 +104,7 @@ export async function POST(req: Request) {
             req.signal,
             !guest || reserveGuest(req) === 0,
             stage ?? (() => {}),
+            preview,
           )
         : service.handle(client.data, input, now, stage);
     if (req.headers.get("accept") === "application/x-ndjson")

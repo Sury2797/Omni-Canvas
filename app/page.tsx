@@ -1476,6 +1476,7 @@ function Workspace() {
           data: {
             ...s.data,
             composition,
+            board: { ...(s.data.board as BoardData), resultSettings: {} },
             custom: true,
             resultLayout:
               s.data.resultLayout === "Table"

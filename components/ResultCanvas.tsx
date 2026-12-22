@@ -20,6 +20,7 @@ import {
   type Settings,
   type Design,
 } from "../lib/composition";
+import { summarize } from "../lib/lens";
 import css from "./ResultCanvas.module.css";
 
 type Row = BoardData["rows"][number];
@@ -31,7 +32,8 @@ type Props = {
   layout: Layout;
   update: (data: Partial<BoardData>) => void;
   switchView: (layout: Layout) => void;
-  play: (url: string) => void;
+  play?: (url: string) => void;
+  streaming?: boolean;
 };
 type Session = Props & {
   blocks: Design;
@@ -116,7 +118,7 @@ function Entry({ row, layout }: { row: Row; layout: Layout }) {
           title
         )}
       </strong>
-      {url && video && (
+      {url && video && play && (
         <button className={css.play} onClick={() => play(url)}>
           <Play size={13} />
           Open in room
@@ -385,25 +387,92 @@ const DataControl = defineComponent({
     );
   },
 });
+const DataLens = defineComponent({
+  name: "DataLens",
+  description: "Generated grouping with selectable measures",
+  props: z.object({ index: z.number().int().nonnegative() }),
+  component: function LensView({ props: { index } }) {
+    const { board, blocks, settings, set } = useResults();
+    const spec = blocks[index]?.spec;
+    if (!spec) return null;
+    const groups = summarize(
+      applyControls(visibleRows(board), blocks, { ...settings, [index]: "" }),
+      spec,
+    );
+    const peaks = spec.measures.map((_, i) =>
+      Math.max(0, ...groups.map((g) => Math.abs(g.values[i] ?? 0))),
+    );
+    return (
+      <section className={css.lens} aria-label={spec.title}>
+        <strong>{spec.title}</strong>
+        <small>
+          Choose a {spec.group} to filter. Select it again to clear.
+        </small>
+        <div>
+          {groups.map(({ name, values }) => (
+            <button
+              key={name}
+              type="button"
+              aria-pressed={settings[index] === name}
+              onClick={() => set(index, settings[index] === name ? "" : name)}
+            >
+              <b>{name}</b>
+              {spec.measures.map(({ op, field, by, display }, i) => {
+                const v = values[i];
+                const label =
+                  op === "ratio"
+                    ? field + " / " + by
+                    : op === "share"
+                      ? "Share"
+                      : op === "count"
+                        ? "Records"
+                        : op + " " + field;
+                return (
+                  <span key={i}>
+                    <span>{label}</span>{" "}
+                    <strong>
+                      {v === undefined || !Number.isFinite(v)
+                        ? "—"
+                        : v.toLocaleString(undefined, {
+                            maximumFractionDigits: 2,
+                          }) + (op === "ratio" || op === "share" ? "%" : "")}
+                    </strong>
+                    {display === "bar" && v !== undefined && peaks[i] > 0 && (
+                      <i
+                        style={{ width: (100 * Math.abs(v)) / peaks[i] + "%" }}
+                      />
+                    )}
+                  </span>
+                );
+              })}
+            </button>
+          ))}
+        </div>
+        {!groups.length && <small>No groups match the current filters.</small>}
+      </section>
+    );
+  },
+});
 const ResultView = defineComponent({
   name: "ResultView",
   description: "Interactive result canvas",
   props: z.object({
     children: z.array(
-      z.union([ResultList.ref, ResultBars.ref, DataControl.ref]),
+      z.union([ResultList.ref, ResultBars.ref, DataControl.ref, DataLens.ref]),
     ),
   }),
   component: ({ props, renderNode }) => <>{renderNode(props.children)}</>,
 });
 const library = createLibrary({
   root: "ResultView",
-  components: [ResultView, ResultList, ResultBars, DataControl],
+  components: [ResultView, ResultList, ResultBars, DataControl, DataLens],
 });
 export default function ResultCanvas(props: Props) {
   const { board, layout, update, switchView } = props;
   const fields = profile(board),
     selected = new Set(board.selected);
-  const [settings, setSettings] = useState<Settings>({});
+  const settings: Settings = props.custom ? (board.resultSettings ?? {}) : {};
+  const setSettings = (resultSettings: Settings) => update({ resultSettings });
   const designed = compose(board, layout, props.proposal);
   const blocks: Design = props.custom
     ? designed
@@ -411,7 +480,6 @@ export default function ResultCanvas(props: Props) {
   const rows = applyControls(visibleRows(board), blocks, settings);
   const code = program(blocks);
   function save(next: Design) {
-    setSettings({});
     props.save(compose(board, layout, next));
   }
   return (
@@ -423,95 +491,104 @@ export default function ResultCanvas(props: Props) {
         rows,
         blocks,
         settings,
-        set: (i, val) => setSettings((prev) => ({ ...prev, [i]: val })),
+        set: (i, val) => setSettings({ ...settings, [i]: val }),
       }}
     >
       <div className={css.canvas}>
-        <nav aria-label="Result layout">
-          <button aria-pressed={props.custom} onClick={() => save(designed)}>
-            Canvas
-          </button>
-          {layouts.map((name) => (
-            <button
-              key={name}
-              aria-pressed={!props.custom && name === layout}
-              onClick={() => switchView(name)}
-            >
-              {name}
-            </button>
-          ))}
-        </nav>
-        <details className={css.editor}>
-          <summary>Customize canvas</summary>
-          {designed.map((block, i) => (
-            <div key={i}>
-              <span>{block.kind}</span>
-              {block.field && (
-                <select
-                  aria-label={"Field for " + block.kind}
-                  value={block.field}
-                  onChange={(e) =>
-                    save(
-                      designed.map((b, j) =>
-                        i === j ? { ...b, field: e.target.value } : b,
-                      ),
-                    )
-                  }
+        {!props.streaming && (
+          <>
+            <nav aria-label="Result layout">
+              <button
+                aria-pressed={props.custom}
+                onClick={() => save(designed)}
+              >
+                Canvas
+              </button>
+              {layouts.map((name) => (
+                <button
+                  key={name}
+                  aria-pressed={!props.custom && name === layout}
+                  onClick={() => switchView(name)}
                 >
-                  {(["Range", "Average", "Total"].includes(block.kind)
-                    ? fields.metrics
-                    : board.columns
-                  ).map((k) => (
+                  {name}
+                </button>
+              ))}
+            </nav>
+            <details className={css.editor}>
+              <summary>Customize canvas</summary>
+              {designed.map((block, i) => (
+                <div key={i}>
+                  <span>{block.kind}</span>
+                  {block.spec?.title}
+                  {block.field && !block.spec && (
+                    <select
+                      aria-label={"Field for " + block.kind}
+                      value={block.field}
+                      onChange={(e) =>
+                        save(
+                          designed.map((b, j) =>
+                            i === j ? { ...b, field: e.target.value } : b,
+                          ),
+                        )
+                      }
+                    >
+                      {(["Range", "Average", "Total"].includes(block.kind)
+                        ? fields.metrics
+                        : board.columns
+                      ).map((k) => (
+                        <option key={k}>{k}</option>
+                      ))}
+                    </select>
+                  )}
+                  <button
+                    aria-label={"Move " + block.kind + " up"}
+                    disabled={!i}
+                    onClick={() => {
+                      const next = designed.slice();
+                      next.splice(i, 1);
+                      next.splice(i - 1, 0, block);
+                      save(next);
+                    }}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    aria-label={"Remove " + block.kind}
+                    disabled={designed.length === 1}
+                    onClick={() => save(designed.filter((_, j) => i !== j))}
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+              <select
+                aria-label="Add component"
+                value=""
+                disabled={designed.length >= 12}
+                onChange={(e) =>
+                  save([
+                    { kind: e.target.value as Design[number]["kind"] },
+                    ...designed,
+                  ])
+                }
+              >
+                <option value="" disabled>
+                  Add component…
+                </option>
+                {parts
+                  .filter((k) => k !== "Lens")
+                  .filter(
+                    (k) =>
+                      fields.metrics.length ||
+                      !["Range", "Total", "Average"].includes(k),
+                  )
+                  .map((k) => (
                     <option key={k}>{k}</option>
                   ))}
-                </select>
-              )}
-              <button
-                aria-label={"Move " + block.kind + " up"}
-                disabled={!i}
-                onClick={() => {
-                  const next = designed.slice();
-                  next.splice(i, 1);
-                  next.splice(i - 1, 0, block);
-                  save(next);
-                }}
-              >
-                ↑
-              </button>
-              <button
-                aria-label={"Remove " + block.kind}
-                disabled={designed.length === 1}
-                onClick={() => save(designed.filter((_, j) => i !== j))}
-              >
-                ×
-              </button>
-            </div>
-          ))}
-          <select
-            aria-label="Add component"
-            value=""
-            disabled={designed.length >= 10}
-            onChange={(e) =>
-              save([
-                { kind: e.target.value as Design[number]["kind"] },
-                ...designed,
-              ])
-            }
-          >
-            <option value="" disabled>
-              Add component…
-            </option>
-            {parts
-              .filter(
-                (k) =>
-                  fields.metrics.length ||
-                  !["Range", "Total", "Average"].includes(k),
-              )
-              .map((k) => (
-                <option key={k}>{k}</option>
-              ))}
-          </select>
-        </details>
+              </select>
+            </details>
+          </>
+        )}
         <div className={css.tools}>
           <input
             type="search"
@@ -540,8 +617,7 @@ export default function ResultCanvas(props: Props) {
         {rows.length === 0 && (
           <button
             onClick={() => {
-              setSettings({});
-              update({ filters: {}, search: "" });
+              update({ filters: {}, search: "", resultSettings: {} });
             }}
           >
             Clear filters
@@ -552,7 +628,7 @@ export default function ResultCanvas(props: Props) {
             key={JSON.stringify(blocks)}
             response={code}
             library={library}
-            isStreaming={false}
+            isStreaming={!!props.streaming}
             publishObservability={false}
           />
         ) : (
