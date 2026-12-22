@@ -74,7 +74,7 @@ test("catalog binds inspected fields, prefers free reads and ignores provider te
           videos: [
             {
               id: "123",
-              channel: "Reef",
+              channel: { name: "Reef", id: "hidden" },
               title: "Ocean life",
               url: "https://example.org",
             },
@@ -100,6 +100,7 @@ test("catalog binds inspected fields, prefers free reads and ignores provider te
       0.02,
     );
     assert.equal(res?.receipt?.rows[0]?.title, "Ocean life");
+    assert.equal(res?.receipt?.rows[0]?.channel, "Reef");
     assert.deepEqual(Object.keys(res!.receipt!.rows[0]), [
       "title",
       "channel",

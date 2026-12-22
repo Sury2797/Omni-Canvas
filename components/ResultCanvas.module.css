@@ -75,6 +75,22 @@
   gap: 7px;
   overflow-wrap: anywhere;
 }
+.preview:not([hidden]) {
+  display: block;
+  margin: -12px -15px 0;
+  overflow: hidden;
+  border-radius: 13px 13px 0 0;
+  background: var(--soft);
+}
+.preview img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+.Gallery .entry p {
+  -webkit-line-clamp: 2;
+}
 .Gallery .entry,
 .Compare .entry {
   border: 1px solid var(--line);
@@ -205,8 +221,10 @@
     }
   }
 }
-@container (max-width:390px) {
+@container (max-width:480px) {
   .canvas nav {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 2px;
   }
   .canvas nav button {

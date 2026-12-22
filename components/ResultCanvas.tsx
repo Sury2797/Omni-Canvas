@@ -31,10 +31,20 @@ const Context = createContext<Session | null>(null);
 function useResults() {
   return useContext(Context)!;
 }
+function displayDate(raw: string) {
+  if (!/^\d{4}-\d\d-\d\dT/.test(raw) || Number.isNaN(Date.parse(raw)))
+    return raw;
+  return new Date(raw).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
 function Entry({ row }: { row: Row }) {
   const { board, fields: f, selected, update, play, layout } = useResults();
   const v = row.values;
   const url = f.link && safeURL(v[f.link]);
+  const video = url && youtubeId(url);
   const marked = selected.has(row.id);
   const toggle = () =>
     update({
@@ -48,9 +58,30 @@ function Entry({ row }: { row: Row }) {
   );
   return (
     <section className={css.entry}>
+      {layout === "Gallery" && url && video && (
+        <a
+          href={url}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={"Watch " + title}
+          className={css.preview}
+        >
+          {/* Public video IDs only. No arbitrary thumbnail URLs from tools. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            loading="lazy"
+            alt=""
+            referrerPolicy="no-referrer"
+            src={"https://i.ytimg.com/vi/" + video + "/mqdefault.jpg"}
+            onError={(e) => {
+              e.currentTarget.parentElement!.hidden = true;
+            }}
+          />
+        </a>
+      )}
       <header>
         <small>
-          {[f.source && v[f.source], f.date && v[f.date]]
+          {[f.source && v[f.source], f.date && displayDate(v[f.date] || "")]
             .filter(Boolean)
             .join(" · ")}
         </small>
@@ -71,13 +102,20 @@ function Entry({ row }: { row: Row }) {
           title
         )}
       </strong>
-      {url && youtubeId(url) && (
+      {url && video && (
         <button className={css.play} onClick={() => play(url)}>
           <Play size={13} />
-          Play in room
+          Open in room
         </button>
       )}
-      {f.summary && v[f.summary] && <p>{v[f.summary]}</p>}
+      {f.summary && v[f.summary] && (
+        <p>
+          {v[f.summary]
+            .replace(/\[([^\]]+)\]\(https?:\/\/[^)]*\)/g, "$1")
+            .replace(/https?:\/\/\S+/g, "")
+            .trim()}
+        </p>
+      )}
       {layout === "Compare" ? (
         <dl>
           {board.columns
@@ -99,7 +137,10 @@ function Entry({ row }: { row: Row }) {
               {f.metrics
                 .filter((k) => v[k])
                 .slice(0, 3)
-                .map((k) => k + " " + v[k])
+                .map(
+                  (k) =>
+                    k + " " + (numberValue(v[k])?.toLocaleString() ?? v[k]),
+                )
                 .join(" · ")}
             </small>
           )}

@@ -403,9 +403,15 @@ function toRows(
           .slice(0, 30)
           .map(([key, item]) => [
             key,
-            typeof item === "string"
-              ? text(item)
-              : JSON.stringify(item).slice(0, 2048),
+            item == null
+              ? ""
+              : typeof item === "string"
+                ? text(item)
+                : /^(channel|author|brand|company|publisher|source)$/i.test(
+                      key,
+                    ) && typeof data(item).name === "string"
+                  ? text(data(item).name)
+                  : JSON.stringify(item).slice(0, 2048),
           ]),
       );
     })
