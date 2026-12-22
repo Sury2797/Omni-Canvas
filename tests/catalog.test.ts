@@ -71,7 +71,14 @@ test("catalog binds inspected fields, prefers free reads and ignores provider te
         status: "COMPLETED",
         providerResponse: { httpStatus: 200 },
         output: {
-          videos: [{ title: "Ocean life", url: "https://example.org" }],
+          videos: [
+            {
+              id: "123",
+              channel: "Reef",
+              title: "Ocean life",
+              url: "https://example.org",
+            },
+          ],
         },
       });
     },
@@ -93,6 +100,12 @@ test("catalog binds inspected fields, prefers free reads and ignores provider te
       0.02,
     );
     assert.equal(res?.receipt?.rows[0]?.title, "Ocean life");
+    assert.deepEqual(Object.keys(res!.receipt!.rows[0]), [
+      "title",
+      "channel",
+      "url",
+      "id",
+    ]);
     assert.deepEqual(calls, ["discover", "inspect", "inspect", "run"]);
   } finally {
     db.close();

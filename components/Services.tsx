@@ -376,6 +376,11 @@ const ExploreRecords = defineComponent({
           .size;
         return count > 1 && count < allRows.length;
       }) ||
+      fields.find((field) =>
+        /^(channel|author|source|publisher|site_name|brand|category)$/i.test(
+          field,
+        ),
+      ) ||
       fields[0];
     if (!key) return null;
     const counts = new Map<string, number>();
@@ -394,6 +399,11 @@ const ExploreRecords = defineComponent({
             ))}
           </select>
         </label>
+        {counts.size > groups.length && (
+          <small>
+            Top {groups.length} of {counts.size} groups
+          </small>
+        )}
         {groups.map(([value, count]) => (
           <button
             key={value}

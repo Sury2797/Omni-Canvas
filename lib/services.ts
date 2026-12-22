@@ -347,6 +347,13 @@ function charge(body: Data) {
   if (cost.unit === "MICRO_DOLLAR") return cost.value / 1e6;
   if (!cost.unit || cost.unit === "DOLLAR") return cost.value;
 }
+function fieldOrder(key: string) {
+  if (/^(title|name|product|headline)$/i.test(key)) return 0;
+  if (/^(channel|author|source|publisher|site_name|brand|category)$/i.test(key))
+    return 1;
+  if (/^(url|link|price|date|rating|views)$/i.test(key)) return 2;
+  return 3;
+}
 function toRows(
   value: unknown,
   job: boolean,
@@ -389,6 +396,7 @@ function toRows(
                 key,
               ),
           )
+          .sort(([a], [b]) => fieldOrder(a) - fieldOrder(b))
           .slice(0, 30)
           .map(([key, item]) => [
             key,
