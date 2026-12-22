@@ -296,7 +296,7 @@ export const directives = {
       query: z.string().trim().min(1).max(2000),
     }),
     description:
-      "Use as the ONLY statement inside the Sheet. room handles video comparison, captions and audio. scene is for physics, studio for image editing, files for local conversions, mail for drafts, pages for public page reads, research for public sources. Pass the actual request, never placeholders. Does not authorize execution.",
+      "Use as the ONLY statement inside the Sheet. room handles video comparison, captions and audio. scene is for physics, studio for image editing, files for local conversions, mail for drafts, pages for public page reads, research for public sources, monid for explicit Monid provider discovery with a short search query. Pass the actual request, never placeholders. Does not authorize execution.",
   },
 };
 export type Block = { id: string } & (

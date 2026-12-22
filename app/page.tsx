@@ -1271,7 +1271,7 @@ function Workspace() {
         const { kind, query } = outcome;
         if (
           process.env.NEXT_PUBLIC_OMNI_HOSTED === "yes" &&
-          ["monid", "room"].includes(kind)
+          kind === "room"
         )
           throw Error(
             "This connection needs the local workspace. No service was contacted.",
@@ -2180,7 +2180,7 @@ function Workspace() {
     }
     if (
       process.env.NEXT_PUBLIC_OMNI_HOSTED === "yes" &&
-      ["monid", "room"].includes(action)
+      action === "room"
     ) {
       answer(
         "This connection needs the local workspace. No service was contacted.",

@@ -187,7 +187,13 @@ The model picker shows the active route. A fresh workspace defaults to Auto clou
 
 OpenUI Lang and Renderer share a typed component registry. Only validated fragments enter the preview. Stop cancels the draft. Interrupted edits preserve the saved tool. The cloud router can request one repair of invalid output. Changing models does not resubmit the request. Existing documents retain support for legacy schemas.
 
-Monid execution is disabled by default. Keep server secrets out of the browser. See .env.example for the zero budget and endpoint allowlist. Do not enable spending without authorization. Live Monid is unverified. Run `npm run monitor` in a separate process for scheduled checks while the computer is awake. Stop schedules in the app and use Ctrl+C to stop the process.
+### Monid on the canvas
+
+Type **Open Monid**, or choose **Monid** in a job or research panel. Enter a public search description and select **Discover tools**. Choose a tool to inspect its live price and editable inputs. Review a permitted lookup, approve the exact request once, then open the verified rows as a table. Discovery and inspection alone never run the tool.
+
+Hosted requests require an authorized owner or verified guest. Set `MONID_API_KEY` privately on Render. Hosted execution is restricted to zero-dollar fixed-price reads listed in `MONID_READ_ENDPOINTS`, even if the local per-call cap is higher. A key alone enables discovery and inspection. Check [hosting](HOSTING.md) for receipt lifetime and deployment checks.
+
+Monid execution is disabled by default. Keep server secrets out of the browser. See .env.example for the zero budget and endpoint allowlist. Do not enable spending without authorization. Use `node tests/monid-browser.mjs` with `BASE_URL` set to a hosted preview for fixtures or the public Render URL for live discovery and inspection. Run `npm run monitor` in a separate process for scheduled checks while the computer is awake. Stop schedules in the app and use Ctrl+C to stop the process.
 
 ## Verify
 

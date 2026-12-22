@@ -21,7 +21,18 @@ async function verifyDemo(email: string, password: string, owner: string) {
       signal: AbortSignal.timeout(8000),
     },
   );
-  if (!response.ok) return false;
+  if (!response.ok) {
+    const code = (await response.json().catch(() => null))?.error_code;
+    // Only log known operator actions. Never log the auth response or identity.
+    const reason =
+      code === "email_not_confirmed"
+        ? "confirm demo email"
+        : code === "invalid_credentials"
+          ? "check demo login"
+          : "check auth service";
+    console.warn("Guest verification failed", response.status, reason);
+    return false;
+  }
   const { user, access_token, expires_in } = await response.json();
   return (
     !!access_token &&
@@ -47,7 +58,10 @@ export async function guestRequest(req: Request) {
   const password = process.env.OMNI_GUEST_PASSWORD;
   const owner = process.env.OMNI_OWNER_ID;
   if (!email && !password) return !process.env.RENDER;
-  if (!email || !password || !owner) return false;
+  if (!email || !password || !owner) {
+    console.warn("Guest verification missing server settings");
+    return false;
+  }
   const now = Date.now();
   if (
     verification &&
@@ -62,7 +76,10 @@ export async function guestRequest(req: Request) {
     email,
     owner,
     until: now + 30000,
-    result: verifyDemo(email, password, owner).catch(() => false),
+    result: verifyDemo(email, password, owner).catch(() => {
+      console.warn("Guest verification could not reach Supabase");
+      return false;
+    }),
   };
   verification = check;
   if (await check.result) check.until = now + 240000;

@@ -3,7 +3,7 @@ export function proxy(req: NextRequest) {
   if (
     (process.env.RENDER || process.env.NEXT_PUBLIC_OMNI_HOSTED === "yes") &&
     req.nextUrl.pathname.startsWith("/api/") &&
-    !["/api/generate", "/api/search", "/api/browse"].includes(
+    !["/api/generate", "/api/search", "/api/browse", "/api/monid"].includes(
       req.nextUrl.pathname,
     )
   )

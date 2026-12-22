@@ -16,7 +16,7 @@ import { Renderer } from "./Air";
 import { z } from "zod";
 import { readServiceStream } from "../lib/service-stream";
 import { authHeaders } from "../lib/guest";
-const hosted=process.env.NEXT_PUBLIC_OMNI_HOSTED==="yes";
+const hosted = process.env.NEXT_PUBLIC_OMNI_HOSTED === "yes";
 import CallChip from "./bits/CallChip";
 import LatticeLoader from "./bits/LatticeLoader";
 import StatusMark from "./bits/StatusMark";
@@ -84,17 +84,28 @@ async function api(
   signal?: AbortSignal,
   progress?: (s: string) => void,
 ): Promise<Reply> {
-  const key = "omni.service.owner";
-  const owner = localStorage.getItem(key) || crypto.randomUUID();
-  localStorage.setItem(key, owner);
-  const res = await fetch(hosted?"/api/search":"/api/services", {
+  const publicSearch =
+    hosted && (body.action === "jobs" || body.action === "research");
+  const route = publicSearch
+    ? "/api/search"
+    : hosted
+      ? "/api/monid"
+      : "/api/services";
+  const headers: Record<string, string> = hosted ? await authHeaders() : {};
+  if (!publicSearch) {
+    const key = "omni.service.owner";
+    const owner = localStorage.getItem(key) || crypto.randomUUID();
+    localStorage.setItem(key, owner);
+    headers["X-Omni-Services"] = owner;
+  }
+  const res = await fetch(route, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      ...(hosted ? await authHeaders() : { "X-Omni-Services": owner }),
+      ...headers,
       Accept: progress ? "application/x-ndjson" : "application/json",
     },
-    body: JSON.stringify(hosted ? body : { ...body, id }),
+    body: JSON.stringify(publicSearch ? body : { ...body, id }),
     signal,
   });
   if (
@@ -161,7 +172,10 @@ const Argument = defineComponent({
     const update = (v: string) => set({ ...values, [name]: v });
     return (
       <label key={name}>
-        <FieldCaption label={name + (required ? " *" : "")} kind={choices.length ? "choice" : type} />
+        <FieldCaption
+          label={name + (required ? " *" : "")}
+          kind={choices.length ? "choice" : type}
+        />
         {choices.length ? (
           <select value={value} onChange={(e) => update(e.target.value)}>
             <option value="">Choose</option>
@@ -360,8 +374,23 @@ function RunOutput(binding: React.ContextType<typeof RunContext>) {
 
 export default function Services({ id, query, mode, onResult }: Props) {
   const [jobs, setJobs] = useState<JobSearch>(() => jobDefaults(query));
-  const [term, setTerm] = useState(mode === "jobs" ? jobs.query :
-    mode==="research"?query.replace(/^(?:please\s+)?(?:research|find(?: sources)?|search|look up)\s+(?:for\s+|on\s+)?/i,"").trim():query);
+  const [term, setTerm] = useState(
+    mode === "jobs"
+      ? jobs.query
+      : mode === "research"
+        ? query
+            .replace(
+              /^(?:please\s+)?(?:research|find(?: sources)?|search|look up)\s+(?:for\s+|on\s+)?/i,
+              "",
+            )
+            .trim()
+        : query
+            .replace(
+              /^(?:(?:open|launch|start)\s+)?monid(?:\s+tools)?(?:\s+for)?[:\s]*/i,
+              "",
+            )
+            .trim(),
+  );
   const [monid, setMonid] = useState(mode === "monid");
   const [tools, setTools] = useState<Tool[]>();
   const [quote, setQuote] = useState<Quote>();
@@ -384,7 +413,7 @@ export default function Services({ id, query, mode, onResult }: Props) {
 
   const refresh = useCallback(
     async (signal?: AbortSignal) => {
-      if(hosted)return;
+      if (hosted && !monid) return;
       try {
         const status = await api(id, { action: "list" }, signal);
         if (signal?.aborted) return;
@@ -397,12 +426,14 @@ export default function Services({ id, query, mode, onResult }: Props) {
         if (!signal?.aborted) setError((e as Error).message);
       }
     },
-    [id],
+    [id, monid],
   );
   useEffect(() => {
     const ctrl = new AbortController();
     const initial = setTimeout(() => void refresh(ctrl.signal), 0);
-    const interval = setInterval(() => void refresh(ctrl.signal), 60000);
+    const interval = hosted
+      ? undefined
+      : setInterval(() => void refresh(ctrl.signal), 60000);
     return () => {
       clearTimeout(initial);
       clearInterval(interval);
@@ -489,7 +520,7 @@ export default function Services({ id, query, mode, onResult }: Props) {
     if (override) setJobs(nextJobs);
     setPoll(false);
     void run(
-      monid ? "Discovering endpoints" : "Checking both sources",
+      monid ? "Finding Monid tools" : "Checking both sources",
       monid
         ? { action: "discover", query: term }
         : useJobs
@@ -583,10 +614,9 @@ export default function Services({ id, query, mode, onResult }: Props) {
       </section>
     );
   }
-  if(hosted && mode==="monid")return <p>Open the local workspace to use a connected provider.</p>;
   return (
     <div className={styles.root}>
-      {!hosted && mode !== "monid" && (
+      {mode !== "monid" && (
         <div className={styles.switcher}>
           <button
             type="button"
@@ -616,7 +646,13 @@ export default function Services({ id, query, mode, onResult }: Props) {
           <input
             value={term}
             maxLength={140}
-            placeholder={useJobs ? "Android" : "Search terms"}
+            placeholder={
+              monid
+                ? "Find tools for public job listings"
+                : useJobs
+                  ? "Android"
+                  : "Search terms"
+            }
             onKeyDown={(e) => {
               if (
                 e.key === "Enter" &&
@@ -627,7 +663,16 @@ export default function Services({ id, query, mode, onResult }: Props) {
                 search();
               }
             }}
-            onChange={(e) => setTerm(e.target.value)}
+            onChange={(e) => {
+              setTerm(e.target.value);
+              if (monid) {
+                setTools(undefined);
+                setQuote(undefined);
+                setPreview(undefined);
+                setReceipt(undefined);
+                setPoll(false);
+              }
+            }}
           />
         </label>
         {!monid && useJobs && (
@@ -665,13 +710,19 @@ export default function Services({ id, query, mode, onResult }: Props) {
         )}
         <small className={styles.hint}>
           {monid
-            ? "Discovery sends these words to Monid. Per-call server cap " +
+            ? "Monid receives your search. Only approved reads can run. Limit per call " +
               currency(cap) +
               "."
             : useJobs
               ? "Jobicy and Remotive feeds (can lag 24 h). Verify eligibility at source."
               : "Wikipedia and Crossref article excerpts and publication records."}
         </small>
+        {hosted && monid && (
+          <small className={styles.hint}>
+            Use public data only. Receipts expire after one hour or a server
+            restart.
+          </small>
+        )}
         {monid && configured === false && (
           <div
             className={`${styles.statusBanner ?? ""} status-chip`}
