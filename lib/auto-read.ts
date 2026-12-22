@@ -157,6 +157,18 @@ export async function chooseSource(
   return { source, query };
 }
 
+function emptySearch(
+  name: string,
+  { actualUSD, quotedUSD }: { actualUSD?: number; quotedUSD: number },
+) {
+  const cost =
+    actualUSD === undefined
+      ? "quoted $" + quotedUSD + ", charge unconfirmed"
+      : "charged $" + actualUSD;
+  return (
+    name + " returned no matches (" + cost + "). Switched to free web search."
+  );
+}
 export async function autoRead(
   service: ReturnType<typeof createServices>,
   owner: string,
@@ -191,7 +203,9 @@ export async function autoRead(
       : selected;
   if (plan.source === "skip")
     throw new ServiceError("No public lookup matched. Try a specific topic.");
+  let lookupNote: string | undefined;
   const present = async (result: Awaited<ReturnType<typeof send>>) => {
+    if (result.receipt && lookupNote) result.receipt.lookupNote = lookupNote;
     if (result.receipt?.state === "done" && result.receipt.rows.length) {
       result.receipt.layout = chooseLayout(
         text,
@@ -260,7 +274,8 @@ export async function autoRead(
           approveUSD: receipt.quotedUSD,
         });
         if (result.receipt?.state === "done" && !result.receipt.rows.length) {
-          stage("No Remote OK matches. Looking for other listings");
+          lookupNote = emptySearch("Remote OK", result.receipt);
+          stage(lookupNote);
         } else if (
           result.receipt?.message !==
           "Shared credit unavailable. No provider call was made."
@@ -289,6 +304,9 @@ export async function autoRead(
         "Shared credit unavailable. No provider call was made."
     )
       return present(result);
+    if (result?.receipt?.state === "done" && result.receipt.quotedUSD > 0) {
+      lookupNote = emptySearch(result.receipt.provider, result.receipt);
+    }
     stage("Trying free web results");
   }
   const domain =

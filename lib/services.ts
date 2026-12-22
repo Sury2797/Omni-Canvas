@@ -197,6 +197,7 @@ const request = z.discriminatedUnion("action", [
 export type Tool = z.infer<typeof candidate> & { discoveredRead?: boolean };
 export type Quote = z.infer<typeof inspect> & { id: string; block: string };
 export type Receipt = Result & {
+  lookupNote?: string;
   layout?: import("./result-layout").Layout;
   design?: import("./composition").Design;
   op: string;

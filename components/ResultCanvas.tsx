@@ -404,9 +404,12 @@ const DataLens = defineComponent({
     );
     return (
       <section className={css.lens} aria-label={spec.title}>
-        <strong>{spec.title}</strong>
+        <strong>
+          {spec.group === "site_name" ? "By website" : spec.title}
+        </strong>
         <small>
-          Choose a {spec.group} to filter. Select it again to clear.
+          Choose a {spec.group === "site_name" ? "website" : spec.group} to
+          filter. Select it again to clear.
         </small>
         <div>
           {groups.map(({ name, values }) => (
@@ -495,6 +498,7 @@ export default function ResultCanvas(props: Props) {
       }}
     >
       <div className={css.canvas}>
+        {board.lookupNote && <small>{board.lookupNote}</small>}
         {!props.streaming && (
           <>
             <nav aria-label="Result layout">

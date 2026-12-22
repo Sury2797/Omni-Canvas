@@ -694,7 +694,13 @@ export default function Services({ id, query, mode, onResult }: Props) {
         "Monid · " + receipt.provider + " · " + receipt.runId,
         receipt.layout ?? "Gallery",
         receipt.design,
-        live ? { ...live.board, search: liveSearch } : undefined,
+        live
+          ? {
+              ...live.board,
+              search: liveSearch,
+              lookupNote: receipt.lookupNote,
+            }
+          : undefined,
       );
     }
     setLive(undefined);
@@ -1345,6 +1351,12 @@ export default function Services({ id, query, mode, onResult }: Props) {
                 </>
               ) : (
                 <small>
+                  {receipt.lookupNote && (
+                    <span>
+                      {receipt.lookupNote}
+                      <br />
+                    </span>
+                  )}
                   Quote {currency(receipt.quotedUSD)} · Charge{" "}
                   {receipt.actualUSD === undefined
                     ? "unknown"

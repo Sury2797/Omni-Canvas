@@ -106,6 +106,13 @@ test("paid job routing reserves before sending, and fails closed on ledger refus
         provider,
         endpoint,
         input,
+        billing: {
+          actualCost: {
+            currency: "USD",
+            value: paid ? 150 : 0,
+            unit: "MICRO_DOLLAR",
+          },
+        },
         runId: "test",
         status: "COMPLETED",
         providerResponse: { httpStatus: 200 },
@@ -125,7 +132,9 @@ test("paid job routing reserves before sending, and fails closed on ledger refus
     );
   assert.equal((await run()).receipt?.provider, "litescrape");
   // A completed, empty paid search can only fall back to a free search.
-  assert.equal((await run()).receipt?.provider, "tinyfish");
+  const fallback = (await run()).receipt;
+  assert.equal(fallback?.provider, "tinyfish");
+  assert.match(fallback?.lookupNote ?? "", /charged \$0\.00015/);
   assert.equal(charges, 2);
   allowed = false;
   assert.equal((await run()).receipt?.provider, "tinyfish");
