@@ -22,7 +22,7 @@ p.on("console", (m) => {
 });
 try {
   await p.goto(base, { timeout: 100000 });
-  const guest = btn("Continue as guest");
+  const guest = btn("Open free workspace");
   await guest.or(cmd).first().waitFor({ timeout: 60000 });
   if (await guest.isVisible()) {
     await shot("access-blue");
@@ -35,7 +35,7 @@ try {
         .evaluate((el) => el.getAnimations({ subtree: true }).length),
       0,
     );
-    await btn("Continue as guest").click();
+    await btn("Open free workspace").click();
   }
   await p.setViewportSize({ width: 1280, height: 870 });
   await cmd.waitFor();

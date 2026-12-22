@@ -30,7 +30,7 @@ try {
     await p.locator("#gate-pass").fill("fixture");
     await button("Sign in").click();
     await p.getByText(/Too many attempts/).waitFor();
-    await button("Continue as guest").click();
+    await button("Open free workspace").click();
   }
   for (const text of ["2 + 0", "Let me change them"]) {
     await editor.fill(text);

@@ -120,7 +120,7 @@ export function ProviderSettings({
           </label>
           <label className={ui.consent}>
             <input required type="checkbox" />I verified a free or credit-only
-            account with paid billing disabled. Provider and guest limits apply.
+            account with paid billing disabled. Provider and free plan limits apply.
           </label>
           {error && <small role="alert">{error}</small>}
           <button type="submit">Use my {provider} key</button>

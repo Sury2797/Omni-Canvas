@@ -10,7 +10,7 @@ try {
   const errors = [];
   page.on("pageerror", e=>errors.push(e.message));
   const cmd = page.getByLabel("Command",{exact:true});
-  const enter = () => page.getByText("Continue as guest",{exact:true}).click();
+  const enter = () => page.getByText("Open free workspace",{exact:true}).click();
   let calls = 0;
   let available = false;
   await page.route("**/api/generate", r=>{

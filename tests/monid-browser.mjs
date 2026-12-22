@@ -47,7 +47,7 @@ try {
     });
   }
   await p.goto(base, { timeout: 90000 });
-  await p.getByRole("button", { name: "Continue as guest" }).click();
+  await p.getByRole("button", { name: "Open free workspace" }).click();
   const cmd = p.getByLabel("Command", { exact: true });
   await cmd.fill("Open Monid");
   await cmd.press("Enter");

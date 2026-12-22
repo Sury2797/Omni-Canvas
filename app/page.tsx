@@ -1090,7 +1090,7 @@ function Workspace() {
       const delay = Number(res.headers.get("Retry-After"));
       if (guest.active && res.status === 429 && delay > 0 && delay <= 10) {
         ctrl.signal.throwIfAborted();
-        setRun("Guest cooldown · retry in " + delay + "s");
+        setRun("Free plan cooldown · retry in " + delay + "s");
         await new Promise<void>((resolve, reject) => {
           const cancel = () => {
             clearTimeout(timer);
@@ -1109,7 +1109,7 @@ function Workspace() {
       if (guest.active && res.status === 429) {
         const seconds = Number(res.headers.get("Retry-After")) || 60;
         throw Error(
-          "Guest limit reached. Try again in " +
+          "Free plan limit reached. Try again in " +
             (seconds < 60
               ? seconds + " seconds"
               : Math.ceil(seconds / 60) + " minutes") +
@@ -1118,7 +1118,7 @@ function Workspace() {
       }
       if (guest.active && res.status === 413)
         throw Error(
-          "Guest limit is 1,200 prompt characters and 8,000 layout characters.",
+          "Free plan limit is 1,200 prompt characters and 8,000 layout characters.",
         );
       let serving = p.model,
         completedLines = "";
@@ -4084,10 +4084,17 @@ function Workspace() {
                         <button
                           className="settings-action"
                           disabled={save === "Saving…"}
-                          onClick={() => location.reload()}
+                          onClick={async () => {
+                            if (guest.signedIn) {
+                              const { db } = await import("../lib/host");
+                              const { error } = await db().auth.signOut({ scope: "local" });
+                              if (error) return notify("Unable to sign out. Please retry.");
+                            }
+                            location.reload();
+                          }}
                         >
                           <AirIcon name="log-out" />
-                          Leave guest workspace
+                          {guest.signedIn ? "Sign out" : "Leave free workspace"}
                         </button>
                       )}
                       {hosted && (

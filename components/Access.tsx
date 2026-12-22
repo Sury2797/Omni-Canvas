@@ -67,10 +67,14 @@ async function connect(asGuest: boolean) {
   });
   if (response.status === 403 || response.status === 401) return false;
   if (!response.ok) throw Error("Session unavailable");
-  if (asGuest) {
-    const { models } = await response.json();
+  const { models, freeAccount } = await response.json();
+  if (asGuest || freeAccount) {
     if (!Array.isArray(models)) throw Error("Model discovery failed");
     guest.auto = models.includes("Auto cloud");
+    if (!asGuest) {
+      guest.signedIn = true;
+      guest.active = true;
+    }
   }
   return true;
 }
@@ -109,7 +113,9 @@ export default function Access({ children }: { children: ReactNode }) {
     const timer = window.setTimeout(() => {
       live = false;
       setPending(null);
-      setError("Session check timed out. Sign in again or continue as guest.");
+      setError(
+        "Session check timed out. Sign in again or open a free workspace.",
+      );
     }, 8000);
     authorized()
       .then((ok) => {
@@ -195,7 +201,7 @@ export default function Access({ children }: { children: ReactNode }) {
           }}
         >
           <h1>Open your canvas</h1>
-          <p>Sign in or try OmniCanvas as a guest.</p>
+          <p>Sign in with your account or start for free.</p>
           <label htmlFor="gate-email">Email</label>
           <input
             id="gate-email"
@@ -266,14 +272,14 @@ export default function Access({ children }: { children: ReactNode }) {
             disabled={busy}
             onClick={enterGuest}
           >
-            {pending === "guest" ? "Opening workspace…" : "Continue as guest"}
+            {pending === "guest" ? "Opening workspace…" : "Open free workspace"}
           </button>
           <noscript>Enable JavaScript to open the interactive canvas.</noscript>
           <small>
-            Guest work stays in this browser. If cloud access fails, local tools
-            open instead. Up to 6 AI requests or research searches per network
-            each day, subject to shared limits. Gemini or Groq receives AI
-            prompts and selected layouts.
+            Free workspaces stay in this browser. If cloud access fails, local
+            tools open instead. Up to 6 AI requests or research searches per
+            network each day, subject to shared limits. Gemini or Groq receives
+            AI prompts and selected layouts.
           </small>
         </form>
       </section>

@@ -11,7 +11,7 @@ try {
     });
     const errors = [];
     p.on("pageerror", (e) => errors.push(e.message));
-    const guest = p.getByRole("button", { name: "Continue as guest" });
+    const guest = p.getByRole("button", { name: "Open free workspace" });
     let attempt = 0,
       reads = 0;
     await p.route("**/api/generate", async (r) => {
@@ -40,7 +40,7 @@ try {
     });
     const initial = await p.goto(base);
     const html = await initial.text();
-    assert.ok(html.split("</main>")[0].includes(">Continue as guest</button>"));
+    assert.ok(html.split("</main>")[0].includes(">Open free workspace</button>"));
     await guest.click();
     await p.getByLabel("Command", { exact: true }).waitFor({ timeout: 15000 });
     await p

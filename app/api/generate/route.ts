@@ -2,7 +2,7 @@ import { guestRequest, reserveGuest } from "../../../lib/guestQuota";
 function testerRoutes() {
   return providers().filter((r) => r.name === "Gemini" || r.name === "Groq");
 }
-import { authorize, hosted, limited } from "../../../lib/access";
+import { accountRole, authorize, hosted, limited } from "../../../lib/access";
 import {
   personalSchema,
   personalName,
@@ -31,13 +31,15 @@ async function models() {
 }
 const auto = "Auto cloud";
 export async function GET(req: Request) {
-  const guest = hosted && (await guestRequest(req));
-  if (!guest && !(await authorize(req)))
+  const role = hosted && guestRequest(req) ? "free" : await accountRole(req);
+  const guest = role === "free";
+  if (!role)
     return new Response(null, { status: 403 });
   const names = (guest ? testerRoutes() : providers()).map((r) => r.name);
   const local = hosted ? [] : await models().catch(() => []);
   return Response.json(
     {
+      ...(guest ? { freeAccount: true } : {}),
       models: [
         ...(names.some((n) => n !== "Nebius") ? [auto, ...names] : names),
         ...local,

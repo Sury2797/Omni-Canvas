@@ -45,7 +45,7 @@ try {
     });
   }
   await page.goto(origin, { timeout: 100000 });
-  await btn("Continue as guest").click();
+  await btn("Open free workspace").click();
   await btn("Auto cloud").waitFor({ timeout: 15000 });
   const t = Date.now();
   await ask(
@@ -81,7 +81,7 @@ try {
   });
   await page.waitForTimeout(1000);
   await page.reload();
-  await btn("Continue as guest").click();
+  await btn("Open free workspace").click();
   await queries.nth(1).waitFor();
   assert.equal(await field.inputValue(), "solar eclipse");
   assert.deepEqual(errors, []);

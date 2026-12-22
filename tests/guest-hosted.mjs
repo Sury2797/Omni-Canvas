@@ -15,7 +15,7 @@ await page.addInitScript(()=>{
  };
 });
 await page.goto(base,{timeout:100000});
-await btn("Continue as guest").click();
+await btn("Open free workspace").click();
 await btn("Auto cloud").waitFor({timeout:10000});
 const prompt=page.getByLabel("Command",{exact:true});
 async function ask(text){
@@ -47,7 +47,7 @@ for(const [width,height] of [[1280,560],[1366,820],[390,844]]){
  await page.screenshot({path:dir+"guest-"+width+".png"});
  assert(a.y>=b.y-1 && a.y+a.height<=b.y+b.height+1);
 }
-await page.reload();await btn("Continue as guest").click();
+await page.reload();await btn("Open free workspace").click();
 await page.getByText(/Supervisor/i).first().waitFor();
 assert.equal(await field.inputValue(),"Sable 47");
 console.log("Guest persistence passed");

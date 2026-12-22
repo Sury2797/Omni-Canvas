@@ -16,8 +16,6 @@ test("hosted Monid isolates receipts, verifies grants and refuses paid calls", a
     OMNI_OWNER_ID: "owner",
     NEXT_PUBLIC_SUPABASE_URL: "https://auth.example.org",
     NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon",
-    OMNI_GUEST_EMAIL: "visitor@example.org",
-    OMNI_GUEST_PASSWORD: "fixture",
     MONID_API_KEY: "test-server-secret",
     MONID_MAX_USD: "20",
     MONID_READ_ENDPOINTS: "demo:/lookup",
@@ -40,12 +38,6 @@ test("hosted Monid isolates receipts, verifies grants and refuses paid calls", a
     globalThis,
     "fetch",
     async (url: RequestInfo | URL, init?: RequestInit) => {
-      if (String(url).startsWith("https://auth.example.org/"))
-        return Response.json({
-          user: { id: "visitor", email: "visitor@example.org" },
-          access_token: "fixture",
-          expires_in: 3600,
-        });
       assert.equal(
         new Headers(init?.headers).get("authorization"),
         "Bearer test-server-secret",

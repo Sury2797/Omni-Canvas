@@ -18,7 +18,7 @@ Describe a tool in your own words, use it on the canvas, then select it to ask f
 
 ## First canvas
 
-1. Open the app and choose **Continue as guest**. Check the model picker for **Auto cloud**. Use non-sensitive prompts.
+1. Open the app and choose **Open free workspace**. Check the model picker for **Auto cloud**. Use non-sensitive prompts.
 2. Try “I weave ribbon at 15 cm an hour. Give me editable speed and hours, show total length and plot the first eight hours.”
 3. Set the duration to 4 hours. Look for 60 cm. Change the speed to 20 and check for 80 cm. Select the tool and ask “Add a field for waste percentage and show usable length.”
 4. Wait for the save indicator, then reload in the same browser profile. A new tab on the canvas can hold a separate task.
@@ -27,17 +27,17 @@ The model decides how to compose supported controls. It can make mistakes or ask
 
 | Mode | Workspace | What to expect |
 | --- | --- | --- |
-| Hosted guest | Browser storage on the site origin | Limited cloud generation, canvas edits and reloads |
+| Free workspace | Browser storage on the site origin | Limited cloud generation, canvas edits and reloads |
 | Hosted owner | Private Supabase workspace | Sign-in, revision checks and workspace backup |
 | Local server | Browser storage and local SQLite | Full local tools, optional Ollama and configured cloud providers |
 
-Guest generation allows six requests per network and 30 per server process over a rolling 24 hours. The process allows four per minute with a ten-second cooldown per network. Limits reset on process restart. A shared network can exhaust its allowance. You can keep editing existing controls while waiting. See [Render deployment behavior](https://render.com/docs/deploys) and [free instance spin-down](https://render.com/docs/free) if the first visit takes time.
+Free generation allows six requests per network and 30 per server process over a rolling 24 hours. The process allows four per minute with a ten-second cooldown per network. Limits reset on process restart. A shared network can exhaust its allowance. You can keep editing existing controls while waiting. See [Render deployment behavior](https://render.com/docs/deploys) and [free instance spin-down](https://render.com/docs/free) if the first visit takes time.
 
 ## Personal API keys
 
 Open **Settings → Bring your own key (BYOK)**. Choose Gemini, Groq, OpenRouter or Nebius. Confirm the model ID with your provider, enter your key and check the billing acknowledgement. Choose **Use my … key**. The picker shows **My** before the provider name. Credentials are checked on the first real request. Only use a trusted deployment and an account with paid billing disabled.
 
-The key stays in the tab’s memory and travels through the OmniCanvas server to the chosen provider for generation. It is excluded from canvas data, exports and browser storage. The personal route uses one model with no fallback or automatic model repair. Guest limits still apply. OpenRouter accepts `openrouter/free` or a `:free` model. Nebius requires a model ID. Switch models to pause use, or choose **Forget key and switch to Local** to remove it. Reloading clears the key and returns a personal selection to Local.
+The key stays in the tab’s memory and travels through the OmniCanvas server to the chosen provider for generation. It is excluded from canvas data, exports and browser storage. The personal route uses one model with no fallback or automatic model repair. Free plan limits still apply. OpenRouter accepts `openrouter/free` or a `:free` model. Nebius requires a model ID. Switch models to pause use, or choose **Forget key and switch to Local** to remove it. Reloading clears the key and returns a personal selection to Local.
 
 ## Live charts and dividers
 
@@ -90,7 +90,7 @@ If a release breaks the site, use the previous successful deploy in Render for i
 | Only Local appears | Check server credentials and free-provider flags in [HOSTING.md](HOSTING.md), redeploy and open the picker again. |
 | An old calculator appears | Verify the deployed commit, reload, select Auto cloud and ask in a fresh canvas with no object selected. |
 | Generation stops | Wait for the cooldown, check provider availability and shorten the prompt. The last accepted tool stays usable. |
-| A workspace looks empty | Check guest versus owner, browser profile, hostname and port before clearing any data. |
+| A workspace looks empty | Check free versus owner, browser profile, hostname and port before clearing any data. |
 
 ## How it works
 
@@ -141,9 +141,9 @@ OpenUI can combine up to four `Lookup(label, source, query)` blocks with other c
 
 Run `node tests/browse-live.mjs` with BASE_URL set to a local-mode server or the hosted site. Set SPEECH_CLIP to a local speech sample saying “The library opens at nine in the morning. Remember to bring your notebook and a pencil.” to include recognition and export checks. Set ROOM_SPEECH=1 with the same clip on a local-mode server at 127.0.0.1 to check that an imported track pauses for captions and reopens with them saved. Keep Captions open during transcription.
 
-Run `node tests/bindings-browser.mjs` against a hosted-mode preview on 127.0.0.1 with BASE_URL set. This uses a controlled model stream and a real Wikipedia search. For a live check, set BASE_URL to https://omnicanvas-air.onrender.com and OMNI_LIVE_FREE=1. This sends two synthetic prompts and uses the shared guest allowance.
+Run `node tests/bindings-browser.mjs` against a hosted-mode preview on 127.0.0.1 with BASE_URL set. This uses a controlled model stream and a real Wikipedia search. For a live check, set BASE_URL to https://omnicanvas-air.onrender.com and OMNI_LIVE_FREE=1. This sends two synthetic prompts and uses the shared free allowance.
 
-Run `node tests/guest-composition.mjs` on a loopback hosted preview for guest retry, keyboard entry, multi-field search, stale results and reload. It uses a controlled AI response and real public search. See [hosting](HOSTING.md) for the dedicated demo identity required on Render.
+Run `node tests/guest-composition.mjs` on a loopback hosted preview for free workspace recovery, keyboard entry, multi-field search, stale results and reload. It uses a controlled AI response and real public search. See [hosting](HOSTING.md) for optional sign-in with the configured free account.
 
 Run `node tests/context-browser.mjs` and `node tests/public-lookup.mjs` against a hosted-mode preview on port 3262 with Chrome and network access.
 
@@ -183,7 +183,7 @@ Keep the local build on loopback. It has no account isolation. Hosted access use
 
 ## Optional services
 
-The model picker shows the active route. A fresh workspace defaults to Auto cloud when a free route is configured at build time. New hosted guests also check available models at startup. Saved model choices persist. With Local selected, choose a model or use Continue with Auto cloud for generative requests. A compatible Ollama model on 127.0.0.1:11434 is another option. Keep secrets out of prompts and field labels. Generation may send the prompt, relevant preceding exchange, selected OpenUI layout or column names to configured providers. Local arithmetic needs no provider.
+The model picker shows the active route. A fresh workspace defaults to Auto cloud when a free route is configured at build time. Free workspaces also check available models at startup. Saved model choices persist. With Local selected, choose a model or use Continue with Auto cloud for generative requests. A compatible Ollama model on 127.0.0.1:11434 is another option. Keep secrets out of prompts and field labels. Generation may send the prompt, relevant preceding exchange, selected OpenUI layout or column names to configured providers. Local arithmetic needs no provider.
 
 OpenUI Lang and Renderer share a typed component registry. Only validated fragments enter the preview. Stop cancels the draft. Interrupted edits preserve the saved tool. The cloud router can request one repair of invalid output. Changing models does not resubmit the request. Existing documents retain support for legacy schemas.
 
@@ -191,7 +191,7 @@ OpenUI Lang and Renderer share a typed component registry. Only validated fragme
 
 Type **Open Monid**, or choose **Monid** in a job or research panel. Enter a public search description and select **Discover tools**. Choose a tool to inspect its live price and editable inputs. Review a permitted lookup, approve the exact request once, then open the verified rows as a table. Discovery and inspection alone never run the tool.
 
-Hosted requests require an authorized owner or verified guest. Set `MONID_API_KEY` privately on Render. Hosted execution is restricted to zero-dollar fixed-price reads listed in `MONID_READ_ENDPOINTS`, even if the local per-call cap is higher. A key alone enables discovery and inspection. Check [hosting](HOSTING.md) for receipt lifetime and deployment checks.
+Hosted requests require an owner session or the restricted free workspace. Set `MONID_API_KEY` privately on Render. Hosted execution is restricted to zero-dollar fixed-price reads listed in `MONID_READ_ENDPOINTS`, even if the local per-call cap is higher. A key alone enables discovery and inspection. Check [hosting](HOSTING.md) for receipt lifetime and deployment checks.
 
 Monid execution is disabled by default. Keep server secrets out of the browser. See .env.example for the zero budget and endpoint allowlist. Do not enable spending without authorization. Use `node tests/monid-browser.mjs` with `BASE_URL` set to a hosted preview for fixtures or the public Render URL for live discovery and inspection. Run `npm run monitor` in a separate process for scheduled checks while the computer is awake. Stop schedules in the app and use Ctrl+C to stop the process.
 

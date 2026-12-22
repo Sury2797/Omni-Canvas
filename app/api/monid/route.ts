@@ -60,7 +60,7 @@ export async function POST(req: Request) {
   const guest = await guestRequest(req);
   if (!guest && !(await authorize(req)))
     return error(
-      "Cloud access is unavailable. Sign in or retry guest access.",
+      "Cloud access is unavailable. Sign in or reopen the free workspace.",
       403,
     );
   const client = z.uuid().safeParse(req.headers.get("x-omni-services"));

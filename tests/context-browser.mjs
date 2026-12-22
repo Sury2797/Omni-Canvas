@@ -24,7 +24,7 @@ const send = async (text) => {
   await cmd.press("Enter");
 };
 const guest = async () => {
-  await page.getByText("Continue as guest", { exact: true }).click();
+  await page.getByText("Open free workspace", { exact: true }).click();
   await cmd.waitFor();
 };
 const shot = (name) =>

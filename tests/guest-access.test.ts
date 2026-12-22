@@ -10,66 +10,84 @@ const request = (origin = url) =>
     headers: { host: "demo.example.org", "x-omni-guest": "1", origin },
   });
 
-test("guest access checks a separate identity only on the server", async (t) => {
-  const config = {
-    OMNI_ORIGIN: url,
-    NEXT_PUBLIC_SUPABASE_URL: "https://auth.example.org",
-    NEXT_PUBLIC_SUPABASE_ANON_KEY: "test-key",
-    OMNI_OWNER_ID: "owner",
-    OMNI_GUEST_EMAIL: "demo@example.org",
-    OMNI_GUEST_PASSWORD: "fixture",
-  };
-  const previous = { ...process.env };
+test("free workspaces do not depend on stored credentials or call Supabase", async (t) => {
+  const prior = { ...process.env };
   t.after(() => {
-    process.env = previous;
-  });
-  Object.assign(process.env, config);
-  const login = t.mock.method(globalThis, "fetch", async () =>
-    Response.json({
-      user: { id: "demo", email: config.OMNI_GUEST_EMAIL },
-      access_token: "test",
-      expires_in: 3600,
-    }),
-  );
-  assert.equal(await guestRequest(request("https://other.example.org")), false);
-  assert.equal(login.mock.callCount(), 0);
-  const results = await Promise.all([
-    guestRequest(request()),
-    guestRequest(request()),
-  ]);
-  assert.deepEqual(results, [true, true]);
-  assert.equal(login.mock.callCount(), 1);
-  assert.equal(await guestRequest(request()), true);
-  assert.equal(login.mock.callCount(), 1);
-});
-
-test("demo sign-in refuses incomplete configuration and owner accounts", async (t) => {
-  const previous = { ...process.env };
-  t.after(() => {
-    process.env = previous;
+    process.env = prior;
   });
   Object.assign(process.env, {
+    RENDER: "true",
     OMNI_ORIGIN: url,
-    NEXT_PUBLIC_SUPABASE_URL: "https://auth.example.org",
-    NEXT_PUBLIC_SUPABASE_ANON_KEY: "test-key",
+    OMNI_GUEST_EMAIL: "old@example.org",
+    OMNI_GUEST_PASSWORD: "unused",
     OMNI_OWNER_ID: "owner",
-    OMNI_GUEST_EMAIL: "second@example.org",
-    OMNI_GUEST_PASSWORD: "",
+    NEXT_PUBLIC_SUPABASE_URL: "https://auth.example.org",
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: "fixture",
   });
-  const login = t.mock.method(globalThis, "fetch", async () =>
-    Response.json({
-      user: { id: "owner", email: "second@example.org" },
-      access_token: "test",
-      expires_in: 3600,
-    }),
+  const auth = t.mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response(null, { status: 400 }),
   );
-  assert.equal(await guestRequest(request()), false);
-  assert.equal(login.mock.callCount(), 0);
-  process.env.OMNI_GUEST_PASSWORD = "test-password";
-  assert.equal(await guestRequest(request()), false);
-  assert.equal(login.mock.callCount(), 1);
+  assert.equal(await guestRequest(request()), true);
+  delete process.env.OMNI_GUEST_EMAIL;
+  delete process.env.OMNI_GUEST_PASSWORD;
+  assert.equal(await guestRequest(request()), true);
+  assert.equal(auth.mock.callCount(), 0);
 });
-
+test("free access rejects foreign origins, missing markers and mixed owner sessions", async (t) => {
+  const prior = { ...process.env };
+  t.after(() => {
+    process.env = prior;
+  });
+  process.env.OMNI_ORIGIN = url;
+  assert.equal(
+    await guestRequest(request("https://outside.example.org")),
+    false,
+  );
+  for (const [name, value] of [
+    ["authorization", "Bearer example"],
+    ["host", "other.example.org"],
+    ["x-omni-guest", ""],
+  ]) {
+    const r = request();
+    r.headers.set(name, value);
+    assert.equal(await guestRequest(r), false);
+  }
+});
+test("only the owner receives owner access and the configured confirmed email can open free mode", async (t) => {
+  const prior = { ...process.env };
+  t.after(() => {
+    process.env = prior;
+  });
+  Object.assign(process.env, {
+    RENDER: "true",
+    OMNI_ORIGIN: url,
+    OMNI_OWNER_ID: "owner",
+    OMNI_GUEST_EMAIL: "free@example.org",
+    NEXT_PUBLIC_SUPABASE_URL: "https://auth.example.org",
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: "fixture",
+  });
+  const { accountRole, authorize } = await import("../lib/access");
+  const r = request();
+  r.headers.delete("x-omni-guest");
+  r.headers.set("authorization", "Bearer example");
+  const user = {
+    id: "visitor",
+    email: "Free@example.org",
+    email_confirmed_at: "confirmed",
+  };
+  t.mock.method(globalThis, "fetch", async () => Response.json(user));
+  assert.equal(await accountRole(r), "free");
+  assert.equal(await authorize(r), false);
+  user.email_confirmed_at = "";
+  assert.equal(await accountRole(r), null);
+  user.email = "other@example.org";
+  user.email_confirmed_at = "confirmed";
+  assert.equal(await accountRole(r), null);
+  user.id = "owner";
+  assert.equal(await authorize(r), true);
+});
 const code =
   'root = Sheet([area,topic,search])\narea = Field("Area","text",false,"")\ntopic = Field("Subject","text",false,"")\nsearch = Lookup("Reading","papers","{topic} in {area}")';
 test("a composed public query requires every declared input and preserves literal data", () => {
@@ -116,18 +134,6 @@ test("restoring an old layout disables only sensitive searches", () => {
     );
     assert.throws(() => program.mergeProgram("", layout, 0, 0));
   }
-});
-
-test("Render cannot silently revert to an anonymous guest when both settings are missing", async (t) => {
-  const previous = { ...process.env };
-  t.after(() => {
-    process.env = previous;
-  });
-  process.env.RENDER = "true";
-  process.env.OMNI_ORIGIN = url;
-  delete process.env.OMNI_GUEST_EMAIL;
-  delete process.env.OMNI_GUEST_PASSWORD;
-  assert.equal(await guestRequest(request()), false);
 });
 
 test("public bindings exclude private labels even if generated as text", () => {

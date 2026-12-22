@@ -1,5 +1,5 @@
 // Reset on navigation. Guest work stays in this browser profile.
-export const guest = { active: false, auto: false };
+export const guest = { active: false, auto: false, signedIn: false };
 
 export async function authHeaders(
   asGuest = guest.active,

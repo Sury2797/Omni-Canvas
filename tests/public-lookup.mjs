@@ -17,7 +17,7 @@ try {
   );
   const url = process.env.BASE_URL || "http://127.0.0.1:3262";
   await page.goto(url, { timeout: 90000 });
-  await page.getByText("Continue as guest", { exact: true }).click();
+  await page.getByText("Open free workspace", { exact: true }).click();
   const cmd = page.getByLabel("Command", { exact: true });
   const run = async (text, name) => {
     await cmd.fill(text);
@@ -53,7 +53,7 @@ try {
   await links.getByRole("checkbox").check();
   await page.waitForTimeout(900);
   await page.reload();
-  await page.getByText("Continue as guest", { exact: true }).click();
+  await page.getByText("Open free workspace", { exact: true }).click();
   await page
     .getByRole("region", { name: /^Wikipedia/ })
     .first()
