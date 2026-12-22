@@ -81,9 +81,9 @@ test("paid job routing reserves before sending, and fails closed on ledger refus
           },
         });
       if (paid) {
-        assert.equal(reservations, 1);
+        assert.equal(reservations, charges + 1);
         charges++;
-      }
+      } else assert.equal(input.queryParams.query, "remote Android jobs");
       return Response.json({
         provider,
         endpoint,
@@ -91,7 +91,7 @@ test("paid job routing reserves before sending, and fails closed on ledger refus
         runId: "test",
         status: "COMPLETED",
         providerResponse: { httpStatus: 200 },
-        output: [{ title: "Result" }],
+        output: paid && charges === 2 ? [] : [{ title: "Result" }],
       });
     },
   );
@@ -106,12 +106,15 @@ test("paid job routing reserves before sending, and fails closed on ledger refus
       () => {},
     );
   assert.equal((await run()).receipt?.provider, "litescrape");
+  // A completed, empty paid search can only fall back to a free search.
+  assert.equal((await run()).receipt?.provider, "tinyfish");
+  assert.equal(charges, 2);
   allowed = false;
   assert.equal((await run()).receipt?.provider, "tinyfish");
   balance = 9;
   await assert.rejects(reserveCredit("test", 0.00015));
   await assert.rejects(reserveCredit("test", 0.021));
-  assert.equal(charges, 1);
-  assert.equal(reservations, 2);
+  assert.equal(charges, 2);
+  assert.equal(reservations, 3);
   db.close();
 });

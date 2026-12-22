@@ -134,7 +134,9 @@ export async function autoRead(
           input,
           approveUSD: receipt.quotedUSD,
         });
-        if (
+        if (result.receipt?.state === "done" && !result.receipt.rows.length) {
+          stage("No Remote OK matches. Looking for other listings");
+        } else if (
           result.receipt?.message !==
           "Shared credit unavailable. No provider call was made."
         )
@@ -160,7 +162,11 @@ export async function autoRead(
       quote?.block || "No verified free search available.",
     );
   const input = {
-    queryParams: { query: plan.query, domain_type: domain },
+    queryParams: {
+      query:
+        plan.source === "jobs" ? "remote " + plan.query + " jobs" : plan.query,
+      domain_type: domain,
+    },
   };
   const { receipt } = await send({ action: "review", quote: quote.id, input });
   if (receipt?.state !== "review" || receipt.quotedUSD !== 0)
