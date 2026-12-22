@@ -1,7 +1,7 @@
 import { makeBoard } from "./board";
 import { design, resolveDesign } from "./composition";
 import { layouts, chooseLayout } from "./result-layout";
-import { discoverReads, searchCatalog } from "./catalog";
+import { collection, discoverReads, searchCatalog } from "./catalog";
 import { creditEnabled } from "./credit";
 import { z } from "zod";
 import { providers } from "./cloudRouter";
@@ -31,6 +31,26 @@ function searchRequest(text: string) {
       "",
     )
     .trim();
+}
+
+// A named source takes precedence over a generic planner choice. Never
+// promote a free route to a paid one based only on a word in the prompt.
+export function namedFreeSource(request: string, candidates: Tool[]) {
+  const prefix = request
+    .toLowerCase()
+    .split(/\b(?:about|related to)\b/)[0]
+    .replace(/-/g, " ")
+    .split(/\W+/)
+    .join(" ");
+  return candidates.findIndex((tool) => {
+    const name = collection(tool);
+    return (
+      tool.price?.amount === 0 &&
+      !!name &&
+      !/^(books|products|videos|maps|movies|podcasts)$/.test(name) &&
+      (" " + prefix + " ").includes(" " + name.replace(/-/g, " ") + " ")
+    );
+  });
 }
 
 export async function chooseSource(
@@ -160,7 +180,12 @@ export async function autoRead(
     ? await discoverReads(searchRequest(text), send, signal, cap)
     : undefined;
   stage("Choosing a public source");
-  const plan = await chooseSource(text, signal, allowModel, candidates);
+  const selected = await chooseSource(text, signal, allowModel, candidates);
+  const named = namedFreeSource(searchRequest(text), candidates ?? []);
+  const plan =
+    selected.source !== "skip" && named >= 0
+      ? { ...selected, source: "catalog" as const, choice: named }
+      : selected;
   if (plan.source === "skip")
     throw new ServiceError("No public lookup matched. Try a specific topic.");
   const present = (result: Awaited<ReturnType<typeof send>>) => {

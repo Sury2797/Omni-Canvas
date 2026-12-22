@@ -1,4 +1,4 @@
-import { chooseSource } from "../lib/auto-read";
+import { chooseSource, namedFreeSource } from "../lib/auto-read";
 import { publicLookup } from "../lib/auto-lookup";
 import { resolveDesign } from "../lib/composition";
 import { test } from "node:test";
@@ -165,4 +165,24 @@ test("preserve valid AI composition with an unfamiliar layout label", async (t) 
     true,
   );
   assert.deepEqual("design" in plan && plan.design, design);
+});
+
+test("respect explicitly named free providers without promoting paid searches", () => {
+  const tools = [
+    {
+      provider: "sft",
+      endpoint: "/free/youtube/search",
+      price: { amount: 0.01 },
+    },
+    { provider: "sft", endpoint: "/free/youtube/search", price: { amount: 0 } },
+  ] as import("../lib/services").Tool[];
+  assert.equal(
+    namedFreeSource("Find free YouTube videos about coral reefs", tools),
+    1,
+  );
+  assert.equal(namedFreeSource("Find free news about YouTube", tools), -1);
+  assert.equal(
+    namedFreeSource("Find YouTube videos about coral reefs", tools.slice(0, 1)),
+    -1,
+  );
 });
