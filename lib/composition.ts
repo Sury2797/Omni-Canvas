@@ -68,6 +68,58 @@ export function compose(board: BoardData, layout: Layout, proposal: unknown) {
   return blocks.slice(0, 10);
 }
 
+// Bind explicit requests after inspection, when the provider's actual fields are known.
+export function resolveDesign(
+  board: BoardData,
+  layout: Layout,
+  text: string,
+  proposal?: Design,
+) {
+  const blocks = compose(board, layout, proposal);
+  const required: Design = [];
+  const { metrics, source } = profile(board);
+  const words = text.toLowerCase().replace(/[_-]/g, " ");
+  for (const match of words.matchAll(
+    /\b(average|mean|total|sum|minimum)\s+(?:of\s+)?(?:the\s+)?/g,
+  )) {
+    const tail = words.slice(match.index + match[0].length);
+    const field = [...metrics]
+      .sort((a, b) => b.length - a.length)
+      .find((k) => {
+        const name = k.toLowerCase().replace(/[_-]/g, " ");
+        return tail.startsWith(name) && !/\w/.test(tail.charAt(name.length));
+      });
+    if (field)
+      required.push({
+        kind:
+          match[1] === "minimum"
+            ? "Range"
+            : /total|sum/.test(match[1])
+              ? "Total"
+              : "Average",
+        field,
+      });
+  }
+  if (
+    source &&
+    /\bfilters?\b/.test(words) &&
+    !blocks.some((b) => b.kind === "Filter")
+  )
+    required.push({ kind: "Filter", field: source });
+  if (
+    layout !== "Table" &&
+    !blocks.some((b) => b.kind === layout) &&
+    /\b(gallery|chart|timeline|compare|comparison|reader|grid|cards)\b/.test(
+      words,
+    )
+  )
+    required.push({ kind: layout });
+  const missing = required.filter(
+    (r) => !blocks.some((b) => b.kind === r.kind && b.field === r.field),
+  );
+  return compose(board, layout, [...missing, ...blocks].slice(0, 10));
+}
+
 export function program(blocks: Design) {
   const calls = blocks.map(({ kind }, i) => {
     if (lists.includes(kind)) return 'ResultList("' + kind + '")';

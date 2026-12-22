@@ -1,36 +1,38 @@
-import { design } from "./composition";
+import { makeBoard } from "./board";
+import { design, resolveDesign } from "./composition";
 import { layouts, chooseLayout } from "./result-layout";
 import { discoverReads, searchCatalog } from "./catalog";
 import { creditEnabled } from "./credit";
 import { z } from "zod";
 import { providers } from "./cloudRouter";
-import { publicLookup } from "./auto-lookup";
+import { directRequest, publicLookup } from "./auto-lookup";
 import { ServiceError } from "./services-search";
 import type { Tool, createServices } from "./services";
 
-const decision = z
-  .object({
-    source: z.enum([
-      "web",
-      "news",
-      "research_paper",
-      "jobs",
-      "catalog",
-      "skip",
-    ]),
-    layout: z.enum(layouts).optional(),
-    design: design.optional().catch(undefined),
-    params: z
-      .partialRecord(
-        z.enum(["location", "language", "country", "year", "limit"]),
-        z.union([z.string(), z.number()]).transform(String),
-      )
-      .optional()
-      .catch(undefined),
-    choice: z.number().int().min(0).max(5).optional(),
-    query: z.string().trim().min(2).max(140),
-  })
-  .strict();
+const decision = z.object({
+  source: z.enum(["web", "news", "research_paper", "jobs", "catalog", "skip"]),
+  layout: z.enum(layouts).optional().catch(undefined),
+  design: design.optional().catch(undefined),
+  params: z
+    .partialRecord(
+      z.enum(["location", "language", "country", "year", "limit"]),
+      z.union([z.string(), z.number()]).transform(String),
+    )
+    .optional()
+    .catch(undefined),
+  choice: z.number().int().min(0).max(5).optional().catch(undefined),
+  query: z.string().trim().min(2).max(140),
+});
+
+function searchRequest(text: string) {
+  return directRequest(text.trim())
+    .replace(
+      /\s+(?:with|as|in|and(?: show| display| render| include| add)?)\s+(?:an? |the )?(?:(?:interactive|bar|line|minimum|[\w-]+ (?=filter|slider))\s*)?(?:filter|slider|average|total|sort|chart|graph|timeline|gallery|table|grid|reader|comparison|cards|canvas|dashboard)\b.*$/i,
+      "",
+    )
+    .trim();
+}
+
 export async function chooseSource(
   text: string,
   signal: AbortSignal,
@@ -42,9 +44,11 @@ export async function chooseSource(
       "Use a short public search request without private details.",
     );
   signal.throwIfAborted();
-  const route =
-    allowModel && providers().find((r) => ["Gemini", "Groq"].includes(r.name));
-  if (route) {
+  const request = searchRequest(text);
+  const routes = allowModel
+    ? providers().filter((r) => ["Gemini", "Groq"].includes(r.name))
+    : [];
+  for (const route of routes) {
     try {
       const r = await fetch(route.url, {
         method: "POST",
@@ -58,7 +62,7 @@ export async function chooseSource(
         body: JSON.stringify({
           model: route.model,
           temperature: 0,
-          max_tokens: 480,
+          max_tokens: 1024,
           response_format: { type: "json_object" },
           messages: [
             {
@@ -85,7 +89,7 @@ export async function chooseSource(
           JSON.parse((await r.json()).choices[0].message.content),
         );
         if (plan.source === "skip") return plan;
-        const words = new Set(text.toLowerCase().split(/[\s,?!.]+/));
+        const words = new Set(request.toLowerCase().split(/[\s,?!.]+/));
         if (plan.params)
           for (const [k, v] of Object.entries(plan.params))
             if (!v || !text.toLowerCase().includes(v.toLowerCase()))
@@ -112,13 +116,17 @@ export async function chooseSource(
         : /\b(news|headlines)\b/i.test(text)
           ? "news"
           : "web";
-  const query = text
+  const query = request
     .replace(
       /^(?:please )?(?:(?:search (?:the )?(?:web|internet)|web search|find|fetch|show me|get|list|search|look up)\s+)(?:for\s+)?/i,
       "",
     )
     .replace(
       /\s+(?:and |as |in )(?:show|put|render|display|an? )?.*\b(?:board|table|canvas|grid)\b.*$/i,
+      "",
+    )
+    .replace(
+      /^(?:free )?(?:(?:the )?(?:latest |recent )?(?:youtube videos?|videos?|news|headlines|research papers?|articles|books|podcasts?|movies|products?) (?:about|on|for|related to) )(?=.{2})/i,
       "",
     )
     .trim();
@@ -149,7 +157,7 @@ export async function autoRead(
   const cap =
     creditEnabled() && allowModel && !/\bfree\b/i.test(text) ? 0.02 : 0;
   const candidates = allowModel
-    ? await discoverReads(text, send, signal, cap)
+    ? await discoverReads(searchRequest(text), send, signal, cap)
     : undefined;
   stage("Choosing a public source");
   const plan = await chooseSource(text, signal, allowModel, candidates);
@@ -162,10 +170,18 @@ export async function autoRead(
         result.receipt.rows,
         "layout" in plan ? plan.layout : undefined,
       );
-      if ("design" in plan && plan.design) {
-        result.receipt.design = plan.design;
-        stage("Connecting controls to results");
-      }
+      const proposal = "design" in plan ? plan.design : undefined;
+      stage(
+        proposal
+          ? "Binding AI controls to results"
+          : "Matching controls to result fields",
+      );
+      result.receipt.design = resolveDesign(
+        makeBoard(result.receipt.rows, "Monid", "table"),
+        result.receipt.layout,
+        text,
+        proposal,
+      );
       stage("Preparing " + result.receipt.layout.toLowerCase() + " view");
     }
     return result;
@@ -212,7 +228,8 @@ export async function autoRead(
   }
   if (plan.source === "catalog") {
     const result = await searchCatalog(
-      candidates ?? (await discoverReads(text, send, signal, cap)),
+      candidates ??
+        (await discoverReads(searchRequest(text), send, signal, cap)),
       plan.query,
       send,
       stage,
@@ -253,7 +270,7 @@ export async function autoRead(
         plan.source === "jobs"
           ? "remote " + plan.query + " jobs"
           : plan.source === "catalog"
-            ? text.slice(0, 140)
+            ? searchRequest(text).slice(0, 140)
             : plan.query,
       domain_type: domain,
     },

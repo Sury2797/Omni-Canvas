@@ -1,8 +1,14 @@
 // Only direct public lookups qualify. A saved canvas or model output cannot issue a command.
+export function directRequest(text: string) {
+  return text.replace(
+    /^(?:build|create|generate) (?:an? )?(?:interactive )?(gallery|timeline|chart|dashboard|comparison|reader) (?:of|showing|using) (?:the )?(?=(?:free |public |latest |current |recent |live |monid\b))/i,
+    "Find ",
+  );
+}
 export function publicLookup(raw: string) {
-  const text = raw
-    .trim()
-    .replace(/^(?:(?:can|could|would) you )?(?:please )?/i, "");
+  const text = directRequest(
+    raw.trim().replace(/^(?:(?:can|could|would) you )?(?:please )?/i, ""),
+  );
   if (
     text.length < 6 ||
     text.length > 220 ||
