@@ -1850,7 +1850,7 @@ function Workspace() {
       }
       const theme = /light/i.test(text) ? "light" : "dark";
       if (s) patchItem(s.id, { theme });
-      else commit({ ...p, theme });
+      else commit({ ...live.current!, theme });
       answer(
         "Applied " + theme + " theme to " + (s?.title || "workspace") + ".",
       );
@@ -2762,7 +2762,7 @@ function Workspace() {
                 className="theme-toggle"
                 wrapClassName="theme-toggle"
                 onClick={() =>
-                  commit({ ...p, theme: light ? "dark" : "light" })
+                  commit({ ...live.current!, theme: light ? "dark" : "light" })
                 }
               >
                 {light ? (
@@ -3815,7 +3815,7 @@ function Workspace() {
                         <input
                           value={p.name}
                           onChange={(e) =>
-                            commit({ ...p, name: e.target.value })
+                            commit({ ...live.current!, name: e.target.value })
                           }
                         />
                       </label>
@@ -4198,7 +4198,8 @@ function Workspace() {
                             type="button"
                             aria-pressed={p.theme === theme}
                             onClick={() => {
-                              if (p.theme !== theme) commit({ ...p, theme });
+                              if (p.theme !== theme)
+                                commit({ ...live.current!, theme });
                             }}
                           >
                             {theme === "light" ? (
@@ -4219,7 +4220,9 @@ function Workspace() {
                       {bitsEnabled ? (
                         <SquishSwitch
                           checked={p.compact}
-                          onChange={(next) => commit({ ...p, compact: next })}
+                          onChange={(next) =>
+                            commit({ ...live.current!, compact: next })
+                          }
                           label=""
                           ariaLabel="Compact layout"
                           width={44}
@@ -4236,7 +4239,9 @@ function Workspace() {
                           variant="outline"
                           aria-label="Compact layout"
                           aria-pressed={p.compact}
-                          onClick={() => commit({ ...p, compact: !p.compact })}
+                          onClick={() =>
+                            commit({ ...live.current!, compact: !p.compact })
+                          }
                         >
                           {p.compact ? "On" : "Off"}
                         </Button>
@@ -4260,7 +4265,7 @@ function Workspace() {
                         value={p.memory}
                         placeholder="Preferences for this workspace"
                         onChange={(e) =>
-                          commit({ ...p, memory: e.target.value })
+                          commit({ ...live.current!, memory: e.target.value })
                         }
                       />
                     </label>

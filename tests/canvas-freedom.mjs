@@ -2,7 +2,7 @@ import { chromium } from "playwright";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({ channel: "chrome" });
 try {
-  for (const width of [1536, 390]) {
+  for (const width of [1536, 390, 1440]) {
     const p = await browser.newPage({
       viewport: { width, height: width === 390 ? 844 : 675 },
     });
@@ -23,6 +23,40 @@ try {
       await p.goto(process.env.BASE_URL, { timeout: 90000 });
       await btn("Open free workspace").click();
       const cmd = p.getByLabel("Command", { exact: true });
+      if (width === 1440) {
+        // Toggle while the board renderer is still loading.
+        const click = (name) =>
+          p.getByRole("button", { name, exact: true }).first().click();
+        await p
+          .locator(".composer input[type=file]")
+          .setInputFiles({
+            name: "routes.csv",
+            mimeType: "text/csv",
+            buffer: Buffer.from(
+              "Zone,Station\nNorth,Lake\nEast,Grove\nNorth,Ridge\n",
+            ),
+          });
+        await click("Toggle theme");
+        await click("Link chart");
+        await p.waitForTimeout(650);
+        await click("Wiring");
+        console.log(await p.locator(".binding").allInnerTexts());
+        await p.locator(".binding button").first().click();
+        await click("Present");
+        const slide = () => p.locator(".slide-nav span").innerText();
+        const a = await slide();
+        await click("Next tool");
+        const c = await slide();
+        assert.notEqual(a, c);
+        await p.keyboard.press("ArrowLeft");
+        assert.equal(a, await slide());
+        console.log(a, c, await slide());
+        await click("Exit presentation");
+
+        await p.reload();
+        await p.getByRole("article", { name: "Linked chart" }).waitFor();
+        continue;
+      }
       await cmd.fill("Open Monid");
       await cmd.press("Enter");
       await btn("Discover tools").waitFor();
