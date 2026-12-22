@@ -47,12 +47,30 @@ test("paid job routing reserves before sending, and fails closed on ledger refus
     db,
     {
       key: "test",
+      catalog: true,
       maxUSD: "0.02",
       reads: "litescrape:/remoteok/jobs,tinyfish:/free/search",
       reserve: reserveCredit,
     },
     async (url, init) => {
       const { provider, endpoint, input } = JSON.parse(String(init?.body));
+      if (String(url).endsWith("/discover/endpoints"))
+        return Response.json({
+          items: [
+            {
+              provider: "litescrape",
+              endpoint: "/remoteok/jobs",
+              providerDisplayName: "Litescrape",
+              price: { type: "PER_CALL", amount: 0.00015, currency: "USD" },
+            },
+            {
+              provider: "tinyfish",
+              endpoint: "/free/search",
+              providerDisplayName: "Tinyfish",
+              price: { type: "PER_CALL", amount: 0, currency: "USD" },
+            },
+          ],
+        });
       const paid = provider === "litescrape";
       if (String(url).endsWith("/inspect"))
         return Response.json({

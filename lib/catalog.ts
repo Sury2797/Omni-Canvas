@@ -82,7 +82,8 @@ export function bindSearch(
 }
 
 export function verifiedInput(
-  quote: Pick<Quote, "inputSchema">,
+  quote: Pick<Quote, "inputSchema"> &
+    Partial<Pick<Quote, "provider" | "endpoint">>,
   input: Record<string, unknown>,
 ) {
   const example = searchInput(quote, "term");
@@ -92,11 +93,28 @@ export function verifiedInput(
   if (!obj || typeof obj !== "object" || Array.isArray(obj)) return;
   const term = obj[Object.keys(example[group])[0]];
   if (typeof term !== "string" || !term.trim() || term.length > 140) return;
-  return bindSearch(
+  const bound = bindSearch(
     quote,
     term,
     Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, String(v)])),
   );
+  if (!bound || group !== "queryParams") return bound;
+  // Discovery can also return the built-in connectors. Retain only their
+  // exact server options. The inspected schema still validates the full input.
+  if (
+    quote.provider === "litescrape" &&
+    quote.endpoint === "/remoteok/jobs" &&
+    obj.timeout === 12
+  )
+    bound[group].timeout = 12;
+  if (
+    quote.provider === "tinyfish" &&
+    quote.endpoint === "/free/search" &&
+    typeof obj.domain_type === "string" &&
+    ["web", "news", "research_paper"].includes(obj.domain_type)
+  )
+    bound[group].domain_type = obj.domain_type;
+  return bound;
 }
 export async function discoverReads(
   intent: string,
