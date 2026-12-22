@@ -253,6 +253,10 @@ function FormFields(binding: FieldBinding) {
 const RunContext = createContext<{
   steps?: string[];
   source?: string;
+  allRows?: Row[];
+  column?: string;
+  group?: string;
+  select?: (column: string, group: string) => void;
   snapshot?: Snapshot;
   onResult?: Props["onResult"];
 }>({});
@@ -355,18 +359,114 @@ const RunView = defineComponent({
     <div className={styles.runView}>{renderNode(props.children)}</div>
   ),
 });
+const ExploreRecords = defineComponent({
+  name: "ExploreRecords",
+  description: "Explore a result column and narrow the linked board",
+  props: z.object({}),
+  component: function ExploreView() {
+    const { allRows, column, group, select } = useContext(RunContext);
+    if (!allRows || !select) return null;
+    const fields = [
+      ...new Set(allRows.flatMap((row) => Object.keys(row))),
+    ].filter((key) => allRows.some((row) => row[key]));
+    const key =
+      column ||
+      fields.find((field) => {
+        const count = new Set(allRows.map((row) => row[field]).filter(Boolean))
+          .size;
+        return count > 1 && count < allRows.length;
+      }) ||
+      fields[0];
+    if (!key) return null;
+    const counts = new Map<string, number>();
+    for (const row of allRows) {
+      const value = row[key];
+      if (value) counts.set(value, (counts.get(value) || 0) + 1);
+    }
+    const groups = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 5);
+    return (
+      <div className="grid gap-2">
+        <label>
+          Group results by{" "}
+          <select value={key} onChange={(e) => select(e.target.value, "")}>
+            {fields.map((f) => (
+              <option key={f}>{f}</option>
+            ))}
+          </select>
+        </label>
+        {groups.map(([value, count]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={value === group}
+            title={value}
+            onClick={() => select(key, value === group ? "" : value)}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              textAlign: "left",
+              padding: "5px 8px",
+              borderRadius: 6,
+              background: value === group ? "var(--accent)" : "var(--soft)",
+              color: value === group ? "white" : "var(--text)",
+            }}
+          >
+            <span
+              style={{
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+                flex: 1,
+              }}
+            >
+              {value}
+            </span>
+            <span style={{ width: "25%", display: "flex" }}>
+              <span
+                style={{
+                  background: "currentColor",
+                  height: 5,
+                  borderRadius: 3,
+                  width: (100 * count) / groups[0][1] + "%",
+                }}
+              />
+            </span>
+            {count}
+          </button>
+        ))}
+        {group && (
+          <button type="button" onClick={() => select(key, "")}>
+            Show all {allRows.length} results
+          </button>
+        )}
+      </div>
+    );
+  },
+});
 const runLibrary = createLibrary({
   root: "RunView",
-  components: [RunView, Stage, RecordLink, SaveRecords],
+  components: [RunView, Stage, RecordLink, SaveRecords, ExploreRecords],
 });
 function RunOutput(binding: React.ContextType<typeof RunContext>) {
-  const { steps, snapshot } = binding;
+  const { steps } = binding;
+  const [[column, group], select] = useState(["", ""]);
+  const allRows = binding.snapshot?.rows;
+  const snapshot =
+    group && binding.snapshot
+      ? {
+          ...binding.snapshot,
+          rows: binding.snapshot.rows.filter((row) => row[column] === group),
+        }
+      : binding.snapshot;
   const statements = steps
     ? steps.map((_, i) => ["step" + i, "Stage(" + i + ")"])
     : (snapshot?.rows.slice(0, 3) ?? []).map((_, i) => [
         "record" + i,
         "RecordLink(" + i + ")",
       ]);
+  if (!steps && allRows && allRows.length > 1)
+    statements.unshift(["explore", "ExploreRecords()"]);
   if (!steps && snapshot?.rows.length)
     statements.push(["save", "SaveRecords(" + snapshot.rows.length + ")"]);
   if (!statements.length) return null;
@@ -375,7 +475,16 @@ function RunOutput(binding: React.ContextType<typeof RunContext>) {
     ...statements.map((pair) => pair.join(" = ")),
   ].join("\n");
   return (
-    <RunContext.Provider value={binding}>
+    <RunContext.Provider
+      value={{
+        ...binding,
+        snapshot,
+        allRows,
+        column,
+        group,
+        select: (key, value) => select([key, value]),
+      }}
+    >
       <Renderer
         response={response}
         library={runLibrary}
@@ -648,7 +757,11 @@ export default function Services({ id, query, mode, onResult }: Props) {
           </span>
         </div>
         <small>{formatted}</small>
-        <RunOutput snapshot={snapshot} onResult={onResult} />
+        <RunOutput
+          key={snapshot.message}
+          snapshot={snapshot}
+          onResult={onResult}
+        />
       </section>
     );
   }

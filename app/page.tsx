@@ -1279,10 +1279,6 @@ function Workspace() {
           );
       } else if (outcome.type === "tool") {
         const { kind, query } = outcome;
-        if (process.env.NEXT_PUBLIC_OMNI_HOSTED === "yes" && kind === "room")
-          throw Error(
-            "This connection needs the local workspace. No service was contacted.",
-          );
         add(
           kind,
           kind === "note" || kind === "checklist" ? { body: query } : { query },
@@ -2197,12 +2193,6 @@ function Workspace() {
       add("note", { body: t.answer }, undefined, "Pinned answer");
       return;
     }
-    if (process.env.NEXT_PUBLIC_OMNI_HOSTED === "yes" && action === "room") {
-      answer(
-        "This connection needs the local workspace. No service was contacted.",
-      );
-      return;
-    }
     if (action === "pin") {
       answer("Ask a question first, then pin its answer.");
       return;
@@ -3013,6 +3003,16 @@ function Workspace() {
                           </span>
                         )}
                         <div className="handle-actions row">
+                          {source?.kind === "monid" &&
+                            mode === "Work" &&
+                            !focus && (
+                              <Btn
+                                name="Explore search results"
+                                onClick={() => locate(source.id)}
+                              >
+                                <Workflow aria-hidden="true" />
+                              </Btn>
+                            )}
                           <Btn
                             name="Focus"
                             pressed={focus === i.id}

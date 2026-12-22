@@ -6,12 +6,12 @@ export function publicLookup(raw: string) {
   if (
     text.length < 6 ||
     text.length > 220 ||
-    /[\n@{}<>]|https?:|(?:\d[ -]?){9}|\b(?:my|private|personal|account|password|confidential|secret|token|api key|credential|email|address|phone|send|post|publish|upload|schedule|track|monitor|buy|purchase|book|delete|cancel|never|don’t|don't|do not|without|not|offline|local|mock|sample|example|template|simulate|build|design|generate|create|widget|app|calculator|search tool|search engine|search box|form|files?|workspace|canvas data)\b/i.test(
+    /[\n@{}<>]|https?:|(?:\d[ -]?){9}|\b(?:my|private|personal|account|password|confidential|secret|token|api key|credential|email|address|phone|passport|contacts?|people|passwords?|credentials?|access key|api_key|bearer|send|post|publish|upload|schedule|track|monitor|buy|purchase|book|delete|cancel|never|don’t|don't|do not|without|not|offline|local|mock|sample|example|template|simulate|build|design|generate|create|widget|app|calculator|search tool|search engine|search box|form|files?|workspace|canvas data)\b/i.test(
       text,
     )
   )
     return false;
-  return /^(?:(?:find|show(?: me)?|fetch|get|list|give me|look up|search(?: for)?|research|compare|what(?:'s| is| are))\b.*\b(?:latest|recent|today|current|news|headlines|online|on the web|web results|public sources?|research papers?|studies|articles|public data|monid|remote(?: [\w+#.-]+){0,5} (?:jobs?|roles?|vacancies|openings?)|live prices?)\b|(?:search (?:the )?(?:web|internet)|web search|look online|latest news|news about|research papers on)\b)/i.test(
+  return /^(?:(?:find|show(?: me)?|fetch|get|list|give me|look up|search(?: for)?|research|compare|what(?:'s| is| are))\b.*\b(?:videos?|youtube|products?|places|books|maps|podcasts?|movies|music|amazon|walmart|ebay|weather|forecast|prices?|latest|recent|today|current|news|headlines|online|on the web|web results|public sources?|research papers?|studies|articles|public data|monid|remote(?: [\w+#.-]+){0,5} (?:jobs?|roles?|vacancies|openings?)|live prices?)\b|(?:search (?:the )?(?:web|internet)|web search|search for|look online|use monid to (?:find|search|look up)|latest news|news about|research papers on)\b)/i.test(
     text,
   );
 }

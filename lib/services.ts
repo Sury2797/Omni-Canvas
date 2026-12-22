@@ -19,6 +19,7 @@ import {
   type Search,
 } from "./services-search";
 
+import { collection, searchInput } from "./catalog";
 const uuid = z.uuid();
 const query = z.string().trim().min(2).max(140);
 const jobs = {
@@ -234,6 +235,7 @@ export type Reply = {
   workerOnline?: boolean;
 };
 type Config = {
+  catalog?: boolean;
   reserve?: (op: string, amount: number) => Promise<void>;
   key: string;
   maxUSD: string;
@@ -356,7 +358,15 @@ function toRows(
   for (let depth = 0; depth < 4 && !Array.isArray(output); depth++) {
     const d = data(output);
     if (d.error || d.success === false) fail("Provider returned an error");
-    const nested = d.jobs ?? d.jobs_results ?? d.items ?? d.results ?? d.data;
+    const nested =
+      d.jobs ??
+      d.jobs_results ??
+      d.videos ??
+      d.products ??
+      d.organic_results ??
+      d.items ??
+      d.results ??
+      d.data;
     if (!nested) break;
     output = nested;
   }
@@ -504,6 +514,15 @@ export function createServices(
       if (params.$schema === "https://json-schema.org/draft/2020-12/schema")
         delete params.$schema;
     }
+    const catalogRead = config.catalog && collection(q);
+    if (catalogRead && q.inputSchema) {
+      // Nested draft identifiers are incompatible with our local Ajv dialect.
+      for (const group of Object.values(data(q.inputSchema.properties))) {
+        const schema = data(group);
+        if (schema.$schema === "https://json-schema.org/draft/2020-12/schema")
+          delete schema.$schema;
+      }
+    }
     q.providerName ||= q.provider;
     if (q.provider !== provider || q.endpoint !== endpoint)
       fail("Provider changed during inspection.");
@@ -517,7 +536,7 @@ export function createServices(
         ? "Only fixed USD fees are supported. Total cost cannot be verified."
         : p.amount > cap
           ? "Above the server limit of $" + cap + " per call."
-          : !reads.has(provider + ":" + endpoint)
+          : !catalogRead && !reads.has(provider + ":" + endpoint)
             ? "This endpoint needs server approval as a read-only lookup."
             : !q.inputSchema?.properties
               ? "Missing usable input schema."
@@ -626,6 +645,17 @@ export function createServices(
         fail("Quote expired. Inspect again.");
       const quote: Quote = JSON.parse(String(row.saved));
       if (quote.block || !quote.price) fail(quote.block || "Unknown price.");
+      if (config.catalog && collection(quote)) {
+        const [group] = Object.values(req.input);
+        const [term] = Object.values(data(group));
+        if (
+          typeof term !== "string" ||
+          term.length > 140 ||
+          !term.trim() ||
+          fingerprint(searchInput(quote, term) ?? {}) !== fingerprint(req.input)
+        )
+          fail("Enter only a short public search term for this tool.");
+      }
       validate(quote.inputSchema, req.input);
       const s: Saved = {
         op,

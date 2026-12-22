@@ -5,15 +5,23 @@ import { z } from "zod";
 import type { SongRequest, Track, Scope } from "../../../lib/room";
 
 export const runtime = "nodejs";
+const hosted =
+  !!process.env.RENDER || process.env.NEXT_PUBLIC_OMNI_HOSTED === "yes";
 let database: DatabaseSync | undefined;
 function storage() {
   if (database) return database;
   mkdirSync(".data", { recursive: true });
-  const db = new DatabaseSync(process.env.OMNI_ROOM_DB || ".data/room.sqlite");
+  const db = new DatabaseSync(
+    hosted ? ":memory:" : process.env.OMNI_ROOM_DB || ".data/room.sqlite",
+  );
   db.exec(`PRAGMA busy_timeout=3000;
  PRAGMA journal_mode=WAL;
  CREATE TABLE IF NOT EXISTS rooms(id TEXT PRIMARY KEY, state TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS room_events(room TEXT,event TEXT,action TEXT,time INTEGER, PRIMARY KEY(room,event));`);
+  if (hosted)
+    db.exec(
+      "CREATE TABLE active_rooms(id TEXT PRIMARY KEY, touched INTEGER NOT NULL)",
+    );
   return (database = db);
 }
 
@@ -122,6 +130,22 @@ function fail(error: string, status = 400) {
 function execute(db: DatabaseSync, cmd: z.infer<typeof schema>) {
   const { token, id, action, client, event } = cmd;
   const now = Date.now();
+  if (hosted && action === "open") {
+    db.prepare("DELETE FROM active_rooms WHERE touched < ?").run(
+      now - 6 * 60 * 60 * 1000,
+    );
+    db.exec(
+      "DELETE FROM rooms WHERE id NOT IN (SELECT id FROM active_rooms); DELETE FROM room_events WHERE room NOT IN (SELECT id FROM active_rooms)",
+    );
+    if (
+      db
+        .prepare(
+          "SELECT 1 WHERE (SELECT COUNT(*) FROM rooms)>=128 AND NOT EXISTS(SELECT 1 FROM rooms WHERE id=?)",
+        )
+        .get(id)
+    )
+      return fail("All rooms are busy. Try again later.", 429);
+  }
   const row = db.prepare("SELECT state FROM rooms WHERE id=?").get(id);
   const denied = () => fail("This link is invalid or has been revoked.", 403);
   if (!row && action !== "open") return denied();
@@ -133,6 +157,8 @@ function execute(db: DatabaseSync, cmd: z.infer<typeof schema>) {
           (k) => room.grants[k] === token,
         );
   if (!role) return denied();
+  if (hosted && role === "host")
+    db.prepare("INSERT OR REPLACE INTO active_rooms VALUES(?,?)").run(id, now);
   if (
     role !== "host" &&
     action !== "read" &&
@@ -150,6 +176,14 @@ function execute(db: DatabaseSync, cmd: z.infer<typeof schema>) {
   };
   const persist = !row || !["open", "read", "detached"].includes(action);
   const tracked = persist && action !== "pulse";
+  if (
+    hosted &&
+    tracked &&
+    db
+      .prepare("SELECT 1 FROM room_events WHERE room=? LIMIT 1 OFFSET 1999")
+      .get(id)
+  )
+    return fail("Room event limit reached. Start a new room.", 429);
   const conflict = () =>
     fail("Already handled or out of date. Check the current room.", 409);
   if (
@@ -309,6 +343,14 @@ export async function POST(request: Request): Promise<Response> {
     request.headers.get("sec-fetch-site") === "cross-site"
   )
     return fail("This request is not allowed.", 403);
+  if (
+    hosted &&
+    (!request.headers.has("content-length") ||
+      Number(request.headers.get("content-length")) > 80000)
+  )
+    return fail("Check room request size.", 413);
+  if (hosted && request.headers.get("sec-fetch-site") !== "same-origin")
+    return fail("Open the room from OmniCanvas.", 403);
   const body = await request.text();
   if (body.length > 20000) return fail("Request too large.", 413);
   let raw: unknown;

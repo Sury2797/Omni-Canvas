@@ -1557,6 +1557,12 @@ function Host({
         repeat={repeat}
         toggle={() => loop((v) => !v)}
       />
+      {process.env.NEXT_PUBLIC_OMNI_HOSTED === "yes" && tab === "Share" && (
+        <small>
+          Shared rooms expire after six hours of host inactivity or a server
+          restart. Media files stay on this device.
+        </small>
+      )}
       <div className={css.tabs}>
         {[
           [ListMusic, "Queue"],

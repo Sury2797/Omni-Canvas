@@ -31,6 +31,7 @@ function createHosted() {
       key: process.env.MONID_API_KEY?.trim() ?? "",
       maxUSD: creditEnabled() ? "0.02" : "0",
       reserve: reserveCredit,
+      catalog: true,
       reads: creditEnabled()
         ? "tinyfish:/free/search,litescrape:/remoteok/jobs"
         : (process.env.MONID_READ_ENDPOINTS ?? "tinyfish:/free/search"),
