@@ -8,7 +8,7 @@ The existing **Continue as guest** button uses a restricted guest role. To assoc
 
 The server validates the configured credentials with the project's Supabase Auth service. It checks the returned identity against the owner and retains only the verification outcome for up to four minutes per process. Visitors receive neither a Supabase token nor access to the shared account's files. Browser profiles keep separate workspaces. Visitors on the same browser profile can reopen prior guest work.
 
-If only one setting is supplied or authentication fails, guest access is denied. Check confirmation status and the configured project, then retry after a minute. Render requires both settings. A self-hosted preview outside Render can omit both for anonymous guest testing. Neither mode grants owner permissions.
+If only one setting is supplied or authentication fails, guest cloud access is denied. Visitors can choose **Open local tools** to keep working in the browser. This never authorizes a cloud request. Check confirmation status and the configured project, then retry after a minute. Render requires both settings. A self-hosted preview outside Render can omit both for anonymous guest testing. Neither mode grants owner permissions.
 
 ## Configure generation
 

@@ -88,19 +88,26 @@ export default function Access({ children }: { children: ReactNode }) {
   const [error, setError] = useState("");
   const [visible, setVisible] = useState(false);
   const [invalid, setInvalid] = useState({ email: "", password: "" });
+  const [localFallback, setLocalFallback] = useState(false);
+  function openGuest() {
+    guest.active = true;
+    setReady(true);
+  }
   async function enterGuest() {
     if (busy) return;
     setError("");
     setInvalid({ email: "", password: "" });
     setPending("guest");
     try {
-      if (await connect(true)) {
-        guest.active = true;
-        setReady(true);
-      } else setError("Guest access is unavailable. Try again in a minute.");
-    } catch {
+      if (await connect(true)) return openGuest();
+      setLocalFallback(true);
       setError(
-        "Couldn’t open the guest workspace. Check your connection and retry.",
+        "Guest access is unavailable. Retry in a minute or use local tools without cloud AI.",
+      );
+    } catch {
+      setLocalFallback(true);
+      setError(
+        "Couldn’t reach the guest service. Check your connection or open local tools.",
       );
     } finally {
       setPending(null);
@@ -258,6 +265,16 @@ export default function Access({ children }: { children: ReactNode }) {
           >
             {pending === "guest" ? "Opening workspace…" : "Continue as guest"}
           </button>
+          {localFallback && (
+            <button
+              type="button"
+              className="gate-guest"
+              disabled={busy}
+              onClick={openGuest}
+            >
+              Open local tools
+            </button>
+          )}
           <small>
             Guest work stays in this browser. Up to 6 AI requests or research
             searches per network each day, subject to shared limits. Gemini or

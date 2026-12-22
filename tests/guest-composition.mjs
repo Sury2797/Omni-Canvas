@@ -38,6 +38,14 @@ try {
     await p.goto(base);
     await guest.click();
     await p.getByText(/Guest access is unavailable/).waitFor();
+    const local = p.getByRole("button", { name: "Open local tools" });
+    await local.waitFor({ timeout: 2500 });
+    await p.screenshot({ path: "../qa/recovery-" + colorScheme + ".png" });
+    if (colorScheme === "dark") {
+      await local.click();
+      await p.getByLabel("Command", { exact: true }).waitFor();
+      await p.reload();
+    }
     await guest.focus();
     await guest.press("Enter");
     const cmd = p.getByLabel("Command", { exact: true });

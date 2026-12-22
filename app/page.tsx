@@ -529,7 +529,7 @@ function Workspace() {
           if (p.model.startsWith("My ")) p = { ...p, model: "Local" };
           if (
             guest.active &&
-            !["Local", "Auto cloud", "Gemini", "Groq"].includes(p.model)
+            (!guest.auto || !["Local", "Auto cloud", "Gemini", "Groq"].includes(p.model))
           )
             p = { ...p, model: "Local" };
           live.current = p;
