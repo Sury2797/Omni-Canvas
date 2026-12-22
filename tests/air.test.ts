@@ -63,6 +63,7 @@ test("all registry entries have an Air renderer or host integration", () => {
     "Chart",
     "Compose",
     "Control",
+    "DataControl",
     "ExploreRecords",
     "Field",
     "Formula",

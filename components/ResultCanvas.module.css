@@ -237,3 +237,59 @@
     min-height: 39px;
   }
 }
+
+.canvas .control,
+.editor > div,
+.metric {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-block: 6px;
+  font-size: 13px;
+}
+.canvas .control select,
+.canvas .control input,
+.editor select {
+  min-width: 0;
+  max-width: 100%;
+  flex: 1;
+}
+.canvas .control input {
+  padding: 0;
+  accent-color: var(--link);
+}
+.metric {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.metric strong {
+  font-size: 20px;
+  color: var(--link);
+}
+.editor summary {
+  cursor: pointer;
+  color: var(--link);
+  font-size: 13px;
+}
+.editor span {
+  min-width: 68px;
+}
+.canvas .editor button {
+  min-width: 34px;
+}
+.canvas nav button:first-child {
+  font-weight: 650;
+}
+@container (max-width:480px) {
+  .canvas nav {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .canvas nav button {
+    font-size: 12px;
+    padding-inline: 2px;
+  }
+  .canvas nav button:first-child {
+    grid-column: span 2;
+  }
+}

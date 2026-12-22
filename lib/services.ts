@@ -19,7 +19,7 @@ import {
   type Search,
 } from "./services-search";
 
-import { collection, searchInput } from "./catalog";
+import { collection, verifiedInput } from "./catalog";
 const uuid = z.uuid();
 const query = z.string().trim().min(2).max(140);
 const jobs = {
@@ -198,6 +198,7 @@ export type Tool = z.infer<typeof candidate> & { discoveredRead?: boolean };
 export type Quote = z.infer<typeof inspect> & { id: string; block: string };
 export type Receipt = Result & {
   layout?: import("./result-layout").Layout;
+  design?: import("./composition").Design;
   op: string;
   provider: string;
   endpoint: string;
@@ -648,7 +649,7 @@ export function createServices(
         scope.clear();
         const { body } = await monid("discover/endpoints", {
           q: req.query,
-          limit: 6,
+          limit: 12,
           readonly: true,
         });
         const items = body.items ?? data(body.data).items;
@@ -702,15 +703,11 @@ export function createServices(
         config.catalog &&
         (collection(quote) || scope?.has(quote.provider + ":" + quote.endpoint))
       ) {
-        const [group] = Object.values(req.input);
-        const [term] = Object.values(data(group));
         if (
-          typeof term !== "string" ||
-          term.length > 140 ||
-          !term.trim() ||
-          fingerprint(searchInput(quote, term) ?? {}) !== fingerprint(req.input)
+          fingerprint(verifiedInput(quote, req.input) ?? null) !==
+          fingerprint(req.input)
         )
-          fail("Enter only a short public search term for this tool.");
+          fail("Check the public search term and optional filters.");
       }
       validate(quote.inputSchema, req.input);
       const s: Saved = {

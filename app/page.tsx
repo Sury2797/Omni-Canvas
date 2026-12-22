@@ -279,6 +279,7 @@ function Btn({
     </WarmTooltip>
   );
 }
+import { editDesign } from "../lib/composition";
 import { viewCommand } from "../lib/result-layout";
 import { armLookup, publicLookup } from "../lib/auto-lookup";
 import { authHeaders, guest } from "../lib/guest";
@@ -1457,6 +1458,35 @@ function Workspace() {
       void generate(text, p, t);
       return;
     }
+    if (
+      !t.clarification &&
+      s?.kind === "table" &&
+      s.data.board &&
+      t.selected.length === 1
+    ) {
+      const composition = editDesign(
+        text,
+        s.data.board as BoardData,
+        s.data.composition,
+        (s.data.resultLayout ||
+          "Reader") as import("../lib/result-layout").Layout,
+      );
+      if (composition) {
+        patchItem(s.id, {
+          data: {
+            ...s.data,
+            composition,
+            custom: true,
+            resultLayout:
+              s.data.resultLayout === "Table"
+                ? "Reader"
+                : s.data.resultLayout || "Reader",
+          },
+        });
+        edit({ draft: "", answer: undefined }, false);
+        return;
+      }
+    }
     const resultLayout = viewCommand(text);
     if (
       !t.clarification &&
@@ -1465,7 +1495,7 @@ function Workspace() {
       s.data.board &&
       t.selected.length === 1
     ) {
-      patchItem(s.id, { data: { ...s.data, resultLayout } });
+      patchItem(s.id, { data: { ...s.data, resultLayout, custom: false } });
       edit({ draft: "", answer: undefined }, false);
       return;
     }

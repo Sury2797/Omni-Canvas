@@ -12,10 +12,21 @@ import {
   profile,
   type Layout,
 } from "../lib/result-layout";
+import {
+  compose,
+  program,
+  applyControls,
+  parts,
+  type Settings,
+  type Design,
+} from "../lib/composition";
 import css from "./ResultCanvas.module.css";
 
 type Row = BoardData["rows"][number];
 type Props = {
+  proposal: unknown;
+  custom: boolean;
+  save: (design: Design) => void;
   board: BoardData;
   layout: Layout;
   update: (data: Partial<BoardData>) => void;
@@ -23,6 +34,9 @@ type Props = {
   play: (url: string) => void;
 };
 type Session = Props & {
+  blocks: Design;
+  settings: Settings;
+  set: (i: number, val: string) => void;
   fields: ReturnType<typeof profile>;
   rows: Row[];
   selected: Set<string>;
@@ -40,8 +54,8 @@ function displayDate(raw: string) {
     year: "numeric",
   });
 }
-function Entry({ row }: { row: Row }) {
-  const { board, fields: f, selected, update, play, layout } = useResults();
+function Entry({ row, layout }: { row: Row; layout: Layout }) {
+  const { board, fields: f, selected, update, play } = useResults();
   const v = row.values;
   const url = f.link && safeURL(v[f.link]);
   const video = url && youtubeId(url);
@@ -200,7 +214,7 @@ const ResultList = defineComponent({
         )}
         <div className={css[props.mode]}>
           {pool.slice(0, expanded ? undefined : limit).map((row) => (
-            <Entry key={row.id} row={row} />
+            <Entry key={row.id} row={row} layout={props.mode} />
           ))}
         </div>
         {pool.length > limit && (
@@ -215,11 +229,14 @@ const ResultList = defineComponent({
 const ResultBars = defineComponent({
   name: "ResultBars",
   description: "Rank measured values or group records by frequency",
-  props: z.object({}),
-  component: function Bars() {
-    const { rows, fields, board, update } = useResults();
+  props: z.object({ index: z.number().int() }),
+  component: function Bars({ props }) {
+    const { rows, fields, board, update, blocks } = useResults();
     const [field, setField] = useState(
-      fields.metrics[0] || fields.source || fields.title,
+      blocks[props.index]?.field ||
+        fields.metrics[0] ||
+        fields.source ||
+        fields.title,
     );
     const key = board.columns.includes(field) ? field : fields.title;
     const numeric = fields.metrics.includes(key);
@@ -288,42 +305,213 @@ const ResultBars = defineComponent({
     );
   },
 });
+const DataControl = defineComponent({
+  name: "DataControl",
+  description: "A bound filter, numeric control, sort or calculated value",
+  props: z.object({ index: z.number().int().nonnegative() }),
+  component: function Control({ props: { index } }) {
+    const { board, blocks, settings, set, rows } = useResults();
+    const block = blocks[index];
+    if (!block) return null;
+    const { kind, field = "" } = block;
+    const value = settings[index] ?? "";
+    const options = board.rows.map((r) => r.values[field]).filter(Boolean);
+    const numbers = options.map(numberValue).filter((n) => n !== undefined);
+    if (kind === "Count")
+      return (
+        <div className={css.metric}>
+          <strong>{rows.length}</strong> of {board.rows.length} results
+        </div>
+      );
+    if (kind === "Filter" || kind === "Sort")
+      return (
+        <label className={css.control}>
+          {kind === "Sort" ? "Sort by " : "Filter by "}
+          {field}
+          <select value={value} onChange={(e) => set(index, e.target.value)}>
+            {kind === "Sort" ? (
+              <>
+                <option value="">Source order</option>
+                <option value="asc">Ascending</option>
+                <option value="desc">Descending</option>
+              </>
+            ) : (
+              <>
+                <option value="">All values</option>
+                {[...new Set(options)].sort().map((o) => (
+                  <option key={o} value={o}>
+                    {o.slice(0, 70)}
+                  </option>
+                ))}
+              </>
+            )}
+          </select>
+        </label>
+      );
+    if (kind === "Range" && numbers.length) {
+      const min = Math.min(...numbers),
+        max = Math.max(...numbers);
+      return (
+        <label className={css.control}>
+          Minimum {field} · {value ? Number(value).toLocaleString() : "Any"}
+          <input
+            aria-label={"Minimum " + field}
+            type="range"
+            min={min}
+            max={max}
+            step="any"
+            value={value || min}
+            onChange={(e) => set(index, e.target.value)}
+          />
+        </label>
+      );
+    }
+    const current = rows
+      .map((r) => numberValue(r.values[field]))
+      .filter((n) => n !== undefined);
+    const total = current.reduce((sum, x) => sum + x, 0);
+    return (
+      <div className={css.metric}>
+        {kind} {field}{" "}
+        <strong>
+          {current.length
+            ? (kind === "Average"
+                ? total / current.length
+                : total
+              ).toLocaleString(undefined, { maximumFractionDigits: 2 })
+            : "—"}
+        </strong>
+      </div>
+    );
+  },
+});
 const ResultView = defineComponent({
   name: "ResultView",
   description: "Interactive result canvas",
   props: z.object({
-    children: z.array(z.union([ResultList.ref, ResultBars.ref])),
+    children: z.array(
+      z.union([ResultList.ref, ResultBars.ref, DataControl.ref]),
+    ),
   }),
   component: ({ props, renderNode }) => <>{renderNode(props.children)}</>,
 });
 const library = createLibrary({
   root: "ResultView",
-  components: [ResultView, ResultList, ResultBars],
+  components: [ResultView, ResultList, ResultBars, DataControl],
 });
 export default function ResultCanvas(props: Props) {
   const { board, layout, update, switchView } = props;
   const fields = profile(board),
     selected = new Set(board.selected);
-  const rows = visibleRows(board);
-  const mode =
-    layouts.includes(layout) && layout !== "Table" ? layout : "Gallery";
-  const code =
-    "root = ResultView([content])\ncontent = " +
-    (mode === "Chart" ? "ResultBars()" : 'ResultList("' + mode + '")');
+  const [settings, setSettings] = useState<Settings>({});
+  const designed = compose(board, layout, props.proposal);
+  const blocks: Design = props.custom
+    ? designed
+    : [{ kind: layout === "Table" ? "Reader" : layout }];
+  const rows = applyControls(visibleRows(board), blocks, settings);
+  const code = program(blocks);
+  function save(next: Design) {
+    setSettings({});
+    props.save(compose(board, layout, next));
+  }
   return (
-    <Context.Provider value={{ ...props, fields, selected, rows }}>
+    <Context.Provider
+      value={{
+        ...props,
+        fields,
+        selected,
+        rows,
+        blocks,
+        settings,
+        set: (i, val) => setSettings((prev) => ({ ...prev, [i]: val })),
+      }}
+    >
       <div className={css.canvas}>
         <nav aria-label="Result layout">
+          <button aria-pressed={props.custom} onClick={() => save(designed)}>
+            Canvas
+          </button>
           {layouts.map((name) => (
             <button
               key={name}
-              aria-pressed={name === layout}
+              aria-pressed={!props.custom && name === layout}
               onClick={() => switchView(name)}
             >
               {name}
             </button>
           ))}
         </nav>
+        <details className={css.editor}>
+          <summary>Customize canvas</summary>
+          {designed.map((block, i) => (
+            <div key={i}>
+              <span>{block.kind}</span>
+              {block.field && (
+                <select
+                  aria-label={"Field for " + block.kind}
+                  value={block.field}
+                  onChange={(e) =>
+                    save(
+                      designed.map((b, j) =>
+                        i === j ? { ...b, field: e.target.value } : b,
+                      ),
+                    )
+                  }
+                >
+                  {(["Range", "Average", "Total"].includes(block.kind)
+                    ? fields.metrics
+                    : board.columns
+                  ).map((k) => (
+                    <option key={k}>{k}</option>
+                  ))}
+                </select>
+              )}
+              <button
+                aria-label={"Move " + block.kind + " up"}
+                disabled={!i}
+                onClick={() => {
+                  const next = designed.slice();
+                  next.splice(i, 1);
+                  next.splice(i - 1, 0, block);
+                  save(next);
+                }}
+              >
+                ↑
+              </button>
+              <button
+                aria-label={"Remove " + block.kind}
+                disabled={designed.length === 1}
+                onClick={() => save(designed.filter((_, j) => i !== j))}
+              >
+                ×
+              </button>
+            </div>
+          ))}
+          <select
+            aria-label="Add component"
+            value=""
+            disabled={designed.length >= 10}
+            onChange={(e) =>
+              save([
+                { kind: e.target.value as Design[number]["kind"] },
+                ...designed,
+              ])
+            }
+          >
+            <option value="" disabled>
+              Add component…
+            </option>
+            {parts
+              .filter(
+                (k) =>
+                  fields.metrics.length ||
+                  !["Range", "Total", "Average"].includes(k),
+              )
+              .map((k) => (
+                <option key={k}>{k}</option>
+              ))}
+          </select>
+        </details>
         <div className={css.tools}>
           <input
             type="search"
@@ -346,8 +534,22 @@ export default function ResultCanvas(props: Props) {
             Saved · {selected.size}
           </button>
         </div>
-        {rows.length ? (
+        {Object.values(settings).some(Boolean) && (
+          <button onClick={() => setSettings({})}>Reset controls</button>
+        )}
+        {rows.length === 0 && (
+          <button
+            onClick={() => {
+              setSettings({});
+              update({ filters: {}, search: "" });
+            }}
+          >
+            Clear filters
+          </button>
+        )}
+        {board.rows.length ? (
           <Renderer
+            key={JSON.stringify(blocks)}
             response={code}
             library={library}
             isStreaming={false}

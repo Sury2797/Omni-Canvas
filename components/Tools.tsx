@@ -165,9 +165,13 @@ function Body({ kind }: { kind: Kind }) {
       return (
         <ResultCanvas
           layout={layout}
+          key={JSON.stringify([d.custom, d.composition, layout])}
+          proposal={d.composition}
+          custom={!!d.custom}
+          save={(composition) => patch({ composition, custom: true })}
           board={board}
           update={(delta) => patch({ board: { ...board, ...delta } })}
-          switchView={(resultLayout) => patch({ resultLayout })}
+          switchView={(resultLayout) => patch({ resultLayout, custom: false })}
           play={(query) => add("room", { query }, item.id, "Video")}
         />
       );
@@ -198,11 +202,17 @@ function Body({ kind }: { kind: Kind }) {
         id={item.id}
         query={String(d.query || "")}
         mode={kind}
-        onResult={(title, rows, origin, layout) =>
+        onResult={(title, rows, origin, layout, composition) =>
           add(
             "table",
             {
-              ...(layout ? { resultLayout: layout } : {}),
+              ...(layout
+                ? {
+                    resultLayout: layout,
+                    composition,
+                    custom: layout !== "Table",
+                  }
+                : {}),
               board: makeBoard(
                 rows,
                 origin,

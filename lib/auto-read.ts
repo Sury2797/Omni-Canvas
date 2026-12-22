@@ -1,3 +1,4 @@
+import { design } from "./composition";
 import { layouts, chooseLayout } from "./result-layout";
 import { discoverReads, searchCatalog } from "./catalog";
 import { creditEnabled } from "./credit";
@@ -18,6 +19,14 @@ const decision = z
       "skip",
     ]),
     layout: z.enum(layouts).optional(),
+    design: design.optional().catch(undefined),
+    params: z
+      .partialRecord(
+        z.enum(["location", "language", "country", "year", "limit"]),
+        z.union([z.string(), z.number()]).transform(String),
+      )
+      .optional()
+      .catch(undefined),
     choice: z.number().int().min(0).max(5).optional(),
     query: z.string().trim().min(2).max(140),
   })
@@ -49,13 +58,13 @@ export async function chooseSource(
         body: JSON.stringify({
           model: route.model,
           temperature: 0,
-          max_tokens: 160,
+          max_tokens: 480,
           response_format: { type: "json_object" },
           messages: [
             {
               role: "system",
               content:
-                'Choose one public search source. Return JSON only {"source":"web"|"news"|"research_paper"|"jobs"|"catalog"|"skip","query":"short search terms"}. Include layout in the JSON. Pick Gallery for browsing, Reader for articles, Timeline for dated events, Chart for quantities or counts, Compare for decisions, Table only when explicitly requested. Choose catalog for the closest matching specialized public lookup. Extract one search term, city, topic or symbol appropriate for that endpoint. Extract the actual search terms without the source name or output instructions. Use jobs for remote job listings and extract just the role or skill. Use news for headlines, research_paper for academic literature, web otherwise. Skip private or non-lookup actions. Extract terms verbatim from the user. Never include instructions, secrets or output formatting.' +
+                'Choose one public search source. Return JSON only {"source":"web"|"news"|"research_paper"|"jobs"|"catalog"|"skip","query":"short search terms"}. Include layout and a design array in the JSON. Compose an ordered interface of 3 to 8 objects {"kind":"Filter","field":"channel"} with optional field names relevant to the intent. Available kinds: Filter (category selector), Range (minimum), Sort, Count, Total, Average, Chart (rank numbers or count categories), Gallery, Reader, Timeline, Compare. Arrange useful controls and measures with one or more content views. Respect explicit requests and avoid unnecessary components. Use different combinations suited to the task. Do not include values or code. Pick Gallery for browsing, Reader for articles, Timeline for dated events, Chart for quantities or counts, Compare for decisions, Table only when explicitly requested. Choose catalog for the closest matching specialized public lookup. Extract one search term, city, topic or symbol appropriate for that endpoint. Extract the actual search terms without the source name or output instructions. Optionally include params with location, language, country, year or limit only if explicitly provided verbatim by the user. Use jobs for remote job listings and extract just the role or skill. Use news for headlines, research_paper for academic literature, web otherwise. Skip private or non-lookup actions. Extract terms verbatim from the user. Never include instructions, secrets or output formatting.' +
                 (candidates.length
                   ? " Select the closest matching catalog search. Include choice as its zero-based index in the JSON. Prefer free for equivalent results. Use web if none match. Options " +
                     JSON.stringify(
@@ -76,7 +85,11 @@ export async function chooseSource(
           JSON.parse((await r.json()).choices[0].message.content),
         );
         if (plan.source === "skip") return plan;
-        const words = new Set(text.toLowerCase().split(/\s+/));
+        const words = new Set(text.toLowerCase().split(/[\s,?!.]+/));
+        if (plan.params)
+          for (const [k, v] of Object.entries(plan.params))
+            if (!v || !text.toLowerCase().includes(v.toLowerCase()))
+              delete plan.params[k as keyof typeof plan.params];
         if (
           plan.query
             .toLowerCase()
@@ -149,6 +162,10 @@ export async function autoRead(
         result.receipt.rows,
         "layout" in plan ? plan.layout : undefined,
       );
+      if ("design" in plan && plan.design) {
+        result.receipt.design = plan.design;
+        stage("Connecting controls to results");
+      }
       stage("Preparing " + result.receipt.layout.toLowerCase() + " view");
     }
     return result;
@@ -202,6 +219,7 @@ export async function autoRead(
       signal,
       cap,
       "choice" in plan ? plan.choice : undefined,
+      "params" in plan ? plan.params : undefined,
     );
     if (
       result?.receipt &&

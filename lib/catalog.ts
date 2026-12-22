@@ -12,7 +12,7 @@ export function collection({
   )?.[1];
 }
 
-export function searchInput(quote: Quote, query: string) {
+export function searchInput(quote: Pick<Quote, "inputSchema">, query: string) {
   const props = quote.inputSchema?.properties as
     | Record<string, { properties?: Record<string, { type?: string }> }>
     | undefined;
@@ -42,6 +42,62 @@ export function searchInput(quote: Quote, query: string) {
   }
 }
 
+export type Parameters = Partial<
+  Record<"location" | "language" | "country" | "limit" | "year", string>
+>;
+export function bindSearch(
+  quote: Pick<Quote, "inputSchema">,
+  term: string,
+  params: Parameters = {},
+) {
+  const input = searchInput(quote, term);
+  if (!input) return;
+  const [group] = Object.keys(input);
+  const props = quote.inputSchema?.properties as Record<
+    string,
+    { properties?: Record<string, { type?: string }> }
+  >;
+  const fields = props[group].properties!;
+  const target: Record<string, string | number> = { ...input[group] };
+  for (const key of [
+    "location",
+    "language",
+    "country",
+    "year",
+    "limit",
+  ] as const) {
+    const v = params[key]?.trim();
+    if (!v || !Object.hasOwn(fields, key) || Object.hasOwn(target, key))
+      continue;
+    if (key === "limit" || key === "year") {
+      if (!/^\d+$/.test(v)) continue;
+      const n = Number(v);
+      if (key === "limit" ? n < 1 || n > 50 : n < 1900 || n > 2100) continue;
+      if (fields[key].type === "number" || fields[key].type === "integer")
+        target[key] = n;
+    } else if (fields[key].type === "string" && /^[\p{L} .'-]{1,60}$/u.test(v))
+      target[key] = v;
+  }
+  return { [group]: target };
+}
+
+export function verifiedInput(
+  quote: Pick<Quote, "inputSchema">,
+  input: Record<string, unknown>,
+) {
+  const example = searchInput(quote, "term");
+  if (!example) return;
+  const [group] = Object.keys(example);
+  const obj = input[group] as Record<string, unknown>;
+  if (!obj || typeof obj !== "object" || Array.isArray(obj)) return;
+  const term = obj[Object.keys(example[group])[0]];
+  if (typeof term !== "string" || !term.trim() || term.length > 140) return;
+  return bindSearch(
+    quote,
+    term,
+    Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, String(v)])),
+  );
+}
 export async function discoverReads(
   intent: string,
   send: (body: object) => Promise<Reply>,
@@ -80,6 +136,7 @@ export async function searchCatalog(
   signal: AbortSignal,
   cap: number,
   choice?: number,
+  params?: Parameters,
 ) {
   const selected = choice === undefined ? undefined : candidates[choice];
   if (choice !== undefined && !selected) return;
@@ -94,7 +151,7 @@ export async function searchCatalog(
         ),
       ]
     : candidates.filter((tool) => collection(tool) || tool.price?.amount === 0);
-  for (const { provider, endpoint, price } of ranked.slice(0, 2)) {
+  for (const { provider, endpoint, price } of ranked.slice(0, 3)) {
     let run;
     try {
       const { quote } = await send({ action: "inspect", provider, endpoint });
@@ -105,7 +162,7 @@ export async function searchCatalog(
         quote.price.amount !== price?.amount
       )
         continue;
-      const input = searchInput(quote, query);
+      const input = bindSearch(quote, query, params);
       if (!input) continue;
       const { receipt } = await send({
         action: "review",

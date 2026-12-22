@@ -72,6 +72,7 @@ type Props = {
     rows: Row[],
     source: string,
     layout?: import("../lib/result-layout").Layout,
+    design?: import("../lib/composition").Design,
   ) => void;
 };
 type Values = Record<string, string>;
@@ -660,6 +661,7 @@ export default function Services({ id, query, mode, onResult }: Props) {
         receipt.rows,
         "Monid · " + receipt.provider + " · " + receipt.runId,
         receipt.layout ?? "Gallery",
+        receipt.design,
       );
     }
   }, [receipt, onResult, term]);
