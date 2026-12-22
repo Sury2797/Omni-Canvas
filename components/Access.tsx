@@ -1,7 +1,7 @@
 "use client";
 import { ArrowRight } from "lucide-react";
 import { memo, useEffect, useState, type ReactNode } from "react";
-import { db } from "../lib/host";
+
 import { authHeaders, guest } from "../lib/guest";
 import "./access.css";
 
@@ -75,6 +75,7 @@ async function connect(asGuest: boolean) {
   return true;
 }
 async function authorized() {
+  const { db } = await import("../lib/host");
   const { data } = await db().auth.getSession();
   return !!data.session && connect(false);
 }
@@ -88,33 +89,28 @@ export default function Access({ children }: { children: ReactNode }) {
   const [error, setError] = useState("");
   const [visible, setVisible] = useState(false);
   const [invalid, setInvalid] = useState({ email: "", password: "" });
-  const [localFallback, setLocalFallback] = useState(false);
-  function openGuest() {
-    guest.active = true;
-    setReady(true);
-  }
   async function enterGuest() {
     if (busy) return;
     setError("");
     setInvalid({ email: "", password: "" });
     setPending("guest");
     try {
-      if (await connect(true)) return openGuest();
-      setLocalFallback(true);
-      setError(
-        "Guest access is unavailable. Retry in a minute or use local tools without cloud AI.",
-      );
+      guest.auto = false;
+      await connect(true);
     } catch {
-      setLocalFallback(true);
-      setError(
-        "Couldn’t reach the guest service. Check your connection or open local tools.",
-      );
-    } finally {
-      setPending(null);
+      // The browser workspace does not require the cloud service.
     }
+    guest.active = true;
+    setReady(true);
+    setPending(null);
   }
   useEffect(() => {
     let live = true;
+    const timer = window.setTimeout(() => {
+      live = false;
+      setPending(null);
+      setError("Session check timed out. Sign in again or continue as guest.");
+    }, 8000);
     authorized()
       .then((ok) => {
         if (live) setReady(ok);
@@ -124,9 +120,11 @@ export default function Access({ children }: { children: ReactNode }) {
           setError("Couldn’t check your session. Try signing in again.");
       })
       .finally(() => {
+        clearTimeout(timer);
         if (live) setPending(null);
       });
     return () => {
+      clearTimeout(timer);
       live = false;
     };
   }, []);
@@ -174,6 +172,7 @@ export default function Access({ children }: { children: ReactNode }) {
             setPending("owner");
             setError("");
             try {
+              const { db } = await import("../lib/host");
               const result = await db().auth.signInWithPassword({
                 email: String(form.get("email")).trim(),
                 password: String(form.get("password")),
@@ -253,7 +252,11 @@ export default function Access({ children }: { children: ReactNode }) {
           )}
           {error && <div role="alert">{error}</div>}
           <button className="gate-login" disabled={busy}>
-            {pending === "owner" ? "Connecting…" : "Sign in"}{" "}
+            {pending === "session"
+              ? "Checking session…"
+              : pending === "owner"
+                ? "Connecting…"
+                : "Sign in"}{" "}
             <ArrowRight size={18} strokeWidth={1.5} aria-hidden />
           </button>
           <div className="gate-or">or</div>
@@ -265,20 +268,12 @@ export default function Access({ children }: { children: ReactNode }) {
           >
             {pending === "guest" ? "Opening workspace…" : "Continue as guest"}
           </button>
-          {localFallback && (
-            <button
-              type="button"
-              className="gate-guest"
-              disabled={busy}
-              onClick={openGuest}
-            >
-              Open local tools
-            </button>
-          )}
+          <noscript>Enable JavaScript to open the interactive canvas.</noscript>
           <small>
-            Guest work stays in this browser. Up to 6 AI requests or research
-            searches per network each day, subject to shared limits. Gemini or
-            Groq receives AI prompts and selected layouts.
+            Guest work stays in this browser. If cloud access fails, local tools
+            open instead. Up to 6 AI requests or research searches per network
+            each day, subject to shared limits. Gemini or Groq receives AI
+            prompts and selected layouts.
           </small>
         </form>
       </section>

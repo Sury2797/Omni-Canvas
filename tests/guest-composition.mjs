@@ -19,7 +19,10 @@ try {
       assert.equal(req.headers()["x-omni-guest"], "1");
       assert.equal(req.headers().authorization, undefined);
       if (req.method() === "GET") {
-        if (attempt++ === 0) return r.fulfill({ status: 403 });
+        if (attempt++ === 0)
+          return colorScheme === "dark"
+            ? r.abort()
+            : r.fulfill({ status: 403 });
         return r.fulfill({ json: { models: ["Auto cloud"] } });
       }
       const content =
@@ -35,17 +38,18 @@ try {
     p.on("request", (r) => {
       if (r.url().includes("wikipedia.org")) reads++;
     });
-    await p.goto(base);
+    const initial = await p.goto(base);
+    const html = await initial.text();
+    assert.ok(html.split("</main>")[0].includes(">Continue as guest</button>"));
     await guest.click();
-    await p.getByText(/Guest access is unavailable/).waitFor();
-    const local = p.getByRole("button", { name: "Open local tools" });
-    await local.waitFor({ timeout: 2500 });
-    await p.screenshot({ path: "../qa/recovery-" + colorScheme + ".png" });
-    if (colorScheme === "dark") {
-      await local.click();
-      await p.getByLabel("Command", { exact: true }).waitFor();
-      await p.reload();
-    }
+    await p.getByLabel("Command", { exact: true }).waitFor({ timeout: 15000 });
+    await p
+      .getByText(/Local tools are ready/)
+      .first()
+      .waitFor();
+    await p.screenshot({ path: "../qa/startup-" + colorScheme + ".png" });
+    await p.reload();
+    await p.locator(".gate-guest:enabled").waitFor();
     await guest.focus();
     await guest.press("Enter");
     const cmd = p.getByLabel("Command", { exact: true });

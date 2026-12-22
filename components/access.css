@@ -123,9 +123,6 @@
   gap: 12px;
   font-weight: 600;
 }
-.gate-guest + .gate-guest {
-  margin-top: 10px;
-}
 .gate-body button:hover {
   background: var(--hover);
 }

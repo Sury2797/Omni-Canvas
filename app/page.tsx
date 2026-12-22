@@ -280,7 +280,7 @@ import { authHeaders, guest } from "../lib/guest";
 const hosted = process.env.NEXT_PUBLIC_OMNI_HOSTED === "yes";
 import { ProviderIcon, ProviderSettings } from "../components/ProviderSettings";
 import { personalName, type Personal } from "../lib/personal";
-const Access = dynamic(() => import("../components/Access"), { ssr: false });
+import Access from "../components/Access";
 export default function Page() {
   return hosted ? (
     <Access>
@@ -326,7 +326,7 @@ function Workspace() {
     [fault, setFault] = useState(""),
     [focus, setFocus] = useState(""),
     [run, setRun] = useState(""),
-    [toast, notify] = useState("");
+    [toast, notify] = useState(guest.active && !guest.auto ? "Local tools are ready. Cloud AI is unavailable." : "");
   const [personal, setPersonal] = useState<Personal>();
   const [cloud, setCloud] = useState<string[]>([]),
     [models, setModels] = useState<string[]>([]),
