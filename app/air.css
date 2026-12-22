@@ -984,10 +984,9 @@ svg.air-icon {
   .workspace:not(.empty) .dock{width:min(660px,calc(100% - 36px))}
 }
 @media(min-width:721px) and (min-height:501px){
-  .workspace:not(.empty) .plane:has(.world.refit:not([hidden])){container-type:size}
   .workspace:not(.empty) .plane .world.refit:not([hidden]) > article{
-    max-width:calc(100cqw - 24px);
-    max-height:calc(100cqh - 24px);
+    max-width:calc(100% - 24px);
+    max-height:calc(100% - 24px);
     min-height:0;
   }
 }
@@ -1302,15 +1301,7 @@ select:not([multiple],[size]):disabled {cursor:not-allowed;opacity:.62}
    max-width:calc(100% - 24px);
  }
 }
-.workspace .stream-header::after,
-.workspace [data-air-service]::before {
- content:"";
- display:block;
- flex:0 0 100%;
- height:3px;
- border-radius:4px;
- background:linear-gradient(90deg,var(--soft) 20%,var(--accent) 50%,var(--soft) 80%) 50% 0/220% 100%;
-}
+
 .workspace [data-air-service] {
  position:sticky;
  top:0;
@@ -1321,7 +1312,49 @@ select:not([multiple],[size]):disabled {cursor:not-allowed;opacity:.62}
 }
 .workspace .stream-progress progress::-webkit-progress-value {transition:width 240ms ease-out}
 @media(prefers-reduced-motion:no-preference){
- .workspace .stream-header::after,.workspace [data-air-service]::before {animation:omni-flow 1.6s linear infinite}
+
  .workspace .draft-fields > * {animation:answer-arrival 220ms ease-out}
 }
-@keyframes omni-flow {from{background-position:100% 0}to{background-position:0 0}}
+
+
+/* Let the world pass under the floating controls. Only the viewport clips it. */
+.workspace:not(.empty,.present,.focused) .plane {
+  overflow:visible;
+  container-type:normal;
+  isolation:isolate;
+}
+.workspace:not(.empty,.present,.focused) :is(.top,.tabs,.dock,.world.refit) {pointer-events:none}
+.workspace:not(.empty,.present,.focused) :is(.top button,.top a,.tabs button,.tabs [role=tablist],.dock > *,.world.refit > article) {pointer-events:auto}
+.workspace:not(.empty,.present,.focused) .dock[data-folded=true] .composer {pointer-events:none}
+.workspace .refit .handle {cursor:grab;touch-action:none}
+.workspace:not(.present,.focused) .plane .world article .grip {display:grid}
+@media (max-width:720px) {
+  .workspace:not(.present,.focused) .plane article .grip {width:32px;height:32px}
+}
+.workspace .canvas-actions .guide-trigger {font-size:15px;font-weight:650;min-width:30px}
+.workspace .binding,.workspace .slide-nav {display:flex;align-items:center;gap:5px}
+.workspace .binding {overflow:auto;white-space:nowrap;flex:none}
+.workspace .binding button,.workspace .slide-nav button,.canvas-guide button {
+  color:var(--link);background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:6px 9px;
+}
+.workspace .slide-nav {font-size:13px;right:10px;top:8px}
+.workspace .slide-nav button {min-height:34px}
+.canvas-guide {padding:6px 16px 18px;line-height:1.5}
+.canvas-guide h3 {font-size:15px;margin:14px 0 4px}
+.canvas-guide p {color:var(--muted);margin:0 0 9px}
+.workspace .stream-header::after,.workspace [data-air-service]::before {display:none}
+.workspace .stream-header,.workspace [data-air-service] {overflow:hidden}
+.workspace .stream-header::before,.workspace [data-air-service]::after {
+  content:"";position:absolute;bottom:2px;left:0;width:44%;height:2px;
+  background:linear-gradient(90deg,transparent,var(--link),var(--accent),transparent);
+  border-radius:10px;pointer-events:none;
+  box-shadow:0 0 10px color-mix(in srgb,var(--accent) 50%,transparent);
+}
+.workspace .stream-header > [role=status] {color:var(--link)}
+.workspace .stream {box-shadow:0 0 0 1px var(--line),0 6px 26px color-mix(in srgb,var(--accent) 14%,transparent)}
+@media(prefers-reduced-motion:no-preference){
+  .workspace .stream-header::before,.workspace [data-air-service]::after {animation:canvas-sweep 1.65s ease-in-out infinite}
+  .workspace .stream-header > [role=status] {animation:canvas-breathe 1.65s ease-in-out infinite alternate}
+}
+@keyframes canvas-sweep {from{transform:translateX(-110%)}to{transform:translateX(240%)}}
+@keyframes canvas-breathe {from{opacity:.76}to{opacity:1}}

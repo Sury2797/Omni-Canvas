@@ -158,6 +158,7 @@ import {
 } from "../lib/board";
 
 const panelIcons = {
+  help: "panel-top",
   settings: "settings-2",
   tabs: "panel-top",
   model: "cpu",
@@ -200,10 +201,12 @@ type Drag = {
   startX: number;
   startY: number;
   project: Project;
+  original: Project;
   id?: string;
   size?: boolean;
 };
 type Menu =
+  | "help"
   | "settings"
   | "artifacts"
   | "activity"
@@ -276,7 +279,7 @@ function Btn({
     </WarmTooltip>
   );
 }
-import {armLookup,publicLookup} from "../lib/auto-lookup";
+import { armLookup, publicLookup } from "../lib/auto-lookup";
 import { authHeaders, guest } from "../lib/guest";
 const hosted = process.env.NEXT_PUBLIC_OMNI_HOSTED === "yes";
 import { ProviderIcon, ProviderSettings } from "../components/ProviderSettings";
@@ -327,7 +330,11 @@ function Workspace() {
     [fault, setFault] = useState(""),
     [focus, setFocus] = useState(""),
     [run, setRun] = useState(""),
-    [toast, notify] = useState(guest.active && !guest.auto ? "Local tools are ready. Cloud AI is unavailable." : "");
+    [toast, notify] = useState(
+      guest.active && !guest.auto
+        ? "Local tools are ready. Cloud AI is unavailable."
+        : "",
+    );
   const [personal, setPersonal] = useState<Personal>();
   const [cloud, setCloud] = useState<string[]>([]),
     [models, setModels] = useState<string[]>([]),
@@ -530,7 +537,8 @@ function Workspace() {
           if (p.model.startsWith("My ")) p = { ...p, model: "Local" };
           if (
             guest.active &&
-            (!guest.auto || !["Local", "Auto cloud", "Gemini", "Groq"].includes(p.model))
+            (!guest.auto ||
+              !["Local", "Auto cloud", "Gemini", "Groq"].includes(p.model))
           )
             p = { ...p, model: "Local" };
           live.current = p;
@@ -1271,10 +1279,7 @@ function Workspace() {
           );
       } else if (outcome.type === "tool") {
         const { kind, query } = outcome;
-        if (
-          process.env.NEXT_PUBLIC_OMNI_HOSTED === "yes" &&
-          kind === "room"
-        )
+        if (process.env.NEXT_PUBLIC_OMNI_HOSTED === "yes" && kind === "room")
           throw Error(
             "This connection needs the local workspace. No service was contacted.",
           );
@@ -1585,8 +1590,13 @@ function Workspace() {
         return;
       }
     }
-    if (!t.clarification && process.env.NEXT_PUBLIC_OMNI_HOSTED === "yes" &&
-      p.model === "Auto cloud" && publicLookup(text) && route(text,false)!=="restricted") {
+    if (
+      !t.clarification &&
+      process.env.NEXT_PUBLIC_OMNI_HOSTED === "yes" &&
+      p.model === "Auto cloud" &&
+      publicLookup(text) &&
+      route(text, false) !== "restricted"
+    ) {
       edit({ draft: "" }, false);
       const id = add("monid", { query: text }, undefined, "Live search", t.id);
       if (id) armLookup(id, text);
@@ -2187,10 +2197,7 @@ function Workspace() {
       add("note", { body: t.answer }, undefined, "Pinned answer");
       return;
     }
-    if (
-      process.env.NEXT_PUBLIC_OMNI_HOSTED === "yes" &&
-      action === "room"
-    ) {
+    if (process.env.NEXT_PUBLIC_OMNI_HOSTED === "yes" && action === "room") {
       answer(
         "This connection needs the local workspace. No service was contacted.",
       );
@@ -2214,12 +2221,7 @@ function Workspace() {
     add(action, { query: text });
   }
   function begin(e: Point, id?: string, size?: boolean) {
-    if (
-      (e.button !== 0 && e.button !== 1) ||
-      focus ||
-      mode === "Present" ||
-      plane.current?.querySelector(".refit:not([hidden])")?.clientWidth
-    )
+    if ((e.button !== 0 && e.button !== 1) || focus || mode === "Present")
       return;
     if ((e.target as HTMLElement).closest("button,input,textarea,select,a"))
       return;
@@ -2241,11 +2243,35 @@ function Workspace() {
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
     const target = pan || space.current ? undefined : id;
+    // A fitted card uses responsive CSS geometry. Release it at its visible bounds.
+    let project = p;
+    const el = plane.current;
+    const fitted = el?.querySelector(".refit:not([hidden]) > article");
+    if (el && fitted && t.items.length === 1) {
+      const rect = fitted.getBoundingClientRect();
+      const origin = el.getBoundingClientRect();
+      const item = { ...t.items[0], w: rect.width, h: rect.height };
+      project = {
+        ...p,
+        tabs: p.tabs.map((tab) =>
+          tab.id !== t.id
+            ? tab
+            : {
+                ...tab,
+                z: 1,
+                x: rect.left - origin.left - item.x,
+                y: rect.top - origin.top - item.y,
+                items: [item],
+              },
+        ),
+      };
+    }
     drag.current = {
+      original: p,
       startX: e.clientX,
       startY: e.clientY,
       id: target,
-      project: p,
+      project,
       size,
     };
   }
@@ -2256,6 +2282,14 @@ function Workspace() {
       dy = e.clientY - d.startY,
       old = active(d.project),
       id = d.id;
+    if (Math.abs(dx) + Math.abs(dy) < 3) {
+      if (finish) {
+        drag.current = null;
+        setProject(d.original);
+        if (id && !old.selected.includes(id)) edit({ selected: [id] }, false);
+      }
+      return;
+    }
     const ids = id ? (old.selected.includes(id) ? old.selected : [id]) : [];
     const group = id ? old.items.find((i) => i.id === id)?.group : undefined;
     const data = id
@@ -2283,13 +2317,20 @@ function Workspace() {
         ...p,
         tabs: p.tabs.map((t) =>
           t.id === old.id
-            ? { ...t, ...data, fitItem: dx || dy ? undefined : t.fitItem }
+            ? {
+                ...t,
+                x: old.x,
+                y: old.y,
+                z: old.z,
+                ...data,
+                fitItem: undefined,
+              }
             : t,
         ),
       };
     if (finish) {
       drag.current = null;
-      commit(next, !!(id && (dx || dy)), undefined, d.project);
+      commit(next, !!(id && (dx || dy)), undefined, d.original);
     } else setProject(next);
   }
   useEffect(() => {
@@ -2303,6 +2344,23 @@ function Workspace() {
           setMode("Work");
         }
         return;
+      }
+      if (
+        !menu &&
+        !(e.target as HTMLElement)?.closest(
+          "input,textarea,select,[contenteditable]",
+        )
+      ) {
+        if (e.key === "?") {
+          e.preventDefault();
+          showMenu("help");
+          return;
+        }
+        if (mode === "Present" && ["ArrowLeft", "ArrowRight"].includes(e.key)) {
+          e.preventDefault();
+          stepSlide(e.key === "ArrowRight" ? 1 : -1);
+          return;
+        }
       }
       if (menu || mode === "Present") return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -2446,6 +2504,32 @@ function Workspace() {
   const toggle = (m: Menu) => showMenu(menu === m ? null : m, menu === m);
   const highlight =
     focus || (mode === "Present" ? s?.id || t.items[0]?.id : "");
+  function stepSlide(delta: number) {
+    const items = t.items;
+    if (!items.length) return;
+    const index = items.findIndex((item) => item.id === highlight);
+    edit(
+      { selected: [items[(index + delta + items.length) % items.length].id] },
+      false,
+    );
+    setFocus("");
+  }
+  function locate(id: string) {
+    const item = t.items.find((it) => it.id === id);
+    if (!item) return;
+    const { w, h } = viewport();
+    const z = clamp(Math.min(1, (w - 24) / item.w, (h - 24) / item.h), 0.15, 1);
+    edit(
+      {
+        selected: [id],
+        fitItem: undefined,
+        z,
+        x: w / 2 - (item.x + item.w / 2) * z,
+        y: h / 2 - (item.y + item.h / 2) * z,
+      },
+      false,
+    );
+  }
   const modes = [
     ["Work", PanelTop],
     ["Wiring", Workflow],
@@ -2665,6 +2749,11 @@ function Workspace() {
               <Btn name="Activity" onClick={() => toggle("activity")}>
                 <Activity aria-hidden="true" />
               </Btn>
+              {blank && (
+                <Btn name="Canvas help" onClick={() => showMenu("help")}>
+                  ?
+                </Btn>
+              )}
               <Btn name="Settings" onClick={() => toggle("settings")}>
                 <Settings2 aria-hidden="true" />
               </Btn>
@@ -2722,7 +2811,13 @@ function Workspace() {
                   className="ghost"
                   key={name}
                   aria-label={name}
-                  title={name}
+                  title={
+                    {
+                      Work: "Move, resize and edit tools",
+                      Wiring: "Trace links between tools",
+                      Present: "Show one tool at a time",
+                    }[name]
+                  }
                   aria-pressed={mode === name}
                   onClick={() => {
                     setMode(name);
@@ -2734,6 +2829,15 @@ function Workspace() {
                   <span>{name}</span>
                 </button>
               ))}
+              <button
+                type="button"
+                className="ghost guide-trigger"
+                aria-label="Canvas help"
+                title="Canvas help (?)"
+                onClick={() => showMenu("help")}
+              >
+                ?
+              </button>
             </nav>
 
             <div className="view-actions row">
@@ -2867,7 +2971,9 @@ function Workspace() {
                         left: i.x,
                         top: i.y,
                         width:
-                          a.items.length === 1 && a.fitItem === i.id && !highlight
+                          a.items.length === 1 &&
+                          a.fitItem === i.id &&
+                          !highlight
                             ? Math.max(i.w, limits[i.kind][1])
                             : i.w,
                         height:
@@ -2937,10 +3043,38 @@ function Workspace() {
                       </div>
                       {mode === "Wiring" && (
                         <div className="binding">
-                          {source
-                            ? "Linked to " + source.title
-                            : "Source · " + i.kind}{" "}
-                          · v{i.rev}
+                          {source ? (
+                            <button
+                              type="button"
+                              onClick={() => locate(source.id)}
+                            >
+                              From {source.title} ↗
+                            </button>
+                          ) : (
+                            "Source · " + i.kind
+                          )}
+                          {a.items
+                            .filter((target) => target.source === i.id)
+                            .map((target) => (
+                              <button
+                                key={target.id}
+                                type="button"
+                                onClick={() => locate(target.id)}
+                              >
+                                To {target.title} ↗
+                              </button>
+                            ))}
+                          {!source &&
+                            !a.items.some(
+                              (target) => target.source === i.id,
+                            ) && (
+                              <button
+                                type="button"
+                                onClick={() => showMenu("help")}
+                              >
+                                How to link
+                              </button>
+                            )}
                         </div>
                       )}
                       <div className="content">
@@ -3529,13 +3663,40 @@ function Workspace() {
             )}
           </div>
           {mode === "Present" && (
-            <button
-              type="button"
-              className="exit"
-              onClick={() => setMode("Work")}
-            >
-              Exit presentation
-            </button>
+            <nav className="exit slide-nav" aria-label="Presentation controls">
+              {t.items.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Previous tool"
+                    onClick={() => stepSlide(-1)}
+                  >
+                    ←
+                  </button>
+                  <span aria-live="polite">
+                    {t.items.findIndex((i) => i.id === highlight) + 1} /{" "}
+                    {t.items.length}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Next tool"
+                    onClick={() => stepSlide(1)}
+                  >
+                    →
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                aria-label="Presentation help"
+                onClick={() => showMenu("help")}
+              >
+                ?
+              </button>
+              <button type="button" onClick={() => setMode("Work")}>
+                Exit presentation
+              </button>
+            </nav>
           )}
           {fault && (
             <div className="fault fault-banner" role="alert">
@@ -3601,6 +3762,7 @@ function Workspace() {
                         objects: "Objects",
                         artifacts: "Files",
                         activity: "Activity",
+                        help: "Canvas guide",
                         settings: "Settings",
                         share: "Share",
                       }[menu]
@@ -3972,6 +4134,54 @@ function Workspace() {
                     </div>
                   </>
                 )}
+                {menu === "help" && (
+                  <div className="canvas-guide">
+                    <h3>Work</h3>
+                    <p>
+                      Drag a title to move a tool. Pull the lower-right corner
+                      to resize it. Hold Space and drag to pan. Double-click a
+                      title to focus. Press Escape to return.
+                    </p>
+                    <p>
+                      Collapse the prompt with the chevron for extra room. Ctrl
+                      + K brings it back. Use Fit to bring tools back into view.
+                    </p>
+                    <h3>Wiring</h3>
+                    <p>
+                      Use Link chart on a board to connect a chart. Change a
+                      source row to update it. Wiring shows existing
+                      connections. Select From or To to jump between linked
+                      tools.
+                    </p>
+                    <h3>Present</h3>
+                    <p>
+                      Select a tool and choose Present. Move between tools with
+                      the arrows. Inputs stay live and edits are saved. Escape
+                      exits.
+                    </p>
+                    <h3>Search and refine</h3>
+                    <p>
+                      Use Auto cloud for public searches. Select a board and ask
+                      to add or rename a column. A new tracker starts empty
+                      unless you supply records or run a lookup.
+                    </p>
+                    <button type="button" onClick={() => showMenu("activity")}>
+                      Review activity
+                    </button>
+                    <h3>Feedback</h3>
+                    <p>
+                      Describe what you tried and what happened. GitHub issues
+                      are public. Leave out private data and keys.
+                    </p>
+                    <a
+                      href="https://github.com/Sury2797/Omni-Canvas/issues/new"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Report an issue on GitHub ↗
+                    </a>
+                  </div>
+                )}
                 {menu === "settings" && (
                   <div className="settings-list">
                     <h3>Appearance</h3>
@@ -4099,10 +4309,17 @@ function Workspace() {
                           onClick={async () => {
                             if (guest.signedIn) {
                               const { db } = await import("../lib/host");
-                              const { error } = await db().auth.signOut({ scope: "local" });
-                              if (error) return notify("Unable to sign out. Please retry.");
+                              const { error } = await db().auth.signOut({
+                                scope: "local",
+                              });
+                              if (error)
+                                return notify(
+                                  "Unable to sign out. Please retry.",
+                                );
                             }
-                            try { sessionStorage.removeItem("omni.free.tab"); } catch {}
+                            try {
+                              sessionStorage.removeItem("omni.free.tab");
+                            } catch {}
                             location.reload();
                           }}
                         >

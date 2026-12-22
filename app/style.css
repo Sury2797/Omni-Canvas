@@ -1757,12 +1757,6 @@
   .plane .refit article:has(.calc) {
     max-height: 306px;
   }
-  .refit .handle {
-    cursor: default;
-  }
-  .refit .grip {
-    display: none;
-  }
   .workspace:has(.refit:not([hidden])) .rail-secondary {
     display: none;
   }
