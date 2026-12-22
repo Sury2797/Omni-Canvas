@@ -46,6 +46,8 @@ function normalizePrice(raw: unknown) {
   const fee = data(p.flatFee);
   const currency = amount.currency ?? p.currency;
   if (
+    p.period != null ||
+    (p.per != null && p.per !== 1) ||
     (p.currency != null && currency !== p.currency) ||
     [amount, fee].some(
       (m) =>
@@ -192,9 +194,10 @@ const request = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.enum(["check", "revoke", "open"]), op: uuid }),
 ]);
-export type Tool = z.infer<typeof candidate>;
+export type Tool = z.infer<typeof candidate> & { discoveredRead?: boolean };
 export type Quote = z.infer<typeof inspect> & { id: string; block: string };
 export type Receipt = Result & {
+  layout?: import("./result-layout").Layout;
   op: string;
   provider: string;
   endpoint: string;
@@ -511,10 +514,10 @@ export function createServices(
       body: body ? JSON.stringify(body) : undefined,
     });
   }
-  async function inspectTool({
-    provider,
-    endpoint,
-  }: Pick<Tool, "provider" | "endpoint">): Promise<Quote> {
+  async function inspectTool(
+    { provider, endpoint }: Pick<Tool, "provider" | "endpoint">,
+    scope?: ReadonlySet<string>,
+  ): Promise<Quote> {
     const response = await monid("inspect", { provider, endpoint });
     const q = inspect.parse(response.body.data ?? response.body);
     if (provider === "litescrape" && endpoint === "/remoteok/jobs") {
@@ -522,7 +525,9 @@ export function createServices(
       if (params.$schema === "https://json-schema.org/draft/2020-12/schema")
         delete params.$schema;
     }
-    const catalogRead = config.catalog && collection(q);
+    const catalogRead =
+      config.catalog &&
+      (collection(q) || scope?.has(provider + ":" + endpoint));
     if (catalogRead && q.inputSchema) {
       // Nested draft identifiers are incompatible with our local Ajv dialect.
       for (const group of Object.values(data(q.inputSchema.properties))) {
@@ -563,6 +568,7 @@ export function createServices(
     raw: unknown,
     now = Date.now(),
     stage: (label: string) => void = () => {},
+    scope?: Set<string>,
   ): Promise<Reply> {
     uuid.parse(owner);
     const id = z
@@ -632,11 +638,44 @@ export function createServices(
       return { watch };
     }
     if (req.action === "discover") {
+      if (scope && config.catalog) {
+        scope.clear();
+        const { body } = await monid("discover/endpoints", {
+          q: req.query,
+          limit: 6,
+          readonly: true,
+        });
+        const items = body.items ?? data(body.data).items;
+        if (!Array.isArray(items))
+          fail("Monid did not return read-only candidates.");
+        const tools = discoverTools({
+          results: items
+            .filter((card) => {
+              const t = data(card);
+              return (
+                data(t.metrics).status !== "outage" &&
+                !/upload|delete|publish|purchase|dispatch|webhook|contacts?|personal|people|private|e-?mail|phone|profile|credentials?|wallet|account|enrich|password|identity|messages?|background.check|banking|\b(?:sms|leads|kyc)\b/i.test(
+                  [t.endpoint, t.displayName, t.categories].join(" "),
+                )
+              );
+            })
+            .map((card) => ({
+              ...card,
+              providerName: card.providerDisplayName,
+              description: card.displayDescription,
+            })),
+        });
+        for (const tool of tools) {
+          scope.add(tool.provider + ":" + tool.endpoint);
+          tool.discoveredRead = true;
+        }
+        return { tools };
+      }
       const { body } = await monid("discover", { query: req.query, limit: 6 });
       return { tools: discoverTools(body) };
     }
     if (req.action === "inspect") {
-      const quote = await inspectTool(req);
+      const quote = await inspectTool(req, scope);
       db.prepare("DELETE FROM ops WHERE phase='quote' AND created<?").run(
         now - 600000,
       );
@@ -653,7 +692,10 @@ export function createServices(
         fail("Quote expired. Inspect again.");
       const quote: Quote = JSON.parse(String(row.saved));
       if (quote.block || !quote.price) fail(quote.block || "Unknown price.");
-      if (config.catalog && collection(quote)) {
+      if (
+        config.catalog &&
+        (collection(quote) || scope?.has(quote.provider + ":" + quote.endpoint))
+      ) {
         const [group] = Object.values(req.input);
         const [term] = Object.values(data(group));
         if (
@@ -725,7 +767,7 @@ export function createServices(
         fail("Approval expired or request changed.");
       validate(s.quote.inputSchema, req.input);
       stage("Rechecking price and schema");
-      const fresh = await inspectTool(s);
+      const fresh = await inspectTool(s, scope);
       if (
         fresh.block ||
         fingerprint({ ...fresh, id: op }) !== fingerprint(s.quote)

@@ -26,6 +26,17 @@ export function searchInput(quote: Quote, query: string) {
       "search",
       "term",
       "search_query",
+      "searchTerm",
+      "search_term",
+      "topic",
+      "city",
+      "place",
+      "symbol",
+      "ticker",
+      "location",
+      "title",
+      "termQuery",
+      "searchQuery",
     ].find((k) => fields?.[k]?.type === "string");
     if (key) return { [group]: { [key]: query } };
   }
@@ -48,7 +59,7 @@ export async function discoverReads(
   }
   const candidates = tools.filter(
     (t) =>
-      collection(t) &&
+      (t.discoveredRead || collection(t)) &&
       t.price?.type === "PER_CALL" &&
       t.price.currency === "USD" &&
       t.price.amount <= cap &&
@@ -71,15 +82,18 @@ export async function searchCatalog(
   choice?: number,
 ) {
   const selected = choice === undefined ? undefined : candidates[choice];
+  if (choice !== undefined && !selected) return;
   const ranked = selected
     ? [
         selected,
         ...candidates.filter(
           (tool) =>
-            tool !== selected && collection(tool) === collection(selected),
+            tool !== selected &&
+            !!collection(selected) &&
+            collection(tool) === collection(selected),
         ),
       ]
-    : candidates;
+    : candidates.filter((tool) => collection(tool) || tool.price?.amount === 0);
   for (const { provider, endpoint, price } of ranked.slice(0, 2)) {
     let run;
     try {
@@ -103,7 +117,12 @@ export async function searchCatalog(
         receipt.quotedUSD !== quote.price.amount
       )
         continue;
-      stage("Searching " + collection(quote) + " via " + quote.providerName);
+      stage(
+        "Searching " +
+          (collection(quote) || quote.endpoint) +
+          " via " +
+          quote.providerName,
+      );
       run = {
         action: "run",
         op: receipt.op,

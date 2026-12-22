@@ -279,6 +279,7 @@ function Btn({
     </WarmTooltip>
   );
 }
+import { viewCommand } from "../lib/result-layout";
 import { armLookup, publicLookup } from "../lib/auto-lookup";
 import { authHeaders, guest } from "../lib/guest";
 const hosted = process.env.NEXT_PUBLIC_OMNI_HOSTED === "yes";
@@ -689,6 +690,7 @@ function Workspace() {
       data = { ...data, board: { ...data.board, mode: "kanban" } };
     const item = makeItem(t, kind, data, link, title);
     const { w, h } = viewport();
+    if (data.resultLayout) item.w = Math.max(280, Math.min(item.w, w - 24));
     if (t.items.length || w <= 720 || innerHeight <= 500)
       item.h = Math.min(item.h, Math.max(240, h - 24));
     const z = clamp(Math.min(1, (w - 20) / item.w, (h - 20) / item.h), 0.15, 1);
@@ -1453,6 +1455,18 @@ function Workspace() {
       !["restricted", "cancel"].includes(route(text, false))
     ) {
       void generate(text, p, t);
+      return;
+    }
+    const resultLayout = viewCommand(text);
+    if (
+      !t.clarification &&
+      resultLayout &&
+      s?.kind === "table" &&
+      s.data.board &&
+      t.selected.length === 1
+    ) {
+      patchItem(s.id, { data: { ...s.data, resultLayout } });
+      edit({ draft: "", answer: undefined }, false);
       return;
     }
     const question = lookupQuestion(t.clarification?.request ?? text);

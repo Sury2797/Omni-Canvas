@@ -1,3 +1,4 @@
+import { layouts, chooseLayout } from "./result-layout";
 import { discoverReads, searchCatalog } from "./catalog";
 import { creditEnabled } from "./credit";
 import { z } from "zod";
@@ -16,6 +17,7 @@ const decision = z
       "catalog",
       "skip",
     ]),
+    layout: z.enum(layouts).optional(),
     choice: z.number().int().min(0).max(5).optional(),
     query: z.string().trim().min(2).max(140),
   })
@@ -53,7 +55,7 @@ export async function chooseSource(
             {
               role: "system",
               content:
-                'Choose one public search source. Return JSON only {"source":"web"|"news"|"research_paper"|"jobs"|"catalog"|"skip","query":"short search terms"}. Use catalog for specialized public product, video, place, media and book searches. Extract the actual search terms without the source name or output instructions. Use jobs for remote job listings and extract just the role or skill. Use news for headlines, research_paper for academic literature, web otherwise. Skip private or non-lookup actions. Extract terms verbatim from the user. Never include instructions, secrets or output formatting.' +
+                'Choose one public search source. Return JSON only {"source":"web"|"news"|"research_paper"|"jobs"|"catalog"|"skip","query":"short search terms"}. Include layout in the JSON. Pick Gallery for browsing, Reader for articles, Timeline for dated events, Chart for quantities or counts, Compare for decisions, Table only when explicitly requested. Choose catalog for the closest matching specialized public lookup. Extract one search term, city, topic or symbol appropriate for that endpoint. Extract the actual search terms without the source name or output instructions. Use jobs for remote job listings and extract just the role or skill. Use news for headlines, research_paper for academic literature, web otherwise. Skip private or non-lookup actions. Extract terms verbatim from the user. Never include instructions, secrets or output formatting.' +
                 (candidates.length
                   ? " Select the closest matching catalog search. Include choice as its zero-based index in the JSON. Prefer free for equivalent results. Use web if none match. Options " +
                     JSON.stringify(
@@ -121,9 +123,11 @@ export async function autoRead(
   allowModel: boolean,
   stage: (label: string) => void,
 ) {
+  // A live read-only grant is scoped to one lookup, never to a user session.
+  const scope = new Set<string>();
   const send = (body: object) => {
     signal.throwIfAborted();
-    return service.handle(owner, { id, ...body }, Date.now(), stage);
+    return service.handle(owner, { id, ...body }, Date.now(), stage, scope);
   };
   if (!publicLookup(text))
     throw new ServiceError(
@@ -131,20 +135,27 @@ export async function autoRead(
     );
   const cap =
     creditEnabled() && allowModel && !/\bfree\b/i.test(text) ? 0.02 : 0;
-  const candidates =
-    /\b(youtube|videos?|products?|books|shopping|places|maps|podcasts?|movies|music|amazon|walmart|ebay|monid)\b/i.test(
-      text,
-    )
-      ? await discoverReads(text, send, signal, cap)
-      : undefined;
+  const candidates = allowModel
+    ? await discoverReads(text, send, signal, cap)
+    : undefined;
   stage("Choosing a public source");
   const plan = await chooseSource(text, signal, allowModel, candidates);
   if (plan.source === "skip")
     throw new ServiceError("No public lookup matched. Try a specific topic.");
+  const present = (result: Awaited<ReturnType<typeof send>>) => {
+    if (result.receipt?.state === "done" && result.receipt.rows.length) {
+      result.receipt.layout = chooseLayout(
+        text,
+        result.receipt.rows,
+        "layout" in plan ? plan.layout : undefined,
+      );
+      stage("Preparing " + result.receipt.layout.toLowerCase() + " view");
+    }
+    return result;
+  };
   if (
     plan.source === "jobs" &&
-    creditEnabled() &&
-    !/\bfree\b/i.test(text) &&
+    cap > 0 &&
     /\bremote\b/i.test(text) &&
     /\b(jobs?|roles?|vacancies|openings?)\b/i.test(text)
   ) {
@@ -177,7 +188,7 @@ export async function autoRead(
           result.receipt?.message !==
           "Shared credit unavailable. No provider call was made."
         )
-          return result;
+          return present(result);
       }
     }
     stage("Using free web search");
@@ -198,7 +209,7 @@ export async function autoRead(
       result.receipt.message !==
         "Shared credit unavailable. No provider call was made."
     )
-      return result;
+      return present(result);
     stage("Trying free web results");
   }
   const domain =
@@ -232,5 +243,7 @@ export async function autoRead(
   const { receipt } = await send({ action: "review", quote: quote.id, input });
   if (receipt?.state !== "review" || receipt.quotedUSD !== 0)
     throw new ServiceError("Could not verify free access.");
-  return send({ action: "run", op: receipt.op, input, approveUSD: 0 });
+  return present(
+    await send({ action: "run", op: receipt.op, input, approveUSD: 0 }),
+  );
 }

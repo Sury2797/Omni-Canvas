@@ -67,7 +67,12 @@ type Props = {
   id: string;
   query: string;
   mode: Mode;
-  onResult: (title: string, rows: Row[], source: string) => void;
+  onResult: (
+    title: string,
+    rows: Row[],
+    source: string,
+    layout?: import("../lib/result-layout").Layout,
+  ) => void;
 };
 type Values = Record<string, string>;
 type Snapshot = Result & { title: string };
@@ -654,6 +659,7 @@ export default function Services({ id, query, mode, onResult }: Props) {
         term.slice(0, 70),
         receipt.rows,
         "Monid · " + receipt.provider + " · " + receipt.runId,
+        receipt.layout ?? "Gallery",
       );
     }
   }, [receipt, onResult, term]);

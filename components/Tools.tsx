@@ -19,6 +19,8 @@ const Studio = dynamic(() => import("./Studio"));
 const Simulation = dynamic(() => import("./Simulation"));
 const Files = dynamic(() => import("./Files"));
 const Form = dynamic(() => import("./Form"));
+import { layouts, type Layout } from "../lib/result-layout";
+const ResultCanvas = dynamic(() => import("./ResultCanvas"));
 const Board = dynamic(() => import("./Board"));
 const Room = dynamic(() => import("./Room"));
 const Services = dynamic(() => import("./Services"));
@@ -158,14 +160,36 @@ function Body({ kind }: { kind: Kind }) {
           <p>Source unavailable. Undo the removal to restore it.</p>
         </div>
       );
+    const layout = d.resultLayout as Layout;
+    if (!chart && layouts.includes(layout) && layout !== "Table")
+      return (
+        <ResultCanvas
+          layout={layout}
+          board={board}
+          update={(delta) => patch({ board: { ...board, ...delta } })}
+          switchView={(resultLayout) => patch({ resultLayout })}
+          play={(query) => add("room", { query }, item.id, "Video")}
+        />
+      );
     return (
-      <Board
-        data={board}
-        update={(data) => patch({ board: data }, chart)}
-        chart={chart}
-        link={() => add("chart", {}, item.id)}
-        play={(url) => add("room", { query: url }, item.id, "Tutorial")}
-      />
+      <>
+        {!chart && layout === "Table" && (
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => patch({ resultLayout: "Gallery" })}
+          >
+            View as cards
+          </button>
+        )}
+        <Board
+          data={board}
+          update={(data) => patch({ board: data }, chart)}
+          chart={chart}
+          link={() => add("chart", {}, item.id)}
+          play={(url) => add("room", { query: url }, item.id, "Tutorial")}
+        />
+      </>
     );
   }
   if (kind === "jobs" || kind === "monid" || kind === "research")
@@ -174,10 +198,11 @@ function Body({ kind }: { kind: Kind }) {
         id={item.id}
         query={String(d.query || "")}
         mode={kind}
-        onResult={(title, rows, origin) =>
+        onResult={(title, rows, origin, layout) =>
           add(
             "table",
             {
+              ...(layout ? { resultLayout: layout } : {}),
               board: makeBoard(
                 rows,
                 origin,
