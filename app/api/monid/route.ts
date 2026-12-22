@@ -1,6 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { hosted, authorize } from "../../../lib/access";
+import { creditEnabled, reserveCredit } from "../../../lib/credit";
 import { autoRead } from "../../../lib/auto-read";
 import { guestRequest, reserveGuest } from "../../../lib/guestQuota";
 import { createServices } from "../../../lib/services";
@@ -28,8 +29,11 @@ function createHosted() {
     db,
     {
       key: process.env.MONID_API_KEY?.trim() ?? "",
-      maxUSD: "0",
-      reads: process.env.MONID_READ_ENDPOINTS ?? "tinyfish:/free/search",
+      maxUSD: creditEnabled() ? "0.02" : "0",
+      reserve: reserveCredit,
+      reads: creditEnabled()
+        ? "tinyfish:/free/search,litescrape:/remoteok/jobs"
+        : (process.env.MONID_READ_ENDPOINTS ?? "tinyfish:/free/search"),
     },
     (url, init) => {
       // Account-wide history cannot safely identify a browser's lost response.

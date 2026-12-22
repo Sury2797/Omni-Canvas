@@ -749,7 +749,7 @@ export default function Services({ id, query, mode, onResult }: Props) {
         )}
         <small className={styles.hint}>
           {monid
-            ? "Monid receives your search. Only approved reads can run. Limit per call " +
+            ? "Monid searches public data. Maximum per call " +
               currency(cap) +
               "."
             : useJobs
@@ -758,8 +758,7 @@ export default function Services({ id, query, mode, onResult }: Props) {
         </small>
         {hosted && monid && (
           <small className={styles.hint}>
-            Use public data only. Receipts expire after one hour or a server
-            restart.
+            Receipts last up to an hour. Save results to a board to keep them.
           </small>
         )}
         {monid && configured === false && (
@@ -817,7 +816,7 @@ export default function Services({ id, query, mode, onResult }: Props) {
           data-air-service={steps.length > 1 ? "streaming" : "processing"}
         >
           <RunOutput
-            steps={steps}
+            steps={steps.slice(-2)}
             source={monid ? "Monid" : "Public sources"}
           />
           <button type="button" onClick={() => pending.current?.abort()}>

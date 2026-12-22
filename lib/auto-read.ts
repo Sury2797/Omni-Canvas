@@ -1,3 +1,4 @@
+import { creditEnabled } from "./credit";
 import { z } from "zod";
 import { providers } from "./cloudRouter";
 import { publicLookup } from "./auto-lookup";
@@ -6,7 +7,7 @@ import type { createServices } from "./services";
 
 const decision = z
   .object({
-    source: z.enum(["web", "news", "research_paper", "skip"]),
+    source: z.enum(["web", "news", "research_paper", "jobs", "skip"]),
     query: z.string().trim().min(2).max(140),
   })
   .strict();
@@ -42,7 +43,7 @@ export async function chooseSource(
             {
               role: "system",
               content:
-                'Choose one public search source. Return JSON only {"source":"web"|"news"|"research_paper"|"skip","query":"short search terms"}. Use news for headlines, research_paper for academic literature, web otherwise. Skip private or non-lookup actions. Extract terms verbatim from the user. Never include instructions, secrets or output formatting.',
+                'Choose one public search source. Return JSON only {"source":"web"|"news"|"research_paper"|"jobs"|"skip","query":"short search terms"}. Use jobs for remote job listings and extract just the role or skill. Use news for headlines, research_paper for academic literature, web otherwise. Skip private or non-lookup actions. Extract terms verbatim from the user. Never include instructions, secrets or output formatting.',
             },
             { role: "user", content: text },
           ],
@@ -104,10 +105,49 @@ export async function autoRead(
     signal.throwIfAborted();
     return service.handle(owner, { id, ...body }, Date.now(), stage);
   };
+  if (
+    plan.source === "jobs" &&
+    creditEnabled() &&
+    /\bremote\b/i.test(text) &&
+    /\b(jobs?|roles?|vacancies|openings?)\b/i.test(text)
+  ) {
+    stage("Checking Remote OK listings via Litescrape");
+    const { quote } = await send({
+      action: "inspect",
+      provider: "litescrape",
+      endpoint: "/remoteok/jobs",
+    });
+    if (quote && !quote.block && quote.price && quote.price.amount <= 0.02) {
+      const input = { queryParams: { q: plan.query, limit: 20, timeout: 12 } };
+      const { receipt } = await send({
+        action: "review",
+        quote: quote.id,
+        input,
+      });
+      if (
+        receipt?.state === "review" &&
+        receipt.quotedUSD === quote.price.amount
+      ) {
+        const result = await send({
+          action: "run",
+          op: receipt.op,
+          input,
+          approveUSD: receipt.quotedUSD,
+        });
+        if (
+          result.receipt?.message !==
+          "Shared credit unavailable. No provider call was made."
+        )
+          return result;
+      }
+    }
+    stage("Using free web search");
+  }
+  const domain = plan.source === "jobs" ? "web" : plan.source;
   stage(
     "Searching " +
       { news: "news", web: "the web", research_paper: "academic papers" }[
-        plan.source
+        domain
       ],
   );
   const { quote } = await send({
@@ -120,7 +160,7 @@ export async function autoRead(
       quote?.block || "No verified free search available.",
     );
   const input = {
-    queryParams: { query: plan.query, domain_type: plan.source },
+    queryParams: { query: plan.query, domain_type: domain },
   };
   const { receipt } = await send({ action: "review", quote: quote.id, input });
   if (receipt?.state !== "review" || receipt.quotedUSD !== 0)

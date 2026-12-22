@@ -11,7 +11,7 @@ export function publicLookup(raw: string) {
     )
   )
     return false;
-  return /^(?:(?:find|show(?: me)?|fetch|get|list|give me|look up|search(?: for)?|research|compare|what(?:'s| is| are))\b.*\b(?:latest|recent|today|current|news|headlines|online|on the web|web results|public sources?|research papers?|studies|articles|public data|monid|live prices?)\b|(?:search (?:the )?(?:web|internet)|web search|look online|latest news|news about|research papers on)\b)/i.test(
+  return /^(?:(?:find|show(?: me)?|fetch|get|list|give me|look up|search(?: for)?|research|compare|what(?:'s| is| are))\b.*\b(?:latest|recent|today|current|news|headlines|online|on the web|web results|public sources?|research papers?|studies|articles|public data|monid|remote(?: [\w+#.-]+){0,5} (?:jobs?|roles?|vacancies|openings?)|live prices?)\b|(?:search (?:the )?(?:web|internet)|web search|look online|latest news|news about|research papers on)\b)/i.test(
     text,
   );
 }

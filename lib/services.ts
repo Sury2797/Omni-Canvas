@@ -233,7 +233,12 @@ export type Reply = {
   result?: Result;
   workerOnline?: boolean;
 };
-type Config = { key: string; maxUSD: string; reads: string };
+type Config = {
+  reserve?: (op: string, amount: number) => Promise<void>;
+  key: string;
+  maxUSD: string;
+  reads: string;
+};
 export function acceptsLocal(headers: Headers) {
   const host = headers.get("host");
   return (
@@ -494,6 +499,11 @@ export function createServices(
   }: Pick<Tool, "provider" | "endpoint">): Promise<Quote> {
     const response = await monid("inspect", { provider, endpoint });
     const q = inspect.parse(response.body.data ?? response.body);
+    if (provider === "litescrape" && endpoint === "/remoteok/jobs") {
+      const params = data(data(q.inputSchema?.properties).queryParams);
+      if (params.$schema === "https://json-schema.org/draft/2020-12/schema")
+        delete params.$schema;
+    }
     q.providerName ||= q.provider;
     if (q.provider !== provider || q.endpoint !== endpoint)
       fail("Provider changed during inspection.");
@@ -709,6 +719,21 @@ export function createServices(
         )
         .run(JSON.stringify(sending), op);
       if (!sent.changes) return handle(owner, { id, action: "open", op }, now);
+      if (s.quotedUSD > 0 && config.reserve) {
+        stage("Reserving shared credits");
+        try {
+          await config.reserve(op, s.quotedUSD);
+        } catch {
+          return save(
+            {
+              ...sending,
+              state: "failed",
+              message: "Shared credit unavailable. No provider call was made.",
+            },
+            "sending",
+          );
+        }
+      }
       let result: Saved;
       try {
         stage("Waiting for Monid");

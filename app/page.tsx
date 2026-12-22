@@ -2866,7 +2866,10 @@ function Workspace() {
                       style={{
                         left: i.x,
                         top: i.y,
-                        width: i.w,
+                        width:
+                          a.items.length === 1 && a.fitItem === i.id && !highlight
+                            ? Math.max(i.w, limits[i.kind][1])
+                            : i.w,
                         height:
                           a.items.length === 1 &&
                           a.fitItem === i.id &&
@@ -3038,7 +3041,7 @@ function Workspace() {
                               : "Building on canvas"
                             : partialText
                               ? "Writing"
-                              : "Working"
+                              : "Preparing your canvas"
                         }
                         working
                         steps={[]}
